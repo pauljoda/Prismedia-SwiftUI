@@ -3,6 +3,7 @@ import Foundation
 public struct ReaderPreferencesStore: @unchecked Sendable {
     public static let epubDefaultsKey = "prismedia.reader.epub.preferences.v1"
     public static let pdfPageLayoutDefaultsKey = "prismedia.reader.pdf.page-layout.v1"
+    public static let pdfBookLayoutsDefaultsKey = "prismedia.reader.pdf.book-layouts.v1"
     public static let comicReadingDirectionsDefaultsKey = "prismedia.reader.comic.reading-directions.v1"
 
     private let defaults: UserDefaults?
@@ -43,6 +44,24 @@ public struct ReaderPreferencesStore: @unchecked Sendable {
 
     public func save(_ pageLayout: PDFReaderPageLayout) {
         defaults?.set(pageLayout.rawValue, forKey: Self.pdfPageLayoutDefaultsKey)
+    }
+
+    /// How a PDF was last set to read, or the defaults when nothing was chosen for it.
+    public func loadPDFBookLayout(bookID: UUID) -> PDFReaderBookLayout {
+        pdfBookLayouts()[bookID.uuidString] ?? PDFReaderBookLayout()
+    }
+
+    /// Keeps how a PDF reads; the defaults forget the book.
+    public func save(_ layout: PDFReaderBookLayout, bookID: UUID) {
+        var layouts = pdfBookLayouts()
+        layouts[bookID.uuidString] = layout == PDFReaderBookLayout() ? nil : layout
+        guard let data = try? JSONEncoder().encode(layouts) else { return }
+        defaults?.set(data, forKey: Self.pdfBookLayoutsDefaultsKey)
+    }
+
+    private func pdfBookLayouts() -> [String: PDFReaderBookLayout] {
+        guard let data = defaults?.data(forKey: Self.pdfBookLayoutsDefaultsKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: PDFReaderBookLayout].self, from: data)) ?? [:]
     }
 
     /// The reading direction chosen for a comic series, or Automatic when none was chosen.

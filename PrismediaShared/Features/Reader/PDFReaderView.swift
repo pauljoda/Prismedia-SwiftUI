@@ -10,6 +10,8 @@
         @State private var currentPage = 0
         @State private var layoutMode: PDFReaderLayoutMode
         @State private var pageLayout: PDFReaderPageLayout
+        @State private var bookLayout: PDFReaderBookLayout
+        @State private var recordedReadingDirection = PageReadingDirection.leftToRight
         @State private var fitMode = PDFReaderFitMode.page
         @State private var fitRequestID = 0
         @State private var outlineItems: [PDFReaderOutlineItem] = []
@@ -44,6 +46,7 @@
             self.readingReportFormat = readingReportFormat
             self.preferencesStore = preferencesStore
             _pageLayout = State(initialValue: preferencesStore.loadPDFPageLayout())
+            _bookLayout = State(initialValue: preferencesStore.loadPDFBookLayout(bookID: book.id))
             let readerUseCase = DocumentReaderUseCase(book: book, service: service)
             useCase = readerUseCase
             _layoutMode = State(
@@ -69,6 +72,9 @@
                 .onChange(of: currentPage) { _, _ in saveProgress() }
                 .onChange(of: layoutMode) { _, _ in saveProgress() }
                 .onChange(of: pageLayout) { _, layout in preferencesStore.save(layout) }
+                .onChange(of: bookLayout) { _, layout in
+                    preferencesStore.save(layout, bookID: useCase.book.id)
+                }
                 .onChange(of: searchQuery) { _, query in
                     guard query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
                     searchMatches = []
@@ -120,8 +126,9 @@
                             accessibilityPrefix: "pdf-reader",
                             canGoPrevious: currentPage > 0,
                             canGoNext: showsSpread
-                                ? PDFReaderSpread.hasNextPage(from: currentPage, pageCount: document.pageCount)
-                                : currentPage < document.pageCount - 1,
+                                ? spread(for: document).hasNextPage(from: currentPage)
+                                : currentPage < document.contentPageCount - 1,
+                            readsRightToLeft: readsRightToLeft,
                             onOpenContents: openContents,
                             onPrevious: showPreviousPage,
                             onNext: showNextPage
@@ -144,6 +151,8 @@
                     onPageChanged: { currentPage = $0 },
                     onSwipeDown: close,
                     showsSpread: showsSpread,
+                    firstPageIsCover: bookLayout.firstPageIsCover,
+                    readsRightToLeft: readsRightToLeft,
                     spreadGap: bookFold?.width ?? 0,
                     onSpreadStep: { step in step > 0 ? showNextPage() : showPreviousPage() }
                 )
@@ -155,7 +164,7 @@
                 }
                 .onBookFoldChange { bookFold = $0 }
                 .accessibilityLabel("PDF reader")
-                .accessibilityValue("Page \(currentPage + 1) of \(document.pageCount)")
+                .accessibilityValue("Page \(currentPage + 1) of \(document.contentPageCount)")
                 .accessibilityIdentifier("pdf-reader.page")
             } else if let errorMessage {
                 ContentUnavailableView {
@@ -185,6 +194,7 @@
                     ? DocumentReaderProgressMapper.initialIndex(progress: useCase.progress, locations: locations)
                     : 0
                 outlineItems = PDFOutlineBuilder().items(in: loaded)
+                recordedReadingDirection = loaded.recordedReadingDirection
                 document = loaded
             } catch is CancellationError {
                 return
@@ -198,7 +208,7 @@
             let request = DocumentReaderProgressMapper.request(
                 bookID: useCase.book.id,
                 index: currentPage,
-                total: document.pageCount,
+                total: document.contentPageCount,
                 unit: .page,
                 mode: layoutMode.readerMode,
                 location: nil,
@@ -269,6 +279,7 @@
                 PDFReaderViewOptionsSheet(
                     layoutMode: $layoutMode,
                     pageLayout: $pageLayout,
+                    bookLayout: $bookLayout,
                     fitMode: fitMode,
                     onSelectFitMode: requestFit
                 )
@@ -294,9 +305,9 @@
         private func readerProgressStatus(for document: PDFDocument) -> ReaderProgressStatus {
             ReaderProgressStatus(
                 title: useCase.book.title,
-                counterText: "\(currentPage + 1) / \(document.pageCount)",
+                counterText: "\(currentPage + 1) / \(document.contentPageCount)",
                 accessibilityLabel:
-                    "\(useCase.book.title), page \(currentPage + 1) of \(document.pageCount)"
+                    "\(useCase.book.title), page \(currentPage + 1) of \(document.contentPageCount)"
             )
         }
 
@@ -310,22 +321,40 @@
             #endif
         }
 
+        private func spread(for document: PDFDocument) -> PDFReaderSpread {
+            PDFReaderSpread(
+                pageCount: document.contentPageCount,
+                firstPageIsCover: bookLayout.firstPageIsCover
+            )
+        }
+
+        /// Whether pages turn from right to left: the reader's choice for this book, or the
+        /// direction the file records.
+        private var readsRightToLeft: Bool {
+            #if os(iOS)
+                bookLayout.readingDirection.readsRightToLeft(recorded: recordedReadingDirection)
+            #else
+                false
+            #endif
+        }
+
         private func showPreviousPage() {
+            guard let document else { return }
             currentPage = showsSpread
-                ? PDFReaderSpread.previousPage(from: currentPage)
+                ? spread(for: document).previousPage(from: currentPage)
                 : max(0, currentPage - 1)
         }
 
         private func showNextPage() {
             guard let document else { return }
             currentPage = showsSpread
-                ? PDFReaderSpread.nextPage(from: currentPage, pageCount: document.pageCount)
-                : min(document.pageCount - 1, currentPage + 1)
+                ? spread(for: document).nextPage(from: currentPage)
+                : min(document.contentPageCount - 1, currentPage + 1)
         }
 
         private func selectPage(_ pageIndex: Int) {
             guard let document else { return }
-            currentPage = max(0, min(pageIndex, document.pageCount - 1))
+            currentPage = max(0, min(pageIndex, document.contentPageCount - 1))
         }
 
         private func requestFit(_ mode: PDFReaderFitMode) {
@@ -372,7 +401,7 @@
                 let selection = selectedSelection,
                 let page = selection.pages.first
             else { return }
-            currentPage = document.index(for: page)
+            currentPage = document.contentIndex(for: page)
         }
 
         private func clearSearch() {

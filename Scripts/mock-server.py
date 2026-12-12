@@ -931,21 +931,39 @@ def build_mock_epub():
 
 
 def build_mock_pdf():
-    """Build a two-page searchable PDF fixture with a native outline."""
-    first_stream = b"BT /F1 24 Tf 72 700 Td (First PDF chapter searchable lighthouse) Tj ET"
-    second_stream = b"BT /F1 24 Tf 72 700 Td (Second PDF chapter native reader) Tj ET"
+    """Build a searchable PDF fixture with a native outline of its first two pages.
+
+    PRISMEDIA_MOCK_PDF_PAGES adds pages, each stamped with its number, for checking spreads;
+    PRISMEDIA_MOCK_PDF_RTL=1 records the file as reading right to left.
+    """
+    page_count = max(2, int(os.environ.get("PRISMEDIA_MOCK_PDF_PAGES", "2")))
+    texts = ["First PDF chapter searchable lighthouse", "Second PDF chapter native reader"]
+    texts += [f"Continued on page {number}" for number in range(3, page_count + 1)]
+    page_ids = [6 + 2 * index for index in range(page_count)]
+    direction = (
+        b" /ViewerPreferences << /Direction /R2L >>" if os.environ.get("PRISMEDIA_MOCK_PDF_RTL") == "1" else b""
+    )
     objects = [
-        b"<< /Type /Catalog /Pages 2 0 R /Outlines 8 0 R /PageMode /UseOutlines >>",
-        b"<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>",
+        b"<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R /PageMode /UseOutlines%s >>" % direction,
+        b"<< /Type /Pages /Kids [%s] /Count %d >>"
+        % (b" ".join(b"%d 0 R" % page_id for page_id in page_ids), page_count),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>",
-        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(first_stream), first_stream),
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>",
-        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(second_stream), second_stream),
-        b"<< /Type /Outlines /First 9 0 R /Last 10 0 R /Count 2 >>",
-        b"<< /Title (The First Signal) /Parent 8 0 R /Dest [4 0 R /Fit] /Next 10 0 R >>",
-        b"<< /Title (The Second Signal) /Parent 8 0 R /Dest [6 0 R /Fit] /Prev 9 0 R >>",
+        b"<< /Type /Outlines /First 5 0 R /Last %d 0 R /Count 2 >>" % (6 + 2 * page_count),
+        b"<< /Title (The First Signal) /Parent 4 0 R /Dest [%d 0 R /Fit] /Next %d 0 R >>"
+        % (page_ids[0], 6 + 2 * page_count),
     ]
+    for number, (page_id, text) in enumerate(zip(page_ids, texts), start=1):
+        stream = b"BT /F1 24 Tf 72 700 Td (%s) Tj ET" % text.encode()
+        if page_count > 2:
+            stream += b" BT /F1 240 Tf 230 320 Td (%d) Tj ET" % number
+        objects += [
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents %d 0 R >>"
+            % (page_id + 1),
+            b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
+        ]
+    objects.append(
+        b"<< /Title (The Second Signal) /Parent 4 0 R /Dest [%d 0 R /Fit] /Prev 5 0 R >>" % page_ids[1]
+    )
     document = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = [0]
     for number, contents in enumerate(objects, start=1):

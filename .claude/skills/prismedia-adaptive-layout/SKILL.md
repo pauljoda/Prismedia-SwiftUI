@@ -168,8 +168,11 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   every `PDFViewScaleChanged`. Setting `scaleFactor` turns `autoScales` off,
   and a new display mode leaves `scaleFactorForSizeToFit` stale until
   `layoutDocumentView()`: lay out, scale, then turn auto scaling on.
-  `displaysAsBook` centres a lone cover across the fold, so spreads pair from
-  the first page instead.
+  `displaysAsBook` centres a lone cover across the fold, so the reader adds
+  blank sides to the open document instead (`PDFDocument.applyBlankSides`,
+  canvas-coloured `PDFReaderBlankPage`s). Address pages with `contentIndex`,
+  `contentPage` and `contentPageCount`, never PDFKit's own indexes.
+  `displaysRTL` mirrors both spreads and the single-page swipe.
 - **A lone page keeps to its side of the gutter.** In a two-page comic
   layout the cover sits on the right and a last odd page on the left
   (`ComicReaderNavigation.spreadSlots`); only double-page art spans both.
@@ -235,6 +238,8 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
      (`cacacaca-…`); `PRISMEDIA_MOCK_COMIC_NO_COVER=1` on the mock opens the
      comic on a two-page spread instead of its cover, and
      `PRISMEDIA_MOCK_COMIC_RTL=1` records it as reading right to left.
+     `PRISMEDIA_MOCK_PDF_PAGES=6` gives the PDF numbered pages for checking
+     spreads, and `PRISMEDIA_MOCK_PDF_RTL=1` marks it right to left.
    - `PRISMEDIA_UI_TEST_HIDE_SIDEBAR=1` starts the wide shell with the
      sidebar hidden, for checking the full-width layouts.
    - The mock serves favorites (movies, a series, an EPUB and a comic), Stats

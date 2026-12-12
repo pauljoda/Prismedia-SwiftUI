@@ -19,6 +19,11 @@
         /// Two-page spreads, a left and a right page, while the reader is in landscape.
         /// In the paged layout, swipes then step by spread through `onSpreadStep`.
         var showsSpread = false
+        /// How the pages pair while ``showsSpread`` is on.
+        var firstPageIsCover = false
+        /// Pages turn from right to left: a spread's first page sits on the right, and a
+        /// swipe to the right turns to the next page.
+        var readsRightToLeft = false
         /// The gap between a spread's pages: wide enough to clear iPhone Duo's fold
         /// while it is folded like a book, otherwise PDFKit's own page margins.
         var spreadGap: CGFloat = 0
@@ -62,6 +67,8 @@
             context.coordinator.recordDefaultPageMargins(of: view)
             context.coordinator.showsSpread = showsSpread
             context.coordinator.spreadGap = spreadGap
+            context.coordinator.firstPageIsCover = firstPageIsCover
+            context.coordinator.readsRightToLeft = readsRightToLeft
             configureLayout(in: view, coordinator: context.coordinator)
             view.document = document
             context.coordinator.observe(view)
@@ -84,16 +91,23 @@
                 coordinator.layoutMode != layoutMode
                 || coordinator.showsSpread != showsSpread
                 || coordinator.spreadGap != spreadGap
+                || coordinator.firstPageIsCover != firstPageIsCover
+                || coordinator.readsRightToLeft != readsRightToLeft
             if layoutChanged || documentChanged {
                 coordinator.layoutMode = layoutMode
                 coordinator.showsSpread = showsSpread
                 coordinator.spreadGap = spreadGap
+                coordinator.firstPageIsCover = firstPageIsCover
+                coordinator.readsRightToLeft = readsRightToLeft
+                // Pairing the pages anew moves them under the view, which reports pages the
+                // reader never turned to; the reader's own page is restored below.
+                coordinator.isConfiguring = true
                 configureLayout(in: view, coordinator: coordinator)
             }
 
-            let visiblePage = view.currentPage.map(document.index(for:))
+            let visiblePage = view.currentPage.map(document.contentIndex(for:))
             let pageChanged = visiblePage != pageIndex
-            if pageChanged { go(to: pageIndex, in: view) }
+            if pageChanged || layoutChanged { go(to: pageIndex, in: view) }
 
             if coordinator.fitRequestID != fitRequestID || layoutChanged || pageChanged || documentChanged {
                 applyFitMode(in: view)
@@ -104,15 +118,23 @@
                 applySelection(in: view)
                 coordinator.highlightedSelection = highlightedSelection
             }
+            coordinator.isConfiguring = false
         }
 
         private func go(to index: Int, in view: PDFView) {
-            guard let page = document.page(at: max(0, min(index, document.pageCount - 1))) else { return }
+            guard let page = document.contentPage(at: index) else { return }
             view.go(to: page)
         }
 
         private func configureLayout(in view: PDFView, coordinator: Coordinator) {
             view.displaysAsBook = false
+            view.displaysRTL = readsRightToLeft
+            document.applyBlankSides(
+                for: showsSpread
+                    ? PDFReaderSpread(pageCount: document.contentPageCount, firstPageIsCover: firstPageIsCover)
+                    : nil,
+                canvasColor: canvasColor(of: view)
+            )
             #if os(iOS)
                 coordinator.updateSpreadMargins()
             #endif
@@ -144,6 +166,14 @@
                 view.displayMode = .singlePageContinuous
                 view.displayDirection = .vertical
             }
+        }
+
+        private func canvasColor(of view: PDFView) -> CGColor {
+            #if os(iOS)
+                view.backgroundColor.resolvedColor(with: view.traitCollection).cgColor
+            #else
+                view.backgroundColor.cgColor
+            #endif
         }
 
         private func applyFitMode(in view: PDFView) {
@@ -185,6 +215,9 @@
             var layoutMode: PDFReaderLayoutMode?
             var showsSpread = false
             var spreadGap: CGFloat = 0
+            var firstPageIsCover = false
+            var readsRightToLeft = false
+            var isConfiguring = false
             var onSpreadStep: (@MainActor (Int) -> Void)?
             var fitRequestID: Int?
             #if os(iOS)
@@ -220,11 +253,12 @@
                 ) { [weak self] _ in
                     MainActor.assumeIsolated {
                         guard let self,
+                            !self.isConfiguring,
                             let view = self.view,
                             let document = view.document,
                             let page = view.currentPage
                         else { return }
-                        self.onPageChanged(document.index(for: page))
+                        self.onPageChanged(document.contentIndex(for: page))
                     }
                 }
                 scaleObserver = NotificationCenter.default.addObserver(
@@ -289,7 +323,8 @@
             #if os(iOS)
                 @objc private func handleSpreadSwipe(_ gesture: UISwipeGestureRecognizer) {
                     guard showsSpread, layoutMode == .paged else { return }
-                    onSpreadStep?(gesture.direction == .left ? 1 : -1)
+                    let turnsToNext = (gesture.direction == .left) != readsRightToLeft
+                    onSpreadStep?(turnsToNext ? 1 : -1)
                 }
 
                 @objc private func handleDismissGesture(_ gesture: UIPanGestureRecognizer) {

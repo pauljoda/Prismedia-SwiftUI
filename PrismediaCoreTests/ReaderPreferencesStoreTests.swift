@@ -36,6 +36,20 @@ final class ReaderPreferencesStoreTests: XCTestCase {
         )
     }
 
+    func testPDFBookLayoutIsKeptPerBookAndDefaultsForgetIt() {
+        let store = ReaderPreferencesStore(defaults: defaults)
+        let slides = UUID()
+        let novel = UUID()
+        let layout = PDFReaderBookLayout(firstPageIsCover: false, readingDirection: .rightToLeft)
+
+        store.save(layout, bookID: slides)
+        XCTAssertEqual(store.loadPDFBookLayout(bookID: slides), layout)
+        XCTAssertEqual(store.loadPDFBookLayout(bookID: novel), PDFReaderBookLayout())
+
+        store.save(PDFReaderBookLayout(), bookID: slides)
+        XCTAssertEqual(store.loadPDFBookLayout(bookID: slides), PDFReaderBookLayout())
+    }
+
     func testPDFPageLayoutRoundTrips() {
         let store = ReaderPreferencesStore(defaults: defaults)
 
