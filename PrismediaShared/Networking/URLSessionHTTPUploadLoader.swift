@@ -12,9 +12,8 @@ public struct URLSessionHTTPUploadLoader: HTTPUploadLoading {
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
         let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: queue)
-        var streamedRequest = request
-        streamedRequest.httpBodyStream = body.makeInputStream()
-        let task = session.uploadTask(withStreamedRequest: streamedRequest)
+        // The delegate supplies the body, including a fresh one when URLSession has to resend it.
+        let task = session.uploadTask(withStreamedRequest: request)
 
         defer { session.finishTasksAndInvalidate() }
         return try await withTaskCancellationHandler {

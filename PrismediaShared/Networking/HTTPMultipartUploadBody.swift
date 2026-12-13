@@ -25,8 +25,8 @@ public struct HTTPMultipartUploadBody: Sendable {
         segments.reduce(0) { $0 + $1.sizeBytes }
     }
 
-    func makeInputStream() -> InputStream {
-        HTTPMultipartInputStream(segments: segments)
+    func makeStream(onSourceFailure: @escaping @Sendable (any Error) -> Void) -> HTTPMultipartBodyStream {
+        HTTPMultipartBodyStream(segments: segments, onSourceFailure: onSourceFailure)
     }
 
     private static func fileHeader(boundary: String, file: HTTPMultipartUploadFile) -> Data {

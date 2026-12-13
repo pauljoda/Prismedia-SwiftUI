@@ -242,55 +242,102 @@ final class RequestActivityAPIClientTests: XCTestCase {
         XCTAssertTrue(body.range(of: torrent) != nil)
     }
 
+    /// Uses the real URLSession transport: only CFNetwork can show that it accepts the body stream.
     @MainActor
     func testManualContentUploadStreamsCanonicalMultipartContractAndProgress() async throws {
-        let uploadLoader = RecordingHTTPUploadLoader(responseJSON: acquisitionDetailJSON)
-        let client = PrismediaAPIClient(
-            serverURL: serverURL,
-            accessToken: "token",
-            loader: MockHTTPDataLoader(responses: []),
-            uploadLoader: uploadLoader
-        )
-        let fileURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("prismedia-manual-upload-\(UUID().uuidString).epub")
-        let payload = Data("native manual acquisition".utf8)
-        try payload.write(to: fileURL)
+        let server = try await LoopbackUploadServer.start(responseJSON: acquisitionDetailJSON)
+        defer { server.stop() }
+        let payload = Data((0..<600_000).map { UInt8(truncatingIfNeeded: $0 &* 31 ^ $0 >> 8) })
+        let fileURL = try temporaryUploadFile(payload)
         defer { try? FileManager.default.removeItem(at: fileURL) }
         var progress: [Double] = []
 
-        _ = try await client.uploadRequestActivityContent(
-            RequestActivityManualContentUpload(
-                entityID: entityID,
-                files: [
-                    RequestActivityManualUploadFile(
-                        url: fileURL,
-                        fileName: "Dune.epub",
-                        relativePath: "Dune/Dune.epub",
-                        sizeBytes: Int64(payload.count),
-                        contentType: "application/epub+zip"
-                    )
-                ]
-            ),
-            progress: { progress.append($0) }
+        let detail = try await PrismediaAPIClient(serverURL: server.url, accessToken: "token")
+            .uploadRequestActivityContent(
+                manualUpload(fileURL, sizeBytes: payload.count),
+                progress: { progress.append($0) }
+            )
+
+        XCTAssertEqual(detail.summary.id, acquisitionID)
+        let head = try XCTUnwrap(server.requestHead)
+        XCTAssertTrue(
+            head.hasPrefix("POST /api/acquisitions/for-entity/\(entityID.uuidString.lowercased())/upload HTTP/1.1")
         )
-        for _ in 0..<10 where progress.count < 2 {
+        XCTAssertTrue(head.contains("Authorization: Bearer token"))
+        let boundary = try XCTUnwrap(
+            head.components(separatedBy: "multipart/form-data; boundary=").last?
+                .components(separatedBy: "\r\n").first
+        )
+        let expectedBody =
+            Data(
+                """
+                --\(boundary)\r
+                Content-Disposition: form-data; name="files"; filename="Dune.pdf"\r
+                Content-Type: application/pdf\r
+                \r
+
+                """.utf8
+            ) + payload
+            + Data(
+                """
+                \r
+                --\(boundary)\r
+                Content-Disposition: form-data; name="relativePaths"\r
+                \r
+                Dune/Dune.pdf\r
+                --\(boundary)--\r
+
+                """.utf8
+            )
+        XCTAssertTrue(server.requestBody == expectedBody)
+        for _ in 0..<100 where progress.last != 1 {
             await Task.yield()
         }
+        XCTAssertEqual(progress.last, 1)
+        XCTAssertEqual(progress, progress.sorted())
+    }
 
-        let request = try XCTUnwrap(uploadLoader.request)
-        XCTAssertEqual(
-            request.url?.path,
-            "/api/acquisitions/for-entity/\(entityID.uuidString.lowercased())/upload"
+    func testManualContentUploadFailsWhenTheFileChangedAfterSelection() async throws {
+        let server = try await LoopbackUploadServer.start(responseJSON: acquisitionDetailJSON)
+        defer { server.stop() }
+        let payload = Data(repeating: 7, count: 100_000)
+        let fileURL = try temporaryUploadFile(payload)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let client = PrismediaAPIClient(serverURL: server.url, accessToken: "token")
+
+        for declaredSize in [payload.count - 1, payload.count + 1] {
+            do {
+                _ = try await client.uploadRequestActivityContent(
+                    manualUpload(fileURL, sizeBytes: declaredSize),
+                    progress: { _ in }
+                )
+                XCTFail("A file that no longer matches its declared size must not be uploaded.")
+            } catch let error as HTTPMultipartUploadError {
+                XCTAssertEqual(error, .sourceChanged(fileURL.lastPathComponent))
+            }
+        }
+    }
+
+    private func temporaryUploadFile(_ payload: Data) throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("prismedia-manual-upload-\(UUID().uuidString).pdf")
+        try payload.write(to: url)
+        return url
+    }
+
+    private func manualUpload(_ url: URL, sizeBytes: Int) -> RequestActivityManualContentUpload {
+        RequestActivityManualContentUpload(
+            entityID: entityID,
+            files: [
+                RequestActivityManualUploadFile(
+                    url: url,
+                    fileName: "Dune.pdf",
+                    relativePath: "Dune/Dune.pdf",
+                    sizeBytes: Int64(sizeBytes),
+                    contentType: "application/pdf"
+                )
+            ]
         )
-        XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer token")
-        XCTAssertEqual(progress, [0.5, 1])
-        let body = String(decoding: uploadLoader.uploadedData, as: UTF8.self)
-        XCTAssertTrue(body.contains("name=\"files\"; filename=\"Dune.epub\""))
-        XCTAssertTrue(body.contains("Content-Type: application/epub+zip"))
-        XCTAssertTrue(body.contains("name=\"relativePaths\""))
-        XCTAssertTrue(body.contains("Dune/Dune.epub"))
-        XCTAssertTrue(uploadLoader.uploadedData.range(of: payload) != nil)
     }
 
     func testRequestActivityPortIncludesExistingMonitorCommands() async throws {
