@@ -16,8 +16,8 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
     public let hoverURL: String?
     public let hoverImages: [EntityThumbnailHoverImage]
     public let meta: [EntityThumbnailMeta]
-    public let rating: Int?
-    public let isFavorite: Bool
+    public var rating: Int?
+    public var isFavorite: Bool
     public let isNsfw: Bool
     public let isOrganized: Bool
     public let isWanted: Bool
@@ -35,6 +35,8 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
     public let listeningProgress: Double?
     public let resumeSeconds: Double?
     public let accessCount: Int?
+    /// Length of a video. Photo lists include it; most others leave it out.
+    public let durationSeconds: Double?
     public let genres: [String]
     public let referenceCounts: [EntityKindCount]
     public let sharedSourceEpisodes: [EntitySharedSourceEpisode]
@@ -111,6 +113,7 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
         case listeningProgress
         case resumeSeconds
         case accessCount
+        case durationSeconds
         case genres
         case referenceCounts
         case sharedSourceEpisodes
@@ -147,6 +150,7 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
         listeningProgress: Double? = nil,
         resumeSeconds: Double? = nil,
         accessCount: Int? = nil,
+        durationSeconds: Double? = nil,
         genres: [String] = [],
         referenceCounts: [EntityKindCount] = [],
         sharedSourceEpisodes: [EntitySharedSourceEpisode] = []
@@ -181,6 +185,7 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
         self.listeningProgress = listeningProgress
         self.resumeSeconds = resumeSeconds
         self.accessCount = accessCount
+        self.durationSeconds = durationSeconds
         self.genres = genres
         self.referenceCounts = referenceCounts
         self.sharedSourceEpisodes = sharedSourceEpisodes
@@ -226,6 +231,7 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
         listeningProgress = try container.decodeFlexibleDoubleIfPresent(forKey: .listeningProgress)
         resumeSeconds = try container.decodeFlexibleDoubleIfPresent(forKey: .resumeSeconds)
         accessCount = try container.decodeFlexibleIntIfPresent(forKey: .accessCount)
+        durationSeconds = try container.decodeFlexibleDoubleIfPresent(forKey: .durationSeconds)
         genres = try container.decodeIfPresent([String].self, forKey: .genres) ?? []
         referenceCounts = try container.decodeIfPresent([EntityKindCount].self, forKey: .referenceCounts) ?? []
         sharedSourceEpisodes = try container.decodeIfPresent(

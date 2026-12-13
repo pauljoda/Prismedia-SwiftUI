@@ -34,9 +34,6 @@ struct AccountSessionRow: View {
     }
 }
 
-extension String {
-    fileprivate var nilIfEmpty: String? { isEmpty ? nil : self }
-}
 
 #if DEBUG
     #Preview {

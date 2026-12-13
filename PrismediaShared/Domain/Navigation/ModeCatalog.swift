@@ -51,6 +51,28 @@ public enum ModeCatalog {
         ]
     )
 
+    #if os(iOS)
+        /// What everyone sees. Administrators also review photos.
+        public static let photos = photosMode(photosDestinations)
+        public static let photosForAdministrators = photosMode(photosDestinations)
+
+        private static let photosDestinations = [
+            photosDestination(.timeline, "Timeline", "photo.on.rectangle")
+        ]
+
+        private static func photosMode(_ destinations: [AppDestination]) -> AppMode {
+            AppMode(id: "photos", title: "Photos", systemImage: "photo.on.rectangle", destinations: destinations)
+        }
+
+        private static func photosDestination(
+            _ photos: PhotosDestination,
+            _ title: String,
+            _ systemImage: String
+        ) -> AppDestination {
+            destination(photos.rawValue, title, systemImage, content: .photos(photos))
+        }
+    #endif
+
     public static let audio = AppMode(
         id: "audio",
         title: "Audio",
@@ -158,12 +180,21 @@ public enum ModeCatalog {
 
     #if os(tvOS)
         public static let all: [AppMode] = [overview, video, images, audio, books, browse, operate]
+    #elseif os(iOS)
+        public static let all: [AppMode] = [
+            overview, video, photosForAdministrators, images, audio, books, browse, manage, operate,
+        ]
     #else
         public static let all: [AppMode] = [overview, video, images, audio, books, browse, manage, operate]
     #endif
 
     public static func modes(for user: UserAccount?) -> [AppMode] {
         var modes = all.filter { !$0.requiresAdmin || user?.isAdmin == true }
+        #if os(iOS)
+            if user?.isAdmin != true {
+                modes = modes.map { $0.id == photos.id ? photos : $0 }
+            }
+        #endif
         #if os(iOS) || os(macOS)
             if user?.isAdmin != true {
                 if user?.canRequestContent == true {

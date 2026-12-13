@@ -4,6 +4,20 @@ import Foundation
 public actor RemoteArtworkPipeline: RemoteArtworkLoading {
     public static let shared = RemoteArtworkPipeline()
 
+    /// For pages that show hundreds of small pictures at once. Keeps more of them than ``shared``, and keeps
+    /// them on disk, so that scrolling back or opening the app again shows photos at once.
+    public static let photos: RemoteArtworkPipeline = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = URLCache(
+            memoryCapacity: 0,
+            diskCapacity: 512 * 1_024 * 1_024,
+            directory: URL.cachesDirectory.appending(path: "PhotoThumbnails"))
+        return RemoteArtworkPipeline(
+            loader: URLSession(configuration: configuration),
+            cacheLimit: 800,
+            decodedByteCostLimit: 160 * 1_024 * 1_024)
+    }()
+
     private let loader: any HTTPDataLoading
     nonisolated private let cache: RemoteArtworkCache
     private let imageDecoder: @Sendable (Data, Int) async throws -> CGImage
@@ -128,6 +142,7 @@ public actor RemoteArtworkPipeline: RemoteArtworkLoading {
         inFlight.removeAll()
         imageInFlight.removeAll()
         cache.removeAll()
+        (loader as? URLSession)?.configuration.urlCache?.removeAllCachedResponses()
     }
 
     private func imageRequestKey(for url: URL, maxPixelSize: Int) -> String {

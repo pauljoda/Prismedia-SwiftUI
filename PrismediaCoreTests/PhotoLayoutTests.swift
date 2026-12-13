@@ -1,0 +1,81 @@
+import XCTest
+
+@testable import PrismediaCore
+
+final class PhotoLayoutTests: XCTestCase {
+    private let options = PhotoDaysLayout.Options(width: 400, rowHeight: 100, gap: 4, headingHeight: 30, sectionGap: 20)
+
+    func testEveryPhotoIsKeptInOrderInRowsThatFillTheWidth() throws {
+        let shapes = (0..<137).map { [133, 75, 178, 46, 500, 20, 100][$0 % 7] }
+        let days = [
+            PhotoDay(date: LocalDay("2026-12-12"), start: 0, shapes: shapes),
+            PhotoDay(date: LocalDay("2026-12-01"), start: 137, shapes: [150]),
+        ]
+        var wide = options
+        wide.width = 1000
+        wide.rowHeight = 200
+        let layout = PhotoDaysLayout(days, options: wide)
+
+        XCTAssertEqual(layout.sections.flatMap(\.rows).flatMap { Array($0.positions) }, Array(0..<138))
+        for row in layout.sections[0].rows where row.isFull {
+            let last = try XCTUnwrap(layout.frames(of: row, in: days[0]).last)
+            XCTAssertEqual(last.left + last.width, 1000)
+            XCTAssertTrue((120...300).contains(row.height))
+        }
+        XCTAssertEqual(
+            layout.sections[1].rows, [PhotoRow(top: 30, height: 200, positions: 137..<138, isFull: false)])
+        XCTAssertEqual(layout.height, layout.sections[1].top + 230)
+    }
+
+    func testAPhotoWiderThanThePageGetsItsOwnRow() {
+        let layout = PhotoDaysLayout([PhotoDay(date: nil, start: 0, shapes: [600, 600, 100])], options: options)
+        XCTAssertEqual(layout.sections[0].rows.map(\.positions), [0..<1, 1..<2, 2..<3])
+        XCTAssertEqual(layout.sections[0].rows.map(\.height), [67, 67, 100])
+    }
+
+    func testFindsThePhotosOfAStretchAndOfAPoint() {
+        let layout = PhotoDaysLayout(days(), options: options)
+        let second = layout.sections[1]
+        XCTAssertEqual(layout.photos(from: second.top, to: second.bottom), second.day.positions)
+        XCTAssertEqual(
+            layout.photo(at: CGPoint(x: 1, y: second.top + second.rows[0].top + 1)), second.day.start)
+        XCTAssertNil(layout.photo(at: CGPoint(x: 1, y: second.top + 1)))
+        XCTAssertEqual(PhotoDaysLayout([], options: options).photos(from: 0, to: 100), 0..<0)
+    }
+
+    func testAnchorsSurviveAnotherSizeAndADayThatIsGone() throws {
+        let layout = PhotoDaysLayout(days(), options: options)
+        let anchor = try XCTUnwrap(layout.anchor(at: layout.sections[1].top + 5))
+        var wide = options
+        wide.width = 900
+        let resized = PhotoDaysLayout(days(), options: wide)
+        XCTAssertEqual(resized.offset(of: anchor), resized.sections[1].top + 5)
+
+        let remaining = PhotoDaysLayout([days()[0], days()[2]], options: options)
+        XCTAssertEqual(remaining.offset(of: anchor), remaining.sections[1].top)
+    }
+
+    func testMonthsAreCalendarsAndMarksFollowThem() {
+        let months = PhotoMonthsLayout(
+            days(),
+            options: PhotoMonthsLayout.Options(
+                width: 310, columns: 2, gap: 10, cellGap: 2, headingHeight: 40, firstWeekday: 1))
+        XCTAssertEqual(months.blocks.map(\.month.month), [LocalMonth(year: 2026, month: 5), LocalMonth(year: 2026, month: 2)])
+        // May 2026 starts on a Friday and needs six weeks; February fits in four.
+        XCTAssertEqual(months.blocks.map(\.leading), [5, 0])
+        XCTAssertEqual(months.blocks[0].height, months.blocks[1].height)
+
+        let marks = PhotoDaysLayout(days(), options: options).marks
+        XCTAssertEqual(marks.map(\.count), [9, 2, 1])
+        XCTAssertNil(marks.last?.month)
+    }
+
+    private func days() -> [PhotoDay] {
+        [
+            PhotoDay(date: LocalDay("2026-05-02"), start: 0, shapes: [133, 133, 75, 100, 133, 133]),
+            PhotoDay(date: LocalDay("2026-05-01"), start: 6, shapes: [133, 133, 75]),
+            PhotoDay(date: LocalDay("2026-02-01"), start: 9, shapes: [133, 133]),
+            PhotoDay(date: nil, start: 11, shapes: [133]),
+        ]
+    }
+}

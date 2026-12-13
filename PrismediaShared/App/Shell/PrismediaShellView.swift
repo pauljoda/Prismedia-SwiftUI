@@ -343,6 +343,26 @@ public struct PrismediaShellView: View {
                 }
                 .id(destination.id)
 
+            #if os(iOS)
+                case .photos(let page):
+                    NavigationStack(
+                        path: pathBinding(for: destination.id, videoPlaybackSession: videoPlaybackSession)
+                    ) {
+                        PhotosDestinationView(
+                            destination: page,
+                            photos: PhotosDependencies(
+                                service: PhotosService(client: client),
+                                detail: detailDependencies,
+                                userID: user.id,
+                                isAdministrator: user.isAdmin
+                            ),
+                            allowsBackup: user.isAdmin || user.canCreateLibraries
+                        )
+                        .prismediaEntityDestinations(dependencies: detailDependencies)
+                    }
+                    .id(destination.id)
+            #endif
+
             case .manage(let manage):
                 ManageDestinationView(
                     destination: manage,

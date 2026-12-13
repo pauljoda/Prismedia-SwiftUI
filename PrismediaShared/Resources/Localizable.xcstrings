@@ -177,6 +177,9 @@
     "%lld barren" : {
 
     },
+    "%lld couldn't be backed up" : {
+
+    },
     "%lld eligible · %lld total" : {
       "localizations" : {
         "en" : {
@@ -227,6 +230,16 @@
     },
     "%lld more files selected" : {
 
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
     },
     "%lld of %lld audio chapters aligned, %lld by exact title, %lld confirmed" : {
       "localizations" : {
@@ -407,6 +420,9 @@
 
     },
     "Add a mounted server folder to begin scanning media." : {
+
+    },
+    "Add a watched library that scans images first." : {
 
     },
     "Add Code" : {
@@ -623,6 +639,12 @@
     "Back up database now" : {
 
     },
+    "Backed Up" : {
+
+    },
+    "Backing Up" : {
+
+    },
     "Backup Details" : {
 
     },
@@ -630,6 +652,9 @@
 
     },
     "Backup Failed" : {
+
+    },
+    "Backup Folder" : {
 
     },
     "Backup Unavailable for Restore" : {
@@ -689,6 +714,9 @@
     "Buffering" : {
 
     },
+    "Can't reach the server" : {
+
+    },
     "Cancel" : {
 
     },
@@ -744,6 +772,9 @@
     "Checking monitoring status…" : {
 
     },
+    "Checking Photos" : {
+
+    },
     "Checks daily for new content via %@." : {
 
     },
@@ -793,6 +824,9 @@
 
     },
     "Choose when automatic searching begins for each acquisition profile." : {
+
+    },
+    "Choose…" : {
 
     },
     "Classification" : {
@@ -1183,6 +1217,9 @@
     "Details" : {
 
     },
+    "Device Name" : {
+
+    },
     "Diagnostics" : {
 
     },
@@ -1354,6 +1391,9 @@
     "Excluded from the library." : {
 
     },
+    "Existing Folder" : {
+
+    },
     "Exit Full Screen" : {
 
     },
@@ -1455,6 +1495,9 @@
 
     },
     "Flow" : {
+
+    },
+    "Folder" : {
 
     },
     "Folder Details" : {
@@ -1734,6 +1777,9 @@
 
     },
     "Listening estimated from where you stopped reading." : {
+
+    },
+    "Live Photo Videos" : {
 
     },
     "Live transfer data may be out of date. Prismedia is still retrying." : {
@@ -2174,10 +2220,16 @@
     "No Favorites Yet" : {
 
     },
+    "No folders" : {
+
+    },
     "No Gallery Content" : {
 
     },
     "No Identify Providers" : {
+
+    },
+    "No Image Libraries" : {
 
     },
     "No Items" : {
@@ -2273,6 +2325,9 @@
     "Normalize Text Styles" : {
 
     },
+    "Not Finished" : {
+
+    },
     "Not monitored" : {
 
     },
@@ -2322,6 +2377,9 @@
 
     },
     "One Page" : {
+
+    },
+    "Only the photos you selected are backed up" : {
 
     },
     "Open %@" : {
@@ -2416,6 +2474,9 @@
 
     },
     "Optional library name" : {
+
+    },
+    "Options" : {
 
     },
     "Organization" : {
@@ -2519,6 +2580,15 @@
 
     },
     "Permissions" : {
+
+    },
+    "Photo Backup" : {
+
+    },
+    "Photo Backup needs a newer version of Prismedia." : {
+
+    },
+    "Photos already backed up stay on the server." : {
 
     },
     "Picked by hand" : {
@@ -2630,6 +2700,9 @@
 
     },
     "PRISMEDIA" : {
+
+    },
+    "Prismedia can't access your photos" : {
 
     },
     "Prismedia pairs chapters automatically only when their titles match exactly. Pick pairs yourself, or fill in order from a chapter and review every pair before saving." : {
@@ -3421,6 +3494,9 @@
     "Shows the full Now Playing view" : {
 
     },
+    "Sign in again to continue" : {
+
+    },
     "Sign Out" : {
 
     },
@@ -3574,10 +3650,16 @@
     "The account was saved. Retry to finish saving its library access. %@" : {
 
     },
+    "The backup folder is missing on the server" : {
+
+    },
     "The configured metadata provider did not return the required release milestone. You can keep waiting for future metadata or enter a keyed date now." : {
 
     },
     "The highest total score wins. When scores tie, the first matching track keeps priority." : {
+
+    },
+    "The library already has a folder named “%@”." : {
 
     },
     "The selected device will need the account password to sign in again." : {
@@ -3629,6 +3711,9 @@
 
     },
     "This ebook has no chapter list to line up with the audiobook." : {
+
+    },
+    "This Folder Already Exists" : {
 
     },
     "This item is already in this folder." : {
@@ -3706,7 +3791,16 @@
     "Try Loading Collections Again" : {
 
     },
+    "Turn Off Backup" : {
+
+    },
+    "Turn Off Photo Backup?" : {
+
+    },
     "Turning on monitoring…" : {
+
+    },
+    "Turning On…" : {
 
     },
     "Turns off monitoring after confirmation" : {
@@ -3799,6 +3893,9 @@
     "Update to %@" : {
 
     },
+    "Update Your Server" : {
+
+    },
     "Updated" : {
 
     },
@@ -3861,6 +3958,12 @@
 
     },
     "Use at least 8 characters." : {
+
+    },
+    "Use Cellular Data" : {
+
+    },
+    "Use Existing Folder" : {
 
     },
     "Use paragraph spacing for a modern layout, indentation for a traditional book layout, or combine them to taste." : {
@@ -3929,6 +4032,9 @@
     "VLC Network Cache" : {
 
     },
+    "Waiting for Wi-Fi" : {
+
+    },
     "Watched" : {
 
     },
@@ -3972,6 +4078,9 @@
 
     },
     "You’ll return to the Prismedia sign-in screen on this Apple TV." : {
+
+    },
+    "Your account can't back up photos" : {
 
     },
     "Your Activity" : {

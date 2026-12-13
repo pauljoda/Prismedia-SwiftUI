@@ -30,6 +30,7 @@ public enum EntityCapability: Decodable, Hashable, Sendable {
     case orderedSequence(EntityOrderedSequenceCapability)
     case pageSequence(EntityPageSequenceCapability)
     case personProfile(EntityPersonProfileCapability)
+    case photoMetadata(EntityPhotoMetadataCapability)
     case playableAudio(EntityPlayableAudioCapability)
     case playableVideo(EntityPlayableVideoCapability)
     case position(EntityItemsCapability<EntityPosition>)
@@ -76,6 +77,7 @@ public enum EntityCapability: Decodable, Hashable, Sendable {
         case .orderedSequence: self = .orderedSequence(try EntityOrderedSequenceCapability(from: decoder))
         case .pageSequence: self = .pageSequence(try EntityPageSequenceCapability(from: decoder))
         case .personProfile: self = .personProfile(try EntityPersonProfileCapability(from: decoder))
+        case .photoMetadata: self = .photoMetadata(try EntityPhotoMetadataCapability(from: decoder))
         case .playableAudio: self = .playableAudio(try EntityPlayableAudioCapability(from: decoder))
         case .playableVideo: self = .playableVideo(try EntityPlayableVideoCapability(from: decoder))
         case .position: self = .position(try EntityItemsCapability<EntityPosition>(from: decoder))
@@ -119,6 +121,7 @@ public enum EntityCapability: Decodable, Hashable, Sendable {
         case .orderedSequence: .orderedSequence
         case .pageSequence: .pageSequence
         case .personProfile: .personProfile
+        case .photoMetadata: .photoMetadata
         case .playableAudio: .playableAudio
         case .playableVideo: .playableVideo
         case .position: .position
@@ -162,6 +165,7 @@ public enum EntityCapability: Decodable, Hashable, Sendable {
         case .orderedSequence(let value): value
         case .pageSequence(let value): value
         case .personProfile(let value): value
+        case .photoMetadata(let value): value
         case .playableAudio(let value): value
         case .playableVideo(let value): value
         case .position(let value): value

@@ -40,6 +40,7 @@ CAPABILITY_PAYLOAD_TYPES = {
     "ordered-sequence": "EntityOrderedSequenceCapability",
     "page-sequence": "EntityPageSequenceCapability",
     "person-profile": "EntityPersonProfileCapability",
+    "photo-metadata": "EntityPhotoMetadataCapability",
     "playable-audio": "EntityPlayableAudioCapability",
     "playable-video": "EntityPlayableVideoCapability",
     "consumption": "EntityConsumptionCapability",

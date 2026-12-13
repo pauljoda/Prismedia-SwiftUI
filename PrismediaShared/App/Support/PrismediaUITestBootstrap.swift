@@ -19,7 +19,9 @@
                 serverURL: serverURL,
                 accessToken: token,
                 user: UserAccount(
-                    id: UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")!,
+                    // A real server answers with its own user, and a different one starts navigation over.
+                    id: environment["PRISMEDIA_UI_TEST_SESSION_USER_ID"].flatMap(UUID.init(uuidString:))
+                        ?? UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")!,
                     username: "test",
                     displayName: "Test User",
                     role: .admin,

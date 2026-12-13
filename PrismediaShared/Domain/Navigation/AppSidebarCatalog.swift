@@ -1,6 +1,16 @@
 public enum AppSidebarCatalog {
     public static func sections(for user: UserAccount?) -> [AppSidebarSection] {
         var sections = publicSections
+        #if os(iOS)
+            let photos = user?.isAdmin == true ? ModeCatalog.photosForAdministrators : ModeCatalog.photos
+            sections.insert(
+                AppSidebarSection(
+                    id: photos.id,
+                    title: photos.title,
+                    items: photos.destinations.map { item(in: photos, destinationID: $0.id) }
+                ),
+                at: 2)
+        #endif
         #if os(iOS) || os(macOS)
             if user?.isAdmin == true {
                 sections.append(operateSection)

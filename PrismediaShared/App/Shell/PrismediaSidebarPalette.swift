@@ -5,7 +5,7 @@ enum PrismediaSidebarPalette {
         switch sectionID {
         case "overview": PrismediaColor.materialSpectrumRed
         case "video": PrismediaColor.materialSpectrumOrange
-        case "images": PrismediaColor.materialSpectrumYellow
+        case "images", "photos": PrismediaColor.materialSpectrumYellow
         case "audio": PrismediaColor.materialSpectrumGreen
         case "books": PrismediaColor.materialSpectrumCyan
         case "browse": PrismediaColor.materialSpectrumBlue

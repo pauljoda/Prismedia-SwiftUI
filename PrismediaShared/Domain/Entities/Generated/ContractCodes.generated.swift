@@ -267,6 +267,9 @@ public enum PrismediaContractCodes {
         public static let `format` = "format"
         public static let `createdAt` = "createdAt"
         public static let `interactive` = "interactive"
+        public static let `favorite` = "favorite"
+        public static let `takenAt` = "takenAt"
+        public static let `camera` = "camera"
     }
 
     public enum CollectionRuleGroupOperator {
@@ -485,6 +488,7 @@ public enum PrismediaContractCodes {
     public enum EntityListSort {
         public static let `title` = "title"
         public static let `dateAdded` = "date-added"
+        public static let `dateTaken` = "date-taken"
         public static let `rating` = "rating"
         public static let `random` = "random"
         public static let `lastActive` = "last-active"
@@ -728,6 +732,9 @@ public enum PrismediaContractCodes {
         public static let `reconcileEntity` = "reconcile-entity"
         public static let `probeVideo` = "probe-video"
         public static let `probeAudio` = "probe-audio"
+        public static let `probeImage` = "probe-image"
+        public static let `photoMetadataSweep` = "photo-metadata-sweep"
+        public static let `photoAnalysisSweep` = "photo-analysis-sweep"
         public static let `fingerprintVideo` = "fingerprint-video"
         public static let `fingerprintImage` = "fingerprint-image"
         public static let `fingerprintAudio` = "fingerprint-audio"
@@ -824,6 +831,11 @@ public enum PrismediaContractCodes {
         public static let `removed` = "removed"
         public static let `releasePending` = "release-pending"
         public static let `released` = "released"
+    }
+
+    public enum MapLayer {
+        public static let `outlines` = "outlines"
+        public static let `labels` = "labels"
     }
 
     public enum MediaFileIgnoreReason {
@@ -928,6 +940,29 @@ public enum PrismediaContractCodes {
         public static let `advertisement` = "advertisement"
         public static let `letters` = "letters"
         public static let `other` = "other"
+    }
+
+    public enum PhotoAlbumKind {
+        public static let `album` = "album"
+        public static let `smart` = "smart"
+        public static let `device` = "device"
+    }
+
+    public enum PhotoDateSource {
+        public static let `embedded` = "embedded"
+        public static let `fileModified` = "file-modified"
+        public static let `manual` = "manual"
+    }
+
+    public enum PhotoReviewList {
+        public static let `new` = "new"
+        public static let `untagged` = "untagged"
+        public static let `noDate` = "no-date"
+        public static let `noPlace` = "no-place"
+        public static let `similar` = "similar"
+        public static let `duplicates` = "duplicates"
+        public static let `screenshots` = "screenshots"
+        public static let `blurry` = "blurry"
     }
 
     public enum PlaybackMode {
@@ -1141,6 +1176,7 @@ public enum PrismediaContractCodes {
         public static let `orderedSequence` = "ordered-sequence"
         public static let `pageSequence` = "page-sequence"
         public static let `personProfile` = "person-profile"
+        public static let `photoMetadata` = "photo-metadata"
         public static let `playableAudio` = "playable-audio"
         public static let `playableVideo` = "playable-video"
         public static let `position` = "position"
@@ -1238,6 +1274,7 @@ public enum PrismediaContractCodes {
         public static let `metadataFieldConflict` = "metadata_field_conflict"
         public static let `notFound` = "not_found"
         public static let `passwordInvalid` = "password_invalid"
+        public static let `photoDatesChanged` = "photo_dates_changed"
         public static let `playbackItemNotFound` = "playback_item_not_found"
         public static let `playbackSourceNotFound` = "playback_source_not_found"
         public static let `pluginInUse` = "plugin_in_use"
@@ -1605,6 +1642,7 @@ public extension EntityCapabilityKind {
     static let `orderedSequence` = Self(rawValue: PrismediaContractCodes.CapabilityKind.`orderedSequence`)
     static let `pageSequence` = Self(rawValue: PrismediaContractCodes.CapabilityKind.`pageSequence`)
     static let `personProfile` = Self(rawValue: PrismediaContractCodes.CapabilityKind.`personProfile`)
+    static let `photoMetadata` = Self(rawValue: PrismediaContractCodes.CapabilityKind.`photoMetadata`)
     static let `playableAudio` = Self(rawValue: PrismediaContractCodes.CapabilityKind.`playableAudio`)
     static let `playableVideo` = Self(rawValue: PrismediaContractCodes.CapabilityKind.`playableVideo`)
     static let `position` = Self(rawValue: PrismediaContractCodes.CapabilityKind.`position`)

@@ -19,6 +19,7 @@ public final class PrismediaAppEnvironment {
     public private(set) var entityThumbnailShowsText: Bool
     public private(set) var databaseRestoreServerURL: URL?
     public let artworkLoader: any RemoteArtworkLoading
+    public let photoArtworkLoader: any RemoteArtworkLoading
     public let artworkPaletteLoader: any ArtworkPaletteLoading
     public let imagePlaybackSession = EntityImagePlaybackSession()
 
@@ -58,6 +59,7 @@ public final class PrismediaAppEnvironment {
             sessionStore: sessionStore,
             serverPreferenceStore: serverPreferenceStore,
             entityThumbnailTextPreferenceStore: entityThumbnailTextPreferenceStore,
+            photoArtworkLoader: RemoteArtworkPipeline.photos,
             initialSession: uiTestSession,
             restoreOnInit: uiTestSession == nil,
             resetSessionOnInit: resetSession && uiTestSession == nil
@@ -72,6 +74,7 @@ public final class PrismediaAppEnvironment {
         entityThumbnailTextPreferenceStore: EntityThumbnailTextPreferenceStore = .disabled,
         clientFactory: @escaping (URL) -> PrismediaAPIClient = { PrismediaAPIClient(serverURL: $0) },
         artworkLoader: any RemoteArtworkLoading = RemoteArtworkPipeline.shared,
+        photoArtworkLoader: (any RemoteArtworkLoading)? = nil,
         artworkPaletteLoader: (any ArtworkPaletteLoading)? = nil,
         initialSession: AuthSession? = nil,
         restoreOnInit: Bool = true,
@@ -84,6 +87,7 @@ public final class PrismediaAppEnvironment {
         self.entityThumbnailTextPreferenceStore = entityThumbnailTextPreferenceStore
         self.clientFactory = clientFactory
         self.artworkLoader = artworkLoader
+        self.photoArtworkLoader = photoArtworkLoader ?? artworkLoader
         self.artworkPaletteLoader =
             artworkPaletteLoader
             ?? ArtworkPalettePipeline(artworkLoader: artworkLoader)
@@ -302,6 +306,7 @@ public final class PrismediaAppEnvironment {
         imagePlaybackSession.reset()
         await localSessionStateCleaner.clear()
         await artworkLoader.clearCache()
+        await photoArtworkLoader.clearCache()
         await artworkPaletteLoader.clearCache()
     }
 }
