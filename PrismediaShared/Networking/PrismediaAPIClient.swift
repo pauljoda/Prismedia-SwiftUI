@@ -737,6 +737,9 @@ public struct PrismediaAPIClient: Sendable {
         var mergedItems = components.queryItems ?? []
         mergedItems.append(contentsOf: queryItems)
         components.queryItems = mergedItems.isEmpty ? nil : mergedItems
+        // URLComponents leaves a literal plus alone, and the server reads that as a space.
+        components.percentEncodedQuery = components.percentEncodedQuery?
+            .replacingOccurrences(of: "+", with: "%2B")
 
         guard let url = components.url else {
             throw PrismediaAPIError.invalidURL(path)
@@ -895,19 +898,9 @@ public struct PrismediaAPIClient: Sendable {
         }
 
         let (responseData, response) = try await loader.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw PrismediaAPIError.invalidResponse
-        }
-        if 300..<400 ~= httpResponse.statusCode {
-            let location = httpResponse.value(forHTTPHeaderField: "Location").flatMap(URL.init(string:))
-            throw PrismediaAPIError.redirectedToSignIn(location)
-        }
-        guard 200..<300 ~= httpResponse.statusCode else {
-            let problem = try? PrismediaJSON.decoder().decode(APIProblem.self, from: responseData)
-            throw PrismediaAPIError.httpStatus(httpResponse.statusCode, problem)
-        }
+        let validated = try Self.validated(responseData, response)
         do {
-            return try PrismediaJSON.decoder().decode(type, from: responseData)
+            return try PrismediaJSON.decoder().decode(type, from: validated)
         } catch {
             throw PrismediaAPIError.decoding(error)
         }
@@ -941,26 +934,16 @@ public struct PrismediaAPIClient: Sendable {
             body: body,
             progress: progress
         )
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw PrismediaAPIError.invalidResponse
-        }
-        if 300..<400 ~= httpResponse.statusCode {
-            let location = httpResponse.value(forHTTPHeaderField: "Location").flatMap(URL.init(string:))
-            throw PrismediaAPIError.redirectedToSignIn(location)
-        }
-        guard 200..<300 ~= httpResponse.statusCode else {
-            let problem = try? PrismediaJSON.decoder().decode(APIProblem.self, from: responseData)
-            throw PrismediaAPIError.httpStatus(httpResponse.statusCode, problem)
-        }
+        let validated = try Self.validated(responseData, response)
         do {
-            return try PrismediaJSON.decoder().decode(type, from: responseData)
+            return try PrismediaJSON.decoder().decode(type, from: validated)
         } catch {
             throw PrismediaAPIError.decoding(error)
         }
     }
 
-    func sendRawRequest(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await loader.data(for: request)
+    /// Returns the body of a successful response, or throws the problem the server reported.
+    static func validated(_ data: Data, _ response: URLResponse) throws -> Data {
         guard let httpResponse = response as? HTTPURLResponse else {
             throw PrismediaAPIError.invalidResponse
         }
@@ -973,6 +956,11 @@ public struct PrismediaAPIClient: Sendable {
             throw PrismediaAPIError.httpStatus(httpResponse.statusCode, problem)
         }
         return data
+    }
+
+    func sendRawRequest(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await loader.data(for: request)
+        return try Self.validated(data, response)
     }
 
     private func perform(
@@ -991,21 +979,7 @@ public struct PrismediaAPIClient: Sendable {
         )
         let (data, response) = try await loader.data(for: request)
 
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw PrismediaAPIError.invalidResponse
-        }
-
-        if 300..<400 ~= httpResponse.statusCode {
-            let location = httpResponse.value(forHTTPHeaderField: "Location").flatMap(URL.init(string:))
-            throw PrismediaAPIError.redirectedToSignIn(location)
-        }
-
-        guard 200..<300 ~= httpResponse.statusCode else {
-            let problem = try? PrismediaJSON.decoder().decode(APIProblem.self, from: data)
-            throw PrismediaAPIError.httpStatus(httpResponse.statusCode, problem)
-        }
-
-        return data
+        return try Self.validated(data, response)
     }
 
     private final class NsfwContentPolicy: @unchecked Sendable {

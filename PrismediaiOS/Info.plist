@@ -2,6 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.pauljoda.Prismedia.photo-backup.run</string>
+		<string>com.pauljoda.Prismedia.photo-backup.sync</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleURLTypes</key>
@@ -40,11 +45,14 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Prismedia connects to your local media server.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Prismedia copies your photos and videos to your media server when you turn on Photo Backup.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>processing</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

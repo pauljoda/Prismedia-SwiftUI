@@ -13,9 +13,11 @@ struct PrismediaiOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MusicPlaybackLifecycleHost(playback: musicPlayback) {
-                PrismediaRootView()
-                    .environment(router)
+            PhotoBackupLifecycleHost(backup: appDelegate.photoBackup) {
+                MusicPlaybackLifecycleHost(playback: musicPlayback) {
+                    PrismediaRootView()
+                        .environment(router)
+                }
             }
             .environment(environment)
         }

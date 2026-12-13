@@ -4,11 +4,14 @@ import UIKit
 final class PrismediaAppDelegate: NSObject, UIApplicationDelegate {
     static var supportedInterfaceOrientations: UIInterfaceOrientationMask = .portrait
 
+    let photoBackup = PhotoBackupComposition()
+
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UIViewController.installPrismediaOrientationResolution
+        photoBackup.backgroundTasks.register()
         return true
     }
 

@@ -13,6 +13,18 @@ struct AccountView: View {
                 AccountProfileSection(user: user, service: service) {
                     await environment.verifyCurrentSession()
                 }
+                #if os(iOS)
+                    if user.isAdmin || user.canCreateLibraries {
+                        Section {
+                            NavigationLink {
+                                PhotoBackupSettingsView()
+                            } label: {
+                                Label("Photo Backup", systemImage: "photo.on.rectangle.angled")
+                            }
+                            .accessibilityIdentifier("account.photo-backup")
+                        }
+                    }
+                #endif
                 if user.allowNsfw {
                     Section("Visibility") {
                         Toggle(
