@@ -13,6 +13,8 @@
             showsVerticalScrollIndicator = false
             contentInsetAdjustmentBehavior = .never
             decelerationRate = .fast
+            // Bars float over the picture without darkening it.
+            for edge in [topEdgeEffect, bottomEdgeEffect, leftEdgeEffect, rightEdgeEffect] { edge.isHidden = true }
             addSubview(imageView)
 
             let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom))

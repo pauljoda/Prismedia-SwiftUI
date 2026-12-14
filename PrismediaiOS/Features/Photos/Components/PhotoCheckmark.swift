@@ -16,3 +16,14 @@ struct PhotoCheckmark: View {
             .accessibilityHidden(true)
     }
 }
+
+#if DEBUG && os(iOS)
+    #Preview("Photo Checkmarks") {
+        PhotosPreview { _ in
+            HStack {
+                PhotoCheckmark(isSelected: false)
+                PhotoCheckmark(isSelected: true)
+            }
+        }
+    }
+#endif

@@ -14,6 +14,8 @@ final class PhotoSelection {
     private var picks: [UUID: Pick] = [:]
     /// The order in which photos were picked.
     private var order: [UUID] = []
+    /// The picks when a finger started to slide over the photos.
+    @ObservationIgnored private var slideStart: (picks: [UUID: Pick], order: [UUID])?
 
     var count: Int { picks.count }
     var isEmpty: Bool { picks.isEmpty }
@@ -53,4 +55,27 @@ final class PhotoSelection {
         }
         if !removed.isEmpty { order.removeAll(where: removed.contains) }
     }
+
+    /// Applies a saved change to every picked photo.
+    func update(_ change: (inout EntityThumbnail) -> Void) {
+        picks = picks.mapValues { pick in
+            var photo = pick.photo
+            change(&photo)
+            return Pick(photo: photo, day: pick.day)
+        }
+    }
+
+    // MARK: - Sliding
+
+    func beginSlide() { slideStart = (picks, order) }
+
+    /// Picks, or lets go of, the photos between the start of a slide and the finger. Photos it left again
+    /// are as they were.
+    func slide(_ isSelected: Bool, over photos: [(photo: EntityThumbnail, day: LocalDay?)]) {
+        guard let slideStart else { return }
+        (picks, order) = slideStart
+        for (photo, day) in photos { set(isSelected, CollectionOfOne(photo), on: day) }
+    }
+
+    func endSlide() { slideStart = nil }
 }

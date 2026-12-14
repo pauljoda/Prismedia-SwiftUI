@@ -11,14 +11,14 @@
         @State private var window: Range<Int>
         @State private var showsControls = true
         @State private var showsInfo = false
-        @State private var confirmsDeletion = false
+        @State private var action: PhotoAction?
+        /// Raised when the details of a photo have to be read again.
+        @State private var detailRevision = 0
         @State private var detail: EntityDetail?
         @State private var metadataLink: EntityLink?
         @State private var errorMessage: String?
         let photos: PhotosDependencies
         let store: PhotoTimelineStore
-        /// Called with the position of each photo that is shown.
-        let onShow: (Int) -> Void
         /// Called when a photo was changed or deleted.
         let onChange: () -> Void
 
@@ -26,11 +26,10 @@
 
         init(
             photos: PhotosDependencies, store: PhotoTimelineStore, opening position: Int,
-            onShow: @escaping (Int) -> Void, onChange: @escaping () -> Void
+            onChange: @escaping () -> Void
         ) {
             self.photos = photos
             self.store = store
-            self.onShow = onShow
             self.onChange = onChange
             _position = State(initialValue: position)
             _scrolled = State(initialValue: position)
@@ -44,21 +43,21 @@
 
         var body: some View {
             NavigationStack {
-                GeometryReader { geometry in
-                    pager(size: geometry.size)
-                }
-                .ignoresSafeArea()
-                .background { Color.black.ignoresSafeArea() }
-                .toolbar { controls }
-                .toolbarBackground(.hidden, for: .navigationBar, .bottomBar)
-                .toolbarVisibility(showsControls ? .visible : .hidden, for: .navigationBar, .bottomBar)
-                .statusBarHidden(!showsControls)
-                .prismediaEntityDestination(item: $metadataLink, dependencies: photos.detail)
+                PhotoPager(positions: window, position: $scrolled, onSettle: followPosition) { page($0) }
+                    .onChange(of: store.timeline.total) {
+                        window = Self.window(around: position, of: store.timeline.total)
+                    }
+                    .toolbar { controls }
+                    .toolbarBackground(.hidden, for: .navigationBar, .bottomBar)
+                    .toolbarVisibility(showsControls ? .visible : .hidden, for: .navigationBar, .bottomBar)
+                    .statusBarHidden(!showsControls)
+                    .prismediaEntityDestination(item: $metadataLink, dependencies: photos.detail)
             }
             .suppressesMusicMiniPlayer()
             .onChange(of: scrolled) { if let scrolled { position = scrolled } }
-            .onChange(of: position) { onShow(position) }
-            .task(id: photo?.id) { await prepare() }
+            .onChange(of: position) { store.viewedPosition = position }
+            .task(id: "\(photo?.id.uuidString ?? "") \(detailRevision)") { await prepare() }
+            .photoActions($action, photos: photos, onFinish: finish)
             .sheet(isPresented: $showsInfo) {
                 if let photo {
                     PhotoInfoSheet(photo: photo, detail: detail, rate: rate) {
@@ -76,26 +75,11 @@
         private var photo: EntityThumbnail? { store.photo(at: position) }
 
         private var hasError: Binding<Bool> {
-            Binding { errorMessage != nil } set: { if !$0 { errorMessage = nil } }
-        }
-
-        private func pager(size: CGSize) -> some View {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(window, id: \.self) { position in
-                        page(position)
-                            .frame(width: size.width, height: size.height)
-                    }
-                }
-                .scrollTargetLayout()
+            Binding {
+                errorMessage != nil
+            } set: {
+                if !$0 { errorMessage = nil }
             }
-            .scrollIndicators(.hidden)
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $scrolled)
-            .onScrollPhaseChange { _, phase in
-                if phase == .idle { followPosition() }
-            }
-            .onChange(of: store.timeline.total) { window = Self.window(around: position, of: store.timeline.total) }
         }
 
         @ViewBuilder
@@ -122,13 +106,8 @@
                     .accessibilityIdentifier("photo-viewer.close")
             }
             ToolbarItem(placement: .principal) {
-                VStack(spacing: 0) {
-                    Text(PhotoDateText.day(store.day(at: position)?.date, isShort: true))
-                        .font(.subheadline.weight(.semibold))
-                    if let caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
-                }
-                .lineLimit(1)
-                .accessibilityElement(children: .combine)
+                PhotoViewerTitle(
+                    title: PhotoDateText.day(store.day(at: position)?.date, isShort: true), caption: caption)
             }
             ToolbarItem(placement: .primaryAction) {
                 PrismediaToolbarActionButton("Info", systemImage: "info.circle") { showsInfo = true }
@@ -142,15 +121,14 @@
                     ) { toggleFavorite(photo) }
                     PhotoRatingMenu(rating: photo.rating, rate: rate)
                     PhotoShareButton(photos: [photo], service: photos.service)
+                    Menu("More", systemImage: "ellipsis") {
+                        Button("Edit", systemImage: "slider.horizontal.3") { action = .edit([photo]) }
+                        Button("Add to Album", systemImage: "rectangle.stack.badge.plus") {
+                            action = .addToAlbum([photo])
+                        }
+                    }
                     if photos.isAdministrator {
-                        Button("Delete", systemImage: "trash") { confirmsDeletion = true }
-                            .confirmationDialog(
-                                "Delete this photo?", isPresented: $confirmsDeletion, titleVisibility: .visible
-                            ) {
-                                Button("Delete Photo", role: .destructive) { delete(photo) }
-                            } message: {
-                                Text("Its file is deleted from the server. This cannot be undone.")
-                            }
+                        Button("Delete", systemImage: "trash") { action = .delete([photo]) }
                     }
                 }
             }
@@ -192,7 +170,7 @@
         private func toggleFavorite(_ photo: EntityThumbnail) {
             let isFavorite = !photo.isFavorite
             change(photo, \.isFavorite, to: isFavorite) {
-                try await photos.service.setFavorite(isFavorite, photoID: photo.id)
+                try await photos.service.setFavorite(isFavorite, photoIDs: [photo.id])
             }
         }
 
@@ -213,19 +191,35 @@
             }
         }
 
-        private func delete(_ photo: EntityThumbnail) {
+        private func finish(_ result: PhotoActionResult) {
+            onChange()
+            guard let photo else { return }
             Task {
-                do {
-                    try await photos.service.deletePhoto(photo.id)
-                    onChange()
+                switch result {
+                case .edited:
+                    // A photo with another date moves once the viewer closes.
+                    await contentLoader.forgetDetail(id: photo.id)
+                    await store.refreshPhotos([photo.id])
+                    detailRevision += 1
+                case .addedToAlbum:
+                    break
+                case .deleted:
                     // The next photo moves into this position.
                     await store.reload()
                     if store.timeline.total == 0 { dismiss() }
                     scrolled = min(position, max(0, store.timeline.total - 1))
-                } catch {
-                    errorMessage = error.localizedDescription
                 }
             }
         }
     }
+
+    #if DEBUG
+        #Preview("Photo Viewer") {
+            @Previewable @State var store = PhotoTimelineStore(service: PhotosPreviewService())
+            PhotosPreview { photos in
+                if store.phase == .ready { PhotoViewer(photos: photos, store: store, opening: 3) {} }
+            }
+            .task { await store.load(PhotoFilters()) }
+        }
+    #endif
 #endif

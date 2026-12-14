@@ -34,7 +34,10 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   render inline in grid headers.
 - **State survives the fold.** Opening and closing swaps the tab shell for the
   sidebar shell. Navigation lives in `PrismediaAppRouter`, playback in its
-  controllers and hosts above the shell, so neither resets.
+  controllers and hosts above the shell, so neither resets. Anything else a
+  page must keep (a map position, a review visit, an open sheet) has to live
+  above the shell as well: Photos uses `PhotosContinuity` and
+  `.photosPresentations()`.
 
 ## What the user asked for
 
@@ -54,6 +57,11 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
 - **Tabletop playback like Netflix.** Half closed on a table, the video takes
   the raised half and the overlay chrome becomes a persistent panel of large
   tiles on the flat half.
+- **Use the space on the open display.** A phone layout stretched across it
+  looks poor. Review shows the photo large on one side and everything to
+  decide on the other, with the next photos below, and the sidebar steps
+  aside (`PrismediaPage.needsWholeDisplay`). Photo grids let short days share
+  a line.
 - **Readers read like a book.** Open in landscape, every reader shows a left
   and a right page; in portrait, one page. Folded like a book, the gutter
   between the pages covers the fold, so no text or art lies across it.
@@ -211,6 +219,19 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   own columns (`EntityDetailView+StandardContent`), which hold two or three
   views and gained nothing from laziness. Grids of uniform cells
   (`EntityThumbnailGrid`) estimate consistently and may stay lazy.
+- **Page state belongs to views that exist, not to who appeared last.** With
+  the keyboard up in a sheet, the fold brings the old shell's page back for a
+  moment after the new one has taken over, so `onAppear`/`onDisappear` arrive
+  in any order, and a page under a pushed one counts as disappeared.
+  `PhotosContinuity` counts living views through an object each page holds in
+  `@State` and drops the state a second after the last one is gone. The
+  router works out from its path whether the sidebar steps aside.
+- **Don't store a choice made from a passing width.** Widths change several
+  times during a fold. Keep what the person chose and derive the rest.
+- **Sheets and covers of a page close with its shell.** Present them above the
+  shell, inside both playback hosts, so a photo opened there can still play.
+- **An empty section never runs its `.task`.** Attach loading to a view that is
+  always there.
 - **Gate 27.1 APIs twice.** Both Xcodes ship the same Swift compiler, so use
   `#if os(iOS) && canImport(SwiftUICore, _version: 8.0.85)` plus
   `if #available(iOS 27.1, *)`, and keep the 27.0 build compiling.

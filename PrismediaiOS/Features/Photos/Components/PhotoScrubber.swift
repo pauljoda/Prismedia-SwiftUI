@@ -100,8 +100,11 @@ struct PhotoScrubber: View {
     }
 
     private func moveMonth(_ direction: AccessibilityAdjustmentDirection) {
-        guard let mark, let index = grid.marks.firstIndex(of: mark) else { return }
-        let next = direction == .increment ? index + 1 : index - 1
-        if grid.marks.indices.contains(next) { scroll(grid.marks[next].top) }
+        guard let mark else { return }
+        // Months with few photos may start side by side.
+        let next =
+            direction == .increment
+            ? grid.marks.first { $0.top > mark.top } : grid.marks.last { $0.top < mark.top }
+        if let next { scroll(next.top) }
     }
 }

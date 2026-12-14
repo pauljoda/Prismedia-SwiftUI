@@ -239,6 +239,27 @@ final class AppShellNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testOnlyAPageThatNeedsTheWholeDisplayHidesTheSidebar() {
+        struct Page: PrismediaPage { let needsWholeDisplay: Bool }
+        let router = PrismediaAppRouter(
+            initialMode: ModeCatalog.overview, initialDestinationID: PrismediaAppRouter.favoritesPathID)
+
+        router.open(page: Page(needsWholeDisplay: false))
+        XCTAssertFalse(router.needsWholeDisplay)
+        router.open(page: Page(needsWholeDisplay: true))
+        XCTAssertTrue(router.needsWholeDisplay)
+
+        // A page above it shows the sidebar again, and so does another page in its place.
+        router.open(page: Page(needsWholeDisplay: false))
+        XCTAssertFalse(router.needsWholeDisplay)
+        router.navigateBack(in: PrismediaAppRouter.favoritesPathID)
+        XCTAssertTrue(router.needsWholeDisplay)
+        router.navigateBack(in: PrismediaAppRouter.favoritesPathID)
+        router.open(page: Page(needsWholeDisplay: false))
+        XCTAssertFalse(router.needsWholeDisplay)
+    }
+
+    @MainActor
     func testLinkedBookOpensInNativeBookDestinationFromRequest() throws {
         let request = try XCTUnwrap(ModeCatalog.manage.destination(id: "request"))
         let router = PrismediaAppRouter(
@@ -288,7 +309,7 @@ final class AppShellNavigationTests: XCTestCase {
         )
         var path = NavigationPath()
         path.append(try XCTUnwrap(FavoritesCatalog.sections.first))
-        router.setFavoritesPath(path)
+        router.setPagePath(path, for: PrismediaAppRouter.favoritesPathID)
 
         router.open(
             entity: EntityThumbnail(id: UUID(), kind: .video, title: "Favorite Video")

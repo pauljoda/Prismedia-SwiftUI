@@ -1,6 +1,7 @@
 import CoreGraphics
 
-/// Every day as rows of equally tall photos that keep their own shape. Because shapes are known before the
+/// Every day as rows of equally tall photos that keep their own shape. On wide pages, days with only a few
+/// photos stand side by side. Because shapes are known before the
 /// photos load, positions are exact and nothing moves while scrolling.
 struct PhotoDaysLayout: Hashable, Sendable {
     struct Options: Hashable, Sendable {
@@ -10,6 +11,9 @@ struct PhotoDaysLayout: Hashable, Sendable {
         var gap: CGFloat
         var headingHeight: CGFloat
         var sectionGap: CGFloat
+        /// Least width of a day that shares its line with others. Only days that fill less than a row do, and
+        /// none when this is nil.
+        var sharedDayWidth: CGFloat?
     }
 
     let options: Options
@@ -19,15 +23,31 @@ struct PhotoDaysLayout: Hashable, Sendable {
     init(_ days: [PhotoDay], options: Options) {
         self.options = options
         var sections: [PhotoSection] = []
-        var top: CGFloat = 0
+        var top: CGFloat { sections.last.map { $0.bottom + options.sectionGap } ?? 0 }
+        var line = PhotoDayLine(options)
+
+        func closeLine(growing: Bool) {
+            sections += line.sections(top: top, growing: growing)
+            line.days = []
+        }
+
         for day in days {
             let rows = Self.rows(of: day, options)
-            let height = rows.last?.bottom ?? options.headingHeight
-            sections.append(PhotoSection(day: day, top: top, height: height, rows: rows))
-            top += height + options.sectionGap
+            if options.sharedDayWidth != nil, rows.count == 1, !rows[0].isFull {
+                if line.isBetter(without: day) { closeLine(growing: true) }
+                line.days.append(day)
+                if line.isFilled { closeLine(growing: true) }
+            } else {
+                closeLine(growing: false)
+                sections.append(
+                    PhotoSection(
+                        day: day, top: top, left: 0, width: options.width,
+                        height: rows.last?.bottom ?? options.headingHeight, rows: rows))
+            }
         }
+        closeLine(growing: false)
         self.sections = sections
-        height = max(0, top - options.sectionGap)
+        height = sections.last?.bottom ?? 0
     }
 
     private static func rows(of day: PhotoDay, _ options: Options) -> [PhotoRow] {
@@ -72,19 +92,21 @@ struct PhotoDaysLayout: Hashable, Sendable {
         return rows
     }
 
-    /// Left edge and width of each photo in a row, in whole points.
-    func frames(of row: PhotoRow, in day: PhotoDay) -> [PhotoTileFrame] {
+    /// Left edge, from the one of the day, and width of each photo in a row, in whole points.
+    func frames(of row: PhotoRow, in section: PhotoSection) -> [PhotoTileFrame] {
+        let day = section.day
         let shapes = day.shapes[row.positions.lowerBound - day.start..<row.positions.upperBound - day.start]
             .map { CGFloat($0) }
         let total = shapes.reduce(0, +)
         let available =
-            row.isFull ? options.width - options.gap * CGFloat(shapes.count - 1) : total / 100 * row.height
+            row.isFull ? section.width - options.gap * CGFloat(shapes.count - 1) : total / 100 * row.height
         var passed: CGFloat = 0
         return shapes.enumerated().map { index, shape in
-            let left = (passed / total * available).rounded()
+            let left = passed / total * available
             passed += shape
             return PhotoTileFrame(
-                left: left + options.gap * CGFloat(index), width: (passed / total * available).rounded() - left)
+                left: left.rounded() + options.gap * CGFloat(index),
+                width: (passed / total * available).rounded() - left.rounded())
         }
     }
 
@@ -100,10 +122,13 @@ struct PhotoDaysLayout: Hashable, Sendable {
 
     /// The position of the photo at a point, or nil between photos.
     func photo(at point: CGPoint) -> Int? {
-        guard let section = sections.overlapping(from: point.y, to: point.y + 1).first,
+        guard
+            let section = sections.overlapping(from: point.y, to: point.y + 1)
+                .first(where: { $0.left <= point.x && point.x <= $0.left + $0.width }),
             let row = section.rows.overlapping(from: point.y - section.top, to: point.y - section.top + 1).first,
-            let index = frames(of: row, in: section.day)
-                .firstIndex(where: { $0.left <= point.x && point.x <= $0.left + $0.width })
+            let index = frames(of: row, in: section)
+                .firstIndex(where: { $0.left <= point.x - section.left && point.x - section.left <= $0.left + $0.width }
+                )
         else { return nil }
         return row.positions.lowerBound + index
     }

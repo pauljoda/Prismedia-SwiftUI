@@ -4,12 +4,10 @@
     /// Shows at a glance whether this device's photos are backed up, and opens the backup's settings.
     struct PhotoBackupButton: View {
         @Environment(PhotoBackupSession.self) private var backup
-        @State private var showsSettings = false
+        @Environment(PhotosPresenter.self) private var presenter
 
         var body: some View {
-            Button {
-                showsSettings = true
-            } label: {
+            Button(action: openSettings) {
                 Label("Photo Backup", systemImage: status.systemImage)
                     .symbolEffect(.pulse, isActive: status == .running)
                     .symbolRenderingMode(.hierarchical)
@@ -18,19 +16,20 @@
             .accessibilityValue(status.title)
             .accessibilityIdentifier("photos.backup")
             .task { await backup.refreshProgress() }
-            .sheet(isPresented: $showsSettings) {
+        }
+
+        private func openSettings() {
+            presenter.showSheet(
                 NavigationStack {
                     PhotoBackupSettingsView()
                         .prismediaInlineNavigationTitle()
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                PrismediaToolbarActionButton("Done", systemImage: "checkmark") {
-                                    showsSettings = false
-                                }
+                                PrismediaToolbarActionButton(
+                                    "Done", systemImage: "checkmark", action: presenter.closeSheet)
                             }
                         }
-                }
-            }
+                })
         }
 
         private var status: PhotoBackupStatus { PhotoBackupStatus(backup) }
@@ -43,6 +42,7 @@
                     Color.black.toolbar { PhotoBackupButton() }
                 }
                 .environment(PhotoBackupPreviewData.session())
+                .photosPresentations()
             }
         }
     #endif

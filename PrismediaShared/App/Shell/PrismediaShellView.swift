@@ -13,6 +13,7 @@ public struct PrismediaShellView: View {
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
+        @State private var photosContinuity = PhotosContinuity()
     #endif
 
     private let launchBrandNamespace: Namespace.ID?
@@ -132,7 +133,7 @@ public struct PrismediaShellView: View {
             onEntityMutated: { environment.entityDidMutate() }
         )
 
-        return NavigationSplitView(columnVisibility: $sidebarVisibility) {
+        return NavigationSplitView(columnVisibility: shownSidebar) {
             PrismediaSidebarView(
                 sections: AppSidebarCatalog.sections(for: user),
                 selection: sidebarSelection(videoPlaybackSession: videoPlaybackSession),
@@ -279,7 +280,8 @@ public struct PrismediaShellView: View {
                 loader: PrismediaFavoritesLoader(client: client),
                 gridLoader: PrismediaEntityGridLoader(client: client),
                 detailDependencies: detailDependencies,
-                navigationPath: favoritesPathBinding(
+                navigationPath: pagePathBinding(
+                    for: PrismediaAppRouter.favoritesPathID,
                     videoPlaybackSession: videoPlaybackSession
                 ),
                 reloadRevision: environment.contentRevision,
@@ -346,7 +348,7 @@ public struct PrismediaShellView: View {
             #if os(iOS)
                 case .photos(let page):
                     NavigationStack(
-                        path: pathBinding(for: destination.id, videoPlaybackSession: videoPlaybackSession)
+                        path: pagePathBinding(for: destination.id, videoPlaybackSession: videoPlaybackSession)
                     ) {
                         PhotosDestinationView(
                             destination: page,
@@ -354,7 +356,9 @@ public struct PrismediaShellView: View {
                                 service: PhotosService(client: client),
                                 detail: detailDependencies,
                                 userID: user.id,
-                                isAdministrator: user.isAdmin
+                                isAdministrator: user.isAdmin,
+                                continuity: photosContinuity.pages(of: page),
+                                isCompact: horizontalSizeClass == .compact
                             ),
                             allowsBackup: user.isAdmin || user.canCreateLibraries
                         )
@@ -513,6 +517,8 @@ public struct PrismediaShellView: View {
                         }
                     })
             }
+            // Both playback hosts are replaced when the size class changes.
+            .photosPresentations()
         }
     #endif
 
@@ -566,14 +572,16 @@ public struct PrismediaShellView: View {
         )
     }
 
-    private func favoritesPathBinding(
+    private func pagePathBinding(
+        for destinationID: String,
         videoPlaybackSession: VideoPlaybackSession
     ) -> Binding<NavigationPath> {
         Binding(
-            get: { router.favoritesPath },
+            get: { router.pagePath(for: destinationID) },
             set: { newPath in
+                guard newPath != router.pagePath(for: destinationID) else { return }
                 videoPlaybackSession.inlinePlaybackWillNavigate()
-                router.setFavoritesPath(newPath)
+                router.setPagePath(newPath, for: destinationID)
             }
         )
     }
@@ -650,6 +658,15 @@ public struct PrismediaShellView: View {
         {
             videoPlaybackSession.inlinePlaybackWillNavigate()
             isAccountPresented = true
+        }
+    }
+
+    /// The sidebar as it was left, except on pages that need the whole display.
+    private var shownSidebar: Binding<NavigationSplitViewVisibility> {
+        Binding {
+            router.needsWholeDisplay ? .detailOnly : sidebarVisibility
+        } set: { visibility in
+            if !router.needsWholeDisplay { sidebarVisibility = visibility }
         }
     }
 

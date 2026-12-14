@@ -19,7 +19,7 @@ struct PhotoMonthsGrid: View {
             }
         }
         .frame(width: layout.options.width, height: layout.height, alignment: .topLeading)
-        .task(id: blocks.map(\.month.month)) {
+        .task(id: store.need(blocks.map(\.month.month))) {
             try? await Task.sleep(for: .milliseconds(60))
             guard !Task.isCancelled else { return }
             await store.loadCovers(for: blocks.flatMap { $0.month.days.compactMap(\.date) })

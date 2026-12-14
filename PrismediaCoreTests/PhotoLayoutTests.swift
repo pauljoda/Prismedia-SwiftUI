@@ -18,7 +18,7 @@ final class PhotoLayoutTests: XCTestCase {
 
         XCTAssertEqual(layout.sections.flatMap(\.rows).flatMap { Array($0.positions) }, Array(0..<138))
         for row in layout.sections[0].rows where row.isFull {
-            let last = try XCTUnwrap(layout.frames(of: row, in: days[0]).last)
+            let last = try XCTUnwrap(layout.frames(of: row, in: layout.sections[0]).last)
             XCTAssertEqual(last.left + last.width, 1000)
             XCTAssertTrue((120...300).contains(row.height))
         }
@@ -31,6 +31,29 @@ final class PhotoLayoutTests: XCTestCase {
         let layout = PhotoDaysLayout([PhotoDay(date: nil, start: 0, shapes: [600, 600, 100])], options: options)
         XCTAssertEqual(layout.sections[0].rows.map(\.positions), [0..<1, 1..<2, 2..<3])
         XCTAssertEqual(layout.sections[0].rows.map(\.height), [67, 67, 100])
+    }
+
+    func testDaysWithFewPhotosShareLinesThatFillTheWidth() throws {
+        var wide = options
+        wide.width = 700
+        wide.sharedDayWidth = 180
+        let days = [[133, 133], [75], [133], [133], [133, 75, 133], [133]].reduce(into: [PhotoDay]()) {
+            $0.append(PhotoDay(date: nil, start: $0.last?.positions.upperBound ?? 0, shapes: $1))
+        }
+        let layout = PhotoDaysLayout(days, options: wide)
+        let lines = Dictionary(grouping: layout.sections, by: \.top).values.sorted { $0[0].top < $1[0].top }
+
+        XCTAssertEqual(lines.map(\.count), [3, 3])
+        for line in lines {
+            let last = try XCTUnwrap(line.last)
+            XCTAssertEqual(last.left + last.width, 700)
+            XCTAssertEqual(Set(line.map(\.height)).count, 1)
+        }
+        // A day with one upright photo is as wide as its heading.
+        XCTAssertEqual(lines[0][1].width, 180)
+        XCTAssertEqual(layout.photos(from: lines[1][0].top, to: lines[1][0].bottom), 4..<9)
+        let second = lines[1][1]
+        XCTAssertEqual(layout.photo(at: CGPoint(x: second.left + 1, y: second.top + 31)), second.day.start)
     }
 
     func testFindsThePhotosOfAStretchAndOfAPoint() {

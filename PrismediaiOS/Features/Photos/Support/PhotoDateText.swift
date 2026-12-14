@@ -13,6 +13,11 @@ enum PhotoDateText {
         return day.date.formatted(style)
     }
 
+    /// A day with its year, such as "Sep 24, 2026".
+    static func date(_ day: LocalDay) -> String {
+        day.date.formatted(Date.FormatStyle(timeZone: LocalDateTime.timeZone).day().month(.abbreviated).year())
+    }
+
     static func month(_ month: LocalMonth?, isShort: Bool = false) -> String {
         guard let month else { return noDate }
         return month.firstDay.date.formatted(
@@ -29,6 +34,14 @@ enum PhotoDateText {
     /// The days in earlier years that share today's month and day, newest first.
     static func anniversaries(in days: [PhotoDay], today: LocalDay = .today()) -> [LocalDay] {
         days.compactMap(\.date).filter { $0 < today && $0.month == today.month && $0.day == today.day }
+    }
+
+    /// How far dates move, such as "+2 d 13 h".
+    static func shift(_ minutes: Int) -> String {
+        let total = abs(minutes)
+        let parts = [(total / 1440, "d"), (total % 1440 / 60, "h"), (total % 60, "min")]
+            .filter { $0.0 != 0 }.map { "\($0.0.formatted()) \($0.1)" }
+        return parts.isEmpty ? "0 h" : (minutes < 0 ? "−" : "+") + parts.joined(separator: " ")
     }
 
     /// Length of a video, such as "1:05".

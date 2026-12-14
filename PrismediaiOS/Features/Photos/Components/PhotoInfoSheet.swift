@@ -75,4 +75,15 @@
             }
         }
     }
+
+    #if DEBUG
+        #Preview("Photo Information") {
+            PhotosPreview { _ in
+                PhotoInfoSheet(
+                    photo: PhotosPreviewLibrary.photos[0],
+                    detail: try? PhotosPreviewLibrary.detail(of: PhotosPreviewLibrary.photos[0]), rate: { _ in },
+                    openDetails: {})
+            }
+        }
+    #endif
 #endif

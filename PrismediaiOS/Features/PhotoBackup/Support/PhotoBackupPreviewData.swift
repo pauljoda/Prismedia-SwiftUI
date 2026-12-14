@@ -32,7 +32,11 @@
             }
             func export(
                 _ asset: PhotoBackupAsset, part: PhotoBackupPart, to directory: URL
-            ) async throws -> [PhotoBackupExport] { [] }
+            ) async throws -> [PhotoBackupExport] {
+                // Slow enough to see a backup run.
+                try await Task.sleep(for: .seconds(1))
+                return []
+            }
         }
 
         private struct Service: PhotoBackupServicing {

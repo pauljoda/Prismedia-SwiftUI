@@ -7,4 +7,7 @@ struct PhotosDependencies: Sendable {
     let userID: UUID
     /// Administrators change dates, places, and tags, delete photos, and review them.
     let isAdministrator: Bool
+    let continuity: PhotosContinuity
+    /// Whether pages are in the tabs of a narrow screen instead of beside the sidebar.
+    let isCompact: Bool
 }

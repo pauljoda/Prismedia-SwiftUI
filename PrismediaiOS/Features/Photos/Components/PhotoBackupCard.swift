@@ -55,9 +55,16 @@ struct PhotoBackupCard: View {
     }
 }
 
-#if DEBUG
+#if DEBUG && os(iOS)
     #Preview("Photo Backup Card") {
         @Previewable @State var backup = PhotoBackupPreviewData.session()
-        PreviewShell { PhotoBackupCard(backup: backup) }
+        PhotosPreview { _ in PhotoBackupCard(backup: backup) }
+            .task {
+                await backup.turnOn(
+                    PhotoBackupConfiguration(
+                        destination: PhotoBackupDestination(
+                            library: PhotoBackupPreviewData.library, folder: PhotoBackupPreviewData.folder)),
+                    isNewFolder: true)
+            }
     }
 #endif

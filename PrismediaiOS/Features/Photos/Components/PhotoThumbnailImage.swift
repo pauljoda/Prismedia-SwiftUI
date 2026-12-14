@@ -8,8 +8,14 @@ struct PhotoThumbnailImage: View {
     let photo: EntityThumbnail?
     let size: CGSize
 
+    private struct Request: Hashable {
+        let url: URL?
+        /// Longest side to decode, which follows the size of the box.
+        let pixels: Int
+    }
+
     private struct Loaded {
-        let url: URL
+        let request: Request
         let image: CGImage
     }
 
@@ -25,7 +31,7 @@ struct PhotoThumbnailImage: View {
             .frame(width: size.width, height: size.height)
             .clipped()
             .contentShape(.rect)
-            .task(id: url) { await load() }
+            .task(id: request) { await load() }
     }
 
     private var pixels: CGFloat { max(size.width, size.height) * displayScale }
@@ -44,20 +50,39 @@ struct PhotoThumbnailImage: View {
         }
     }
 
+    private var request: Request { Request(url: url, pixels: decodedSize) }
+
     private var image: CGImage? {
-        guard let url else { return nil }
-        if let loaded, loaded.url == url { return loaded.image }
-        return environment.photoArtworkLoader.cachedImage(for: url, maxPixelSize: decodedSize)
+        if let loaded, loaded.request.url == url { return loaded.image }
+        return cached
+    }
+
+    private var cached: CGImage? {
+        url.flatMap { environment.photoArtworkLoader.cachedImage(for: $0, maxPixelSize: decodedSize) }
     }
 
     private func load() async {
-        guard let url, image == nil else { return }
+        let request = request
+        guard let url = request.url, loaded?.request != request else { return }
+        if let cached {
+            // Held here as well, because the cache may let go of it while it is on screen.
+            loaded = Loaded(request: request, image: cached)
+            return
+        }
         // Photos that only pass by while scrolling fast are never requested.
         try? await Task.sleep(for: .milliseconds(60))
         guard !Task.isCancelled,
-            let image = try? await environment.photoArtworkLoader.image(for: url, maxPixelSize: decodedSize),
+            let image = try? await environment.photoArtworkLoader.image(for: url, maxPixelSize: request.pixels),
             !Task.isCancelled
         else { return }
-        loaded = Loaded(url: url, image: image)
+        loaded = Loaded(request: request, image: image)
     }
 }
+
+#if DEBUG && os(iOS)
+    #Preview("Photo Thumbnail") {
+        PhotosPreview { _ in
+            PhotoThumbnailImage(photo: PhotosPreviewLibrary.photos[0], size: CGSize(width: 240, height: 160))
+        }
+    }
+#endif

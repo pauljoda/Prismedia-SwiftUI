@@ -963,6 +963,15 @@ public struct PrismediaAPIClient: Sendable {
         return try Self.validated(data, response)
     }
 
+    /// Reads bytes that the server lets the app keep for a while. Empty when there is nothing at the path.
+    func sendCacheable(path: String) async throws -> Data {
+        var request = try request(
+            path: path, method: "GET", queryItems: [], headers: [:], body: Optional<LoginRequest>.none)
+        request.cachePolicy = .useProtocolCachePolicy
+        request.setValue(nil, forHTTPHeaderField: "Cache-Control")
+        return try await sendRawRequest(request)
+    }
+
     private func perform(
         path: String,
         method: String,

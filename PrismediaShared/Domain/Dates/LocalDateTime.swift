@@ -19,6 +19,11 @@ public struct LocalDateTime: Codable, Hashable, Comparable, Sendable {
         self.init(date: date)
     }
 
+    /// What the clock shows for the person now.
+    public static func now(_ now: Date = .now, timeZone: TimeZone = .current) -> LocalDateTime {
+        LocalDateTime(date: now.addingTimeInterval(Double(timeZone.secondsFromGMT(for: now))))
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let value = try container.decode(String.self)

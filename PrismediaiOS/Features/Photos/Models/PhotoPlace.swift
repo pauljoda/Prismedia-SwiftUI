@@ -6,5 +6,9 @@ struct PhotoPlace: Decodable, Hashable, Sendable {
     let latitude: Double
     let longitude: Double
 
-    var label: String { [name, area].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+    /// The whole name. A town that shares its region's name is written once.
+    var label: String {
+        guard let name, area != name, !area.hasPrefix("\(name), ") else { return area }
+        return area.isEmpty ? name : "\(name), \(area)"
+    }
 }

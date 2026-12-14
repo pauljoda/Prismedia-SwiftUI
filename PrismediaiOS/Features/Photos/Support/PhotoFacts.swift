@@ -23,7 +23,9 @@ struct PhotoFacts {
 
     var exposure: String? {
         // Cameras show longer times in seconds rather than as a fraction.
-        let time = photo.exposureSeconds.map { $0 < 0.3 && $0 > 0 ? "1/\(Int((1 / $0).rounded())) s" : "\(Self.number($0)) s" }
+        let time = photo.exposureSeconds.map {
+            $0 < 0.3 && $0 > 0 ? "1/\(Int((1 / $0).rounded())) s" : "\(Self.number($0)) s"
+        }
         let facts = [photo.aperture.map { "ƒ/\(Self.number($0))" }, time, photo.iso.map { "ISO \($0)" }]
         return facts.compactMap { $0 }.joined(separator: " · ").nilIfEmpty
     }

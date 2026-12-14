@@ -89,6 +89,11 @@ public actor EntityMediaContentLoader {
         }
     }
 
+    /// Reads the details of an entity again when they are asked for next, after a change.
+    public func forgetDetail(id: UUID) {
+        detailCache[id] = nil
+    }
+
     public func loadSourceData(id: UUID) async throws -> Data {
         if let cached = sourceCache[id] {
             recordSourceAccess(id: id)

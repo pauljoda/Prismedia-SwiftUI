@@ -44,6 +44,17 @@ struct PhotoAnniversaries: View {
             .scrollIndicators(.hidden)
         }
         .padding(.vertical, PrismediaSpacing.medium)
-        .task(id: days) { await store.loadCovers(for: days) }
+        .task(id: store.need(days)) { await store.loadCovers(for: days) }
     }
 }
+
+#if DEBUG && os(iOS)
+    #Preview("Photo Anniversaries") {
+        PhotosPreview { photos in
+            PhotoAnniversaries(
+                days: PhotosPreviewLibrary.timeline.days.compactMap(\.date),
+                store: PhotoTimelineStore(service: photos.service)
+            ) { _ in }
+        }
+    }
+#endif

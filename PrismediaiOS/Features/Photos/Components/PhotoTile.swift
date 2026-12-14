@@ -39,3 +39,16 @@ struct PhotoTile: View {
             }
     }
 }
+
+#if DEBUG && os(iOS)
+    #Preview("Photo Tiles") {
+        PhotosPreview { _ in
+            HStack(spacing: 3) {
+                PhotoTile(photo: PhotosPreviewLibrary.photos[0], size: CGSize(width: 120, height: 120))
+                PhotoTile(
+                    photo: PhotosPreviewLibrary.photos[1], size: CGSize(width: 120, height: 120), isSelecting: true,
+                    isSelected: true)
+            }
+        }
+    }
+#endif

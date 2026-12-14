@@ -21,3 +21,11 @@ struct PhotoRatingMenu: View {
         .accessibilityValue(rating.map { String(localized: "\($0) stars") } ?? String(localized: "No Rating"))
     }
 }
+
+#if DEBUG && os(iOS)
+    #Preview("Photo Rating Menu") {
+        PhotosPreview { _ in
+            PhotoRatingMenu(rating: 4) { _ in }
+        }
+    }
+#endif

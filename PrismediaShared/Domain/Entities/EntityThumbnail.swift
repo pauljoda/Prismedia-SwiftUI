@@ -18,7 +18,7 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
     public let meta: [EntityThumbnailMeta]
     public var rating: Int?
     public var isFavorite: Bool
-    public let isNsfw: Bool
+    public var isNsfw: Bool
     public let isOrganized: Bool
     public let isWanted: Bool
     public let hasSourceMedia: Bool

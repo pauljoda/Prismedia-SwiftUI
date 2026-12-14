@@ -8,7 +8,8 @@ protocol PhotoEditing: Sendable {
     func updateTags(of photoIDs: [UUID], adding added: [String], removing removed: [String]) async throws
     /// Rates photos from 1 to 5, or takes the person's ratings back.
     func rate(_ photoIDs: [UUID], _ rating: Int?) async throws
-    func setFavorite(_ isFavorite: Bool, photoID: UUID) async throws
+    func setFavorite(_ isFavorite: Bool, photoIDs: [UUID]) async throws
+    func setNsfw(_ isNsfw: Bool, photoIDs: [UUID]) async throws
     /// Describes photos picked to be changed together, with a place that fits their dates once moved.
     func describe(_ photoIDs: [UUID], movedBy minutes: Int) async throws -> PhotoSelectionSummary
     /// Moves the dates of photos by the same amount.

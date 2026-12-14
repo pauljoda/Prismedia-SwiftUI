@@ -20,4 +20,27 @@
             }
         }
     }
+
+    #if DEBUG
+        #Preview("Photo Timeline") {
+            PhotosPreview { PhotosTimelineView(photos: $0, allowsBackup: false) }
+        }
+
+        #Preview("Photo Timeline, Empty") {
+            PhotosPreview(.empty) { PhotosTimelineView(photos: $0, allowsBackup: false) }
+        }
+
+        #Preview("Photo Timeline, Error") {
+            PhotosPreview(.failure) { PhotosTimelineView(photos: $0, allowsBackup: false) }
+        }
+
+        #Preview("Photo Timeline, Loading") {
+            PhotosPreview(.loading) { PhotosTimelineView(photos: $0, allowsBackup: false) }
+        }
+
+        #Preview("Photo Timeline, Large Text") {
+            PhotosPreview { PhotosTimelineView(photos: $0, allowsBackup: false) }
+                .dynamicTypeSize(.accessibility2)
+        }
+    #endif
 #endif

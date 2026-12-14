@@ -18,7 +18,9 @@ struct PhotoReviewCounts: Decodable, Hashable, Sendable {
     init(from decoder: Decoder) throws {
         let entries = try decoder.container(keyedBy: CodingKeys.self).decode([Entry].self, forKey: .lists)
         counts = entries.reduce(into: [:]) { counts, entry in
-            if let list = PhotoReviewList.allCases.first(where: { $0.code == entry.list }) { counts[list] = entry.count }
+            if let list = PhotoReviewList.allCases.first(where: { $0.code == entry.list }) {
+                counts[list] = entry.count
+            }
         }
     }
 

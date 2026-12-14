@@ -3,7 +3,8 @@
 
     /// Size and filters of the photos on a page.
     struct PhotoOptionsMenu: View {
-        @Binding var density: PhotoDensity
+        /// Size of the photos, or nil on a page where it cannot be changed.
+        let density: Binding<PhotoDensity>?
         @Binding var filters: PhotoFilters
         let libraries: [PhotoLibrary]
         let isAdministrator: Bool
@@ -11,13 +12,15 @@
 
         var body: some View {
             Menu("Options", systemImage: filters == PhotoFilters() ? "ellipsis" : "line.3.horizontal.decrease") {
-                ControlGroup {
-                    Button("Smaller", systemImage: "minus.magnifyingglass") { density = density.smaller ?? density }
-                        .disabled(density.smaller == nil)
-                    Button("Larger", systemImage: "plus.magnifyingglass") { density = density.larger ?? density }
-                        .disabled(density.larger == nil)
+                if let density {
+                    ControlGroup {
+                        Button("Smaller", systemImage: "minus.magnifyingglass") { resize(density, \.smaller) }
+                            .disabled(density.wrappedValue.smaller == nil)
+                        Button("Larger", systemImage: "plus.magnifyingglass") { resize(density, \.larger) }
+                            .disabled(density.wrappedValue.larger == nil)
+                    }
+                    .menuActionDismissBehavior(.disabled)
                 }
-                .menuActionDismissBehavior(.disabled)
 
                 Section("Show") {
                     Toggle("Favorites", systemImage: "heart", isOn: flag(\.isFavorite, is: true))
@@ -54,6 +57,10 @@
             .accessibilityIdentifier("photos.options")
         }
 
+        private func resize(_ density: Binding<PhotoDensity>, _ next: KeyPath<PhotoDensity, PhotoDensity?>) {
+            if let next = density.wrappedValue[keyPath: next] { density.wrappedValue = next }
+        }
+
         private func flag(_ field: WritableKeyPath<PhotoFilters, Bool?>, is value: Bool) -> Binding<Bool> {
             Binding {
                 filters[keyPath: field] == value
@@ -71,4 +78,18 @@
             }
         }
     }
+
+    #if DEBUG
+        #Preview("Photo Options") {
+            @Previewable @State var filters = PhotoFilters()
+            PhotosPreview { _ in
+                Menu("Options") {
+                    PhotoOptionsMenu(
+                        density: .constant(.initial), filters: $filters, libraries: PhotosPreviewLibrary.libraries,
+                        isAdministrator: true,
+                        allowsNsfwContent: false)
+                }
+            }
+        }
+    #endif
 #endif

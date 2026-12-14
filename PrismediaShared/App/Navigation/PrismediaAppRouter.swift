@@ -16,7 +16,6 @@ public final class PrismediaAppRouter {
     public private(set) var selectedTab: PrismediaTabSelection
     public var searchText: String
     public var searchFilters: SearchHubFilterState
-    public private(set) var favoritesPath: NavigationPath
     public private(set) var rootNavigationRevision: Int
 
     /// Synchronous platform handoff invoked before a shared entity link mutates
@@ -24,7 +23,19 @@ public final class PrismediaAppRouter {
     /// layer is still visible.
     @ObservationIgnored public var onWillOpenEntity: (() -> Void)?
 
+    /// Whether the sidebar steps aside, as the tab bar does on a narrow screen.
+    public var needsWholeDisplay: Bool {
+        guard case .destination(let destinationID) = selectedTab else { return false }
+        return wholeDisplayDepths[destinationID]?.contains(pagePath(for: destinationID).count) ?? false
+    }
+
     private var navigationPaths: [String: [EntityLink]]
+    /// Paths of destinations whose pages lead to more than entities.
+    private var pagePaths: [String: NavigationPath]
+    /// Lengths of those paths at which their last page needs the whole display.
+    private var wholeDisplayDepths: [String: Set<Int>] = [:]
+
+    public var favoritesPath: NavigationPath { pagePath(for: Self.favoritesPathID) }
 
     public init(
         initialMode: AppMode = ModeCatalog.overview,
@@ -44,9 +55,9 @@ public final class PrismediaAppRouter {
             : .destination(navigation.destinationID)
         searchText = ""
         searchFilters = SearchHubFilterState()
-        favoritesPath = NavigationPath()
         rootNavigationRevision = 0
         navigationPaths = [:]
+        pagePaths = [:]
     }
 
     public func activeMode(in availableModes: [AppMode]) -> AppMode {
@@ -125,14 +136,41 @@ public final class PrismediaAppRouter {
         navigationPaths[destinationID] = path
     }
 
-    public func setFavoritesPath(_ path: NavigationPath) {
-        favoritesPath = path
+    public func pagePath(for destinationID: String) -> NavigationPath {
+        pagePaths[destinationID] ?? NavigationPath()
+    }
+
+    public func setPagePath(_ path: NavigationPath, for destinationID: String) {
+        pagePaths[destinationID] = path
+        wholeDisplayDepths[destinationID]?.formIntersection(0...path.count)
+    }
+
+    /// Opens a page that only the selected destination knows how to show, such as an album of photos.
+    public func open(page: some PrismediaPage) {
+        guard case .destination(let destinationID) = selectedTab, Self.leadsToPages(destinationID) else { return }
+        onWillOpenEntity?()
+        var path = pagePath(for: destinationID)
+        path.append(page)
+        setPagePath(path, for: destinationID)
+        if page.needsWholeDisplay { wholeDisplayDepths[destinationID, default: []].insert(path.count) }
+    }
+
+    /// Whether the pages of a destination lead to more than entities.
+    private static func leadsToPages(_ destinationID: String) -> Bool {
+        if destinationID == favoritesPathID { return true }
+        #if os(iOS)
+            return ModeCatalog.photosForAdministrators.destination(id: destinationID) != nil
+        #else
+            return false
+        #endif
     }
 
     @discardableResult
     public func navigateBack(in destinationID: String) -> Bool {
-        if destinationID == Self.favoritesPathID, !favoritesPath.isEmpty {
-            favoritesPath.removeLast()
+        var pagePath = pagePath(for: destinationID)
+        if !pagePath.isEmpty {
+            pagePath.removeLast()
+            setPagePath(pagePath, for: destinationID)
             return true
         }
 
@@ -166,8 +204,8 @@ public final class PrismediaAppRouter {
             case .destination(let destinationID):
                 destinationID
             }
-        if destinationID == Self.favoritesPathID {
-            favoritesPath.append(link)
+        if Self.leadsToPages(destinationID) {
+            pagePaths[destinationID, default: NavigationPath()].append(link)
             return
         }
         var path = path(for: destinationID)
@@ -218,17 +256,15 @@ public final class PrismediaAppRouter {
         selectedTab = .destination(navigation.destinationID)
         searchText = ""
         searchFilters = SearchHubFilterState()
-        favoritesPath = NavigationPath()
         rootNavigationRevision = 0
         navigationPaths.removeAll()
+        pagePaths.removeAll()
+        wholeDisplayDepths.removeAll()
         onWillOpenEntity = nil
     }
 
     private func resetPath(for destinationID: String) {
-        if destinationID == Self.favoritesPathID {
-            favoritesPath = NavigationPath()
-        } else {
-            navigationPaths[destinationID] = []
-        }
+        navigationPaths[destinationID] = []
+        setPagePath(NavigationPath(), for: destinationID)
     }
 }

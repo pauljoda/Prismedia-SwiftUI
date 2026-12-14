@@ -72,8 +72,55 @@ struct PhotosService: PhotosServicing {
         ).changed
     }
 
-    func createAlbum(named title: String, isShared: Bool) async throws -> UUID {
-        try await client.createCollection(title: title, description: nil, isNsfw: false, isShared: isShared).id
+    func createAlbum(named title: String) async throws -> UUID {
+        try await client.createCollection(title: title, description: nil, isNsfw: false, isShared: false).id
+    }
+
+    func draft(of albumID: UUID) async throws -> PhotoAlbumDraft {
+        let detail = try await client.fetchEntity(id: albumID)
+        guard let settings = detail.capability(EntityCollectionConfigurationCapability.self) else {
+            throw PrismediaAPIError.invalidResponse
+        }
+        return PhotoAlbumDraft(
+            id: albumID,
+            title: detail.title,
+            rules: try settings.ruleTreeJSON.map { try JSONDecoder().decode(PhotoRuleGroup.self, from: Data($0.utf8)) }
+                ?? PhotoRuleGroup(),
+            isShared: settings.isShared,
+            description: detail.capability(EntityDescriptionCapability.self)?.value,
+            mode: CollectionMode(rawValue: settings.mode),
+            coverMode: settings.coverMode,
+            coverItemID: detail.selectedCoverEntityID,
+            isNsfw: detail.capability(EntityFlagsCapability.self)?.isNsfw ?? false)
+    }
+
+    func save(_ draft: PhotoAlbumDraft) async throws -> UUID {
+        try await client.send(
+            EntityDetail.self,
+            path: draft.id.map(Self.collectionPath) ?? "/api/collections",
+            method: draft.id == nil ? "POST" : "PUT",
+            body: CollectionWriteRequest(
+                title: draft.title.trimmingCharacters(in: .whitespacesAndNewlines),
+                description: draft.description,
+                mode: draft.mode,
+                ruleTreeJson: try PhotoRuleJSON.text(draft.rules),
+                coverMode: draft.coverMode,
+                coverItemId: draft.coverItemID,
+                isNsfw: draft.isNsfw,
+                isShared: draft.isShared)
+        ).id
+    }
+
+    func matches(of rules: PhotoRuleGroup) async throws -> PhotoRuleMatches {
+        try await client.send(
+            PhotoRuleMatches.self, path: "/api/collections/preview-rules", method: "POST", queryItems: [visibility],
+            body: PhotoRuleMatchesRequest(ruleTreeJson: try PhotoRuleJSON.text(rules)))
+    }
+
+    func people(matching query: String) async throws -> [String] {
+        try await client.listEntities(
+            EntityListQuery(kind: .person), search: query.isEmpty ? nil : query
+        ).items.map(\.title)
     }
 
     func renameAlbum(_ album: PhotoAlbum, to title: String) async throws {
@@ -144,8 +191,29 @@ struct PhotosService: PhotosServicing {
         try await update("/rating", photoIDs) { PhotoRatingRequest(photoIds: $0, value: rating) }
     }
 
-    func setFavorite(_ isFavorite: Bool, photoID: UUID) async throws {
-        _ = try await client.updateEntityFlags(id: photoID, isFavorite: isFavorite, isNsfw: nil, isOrganized: nil)
+    func setFavorite(_ isFavorite: Bool, photoIDs: [UUID]) async throws {
+        try await setFlags(of: photoIDs, isFavorite: isFavorite)
+    }
+
+    func setNsfw(_ isNsfw: Bool, photoIDs: [UUID]) async throws {
+        try await setFlags(of: photoIDs, isNsfw: isNsfw)
+    }
+
+    /// The server changes the flags of one photo per request, so a few run at a time.
+    private func setFlags(
+        of photoIDs: [UUID], isFavorite: Bool? = nil, isNsfw: Bool? = nil, isOrganized: Bool? = nil
+    ) async throws {
+        for batch in photoIDs.batches(of: 6) {
+            try await withThrowingTaskGroup { group in
+                for id in batch {
+                    group.addTask {
+                        _ = try await client.updateEntityFlags(
+                            id: id, isFavorite: isFavorite, isNsfw: isNsfw, isOrganized: isOrganized)
+                    }
+                }
+                try await group.waitForAll()
+            }
+        }
     }
 
     func describe(_ photoIDs: [UUID], movedBy minutes: Int) async throws -> PhotoSelectionSummary {
@@ -223,8 +291,15 @@ struct PhotosService: PhotosServicing {
     }
 
     func mapPlaces(_ filters: PhotoFilters, zoom: Int, in view: PhotoArea) async throws -> [PhotoMapPlace] {
-        let items = [URLQueryItem(name: "zoom", value: String(zoom)), URLQueryItem(name: "view", value: view.wireValue)]
+        let items = [
+            URLQueryItem(name: "zoom", value: String(zoom)), URLQueryItem(name: "view", value: view.wireValue),
+        ]
         return try await get(PhotoMapPlacesResponse.self, "/map/places", filters.queryItems + items).places
+    }
+
+    func mapTile(_ id: PhotoMapTileID) async throws -> PhotoMapTile {
+        let path = "/api/map/\(id.layer.code)/\(id.zoom)/\(id.column)/\(id.row)"
+        return try PhotoMapTile(await client.sendCacheable(path: path))
     }
 
     // MARK: - Review
@@ -249,6 +324,16 @@ struct PhotosService: PhotosServicing {
 
     func setKept(_ isKept: Bool, photoIDs: [UUID]) async throws {
         try await update("/review/kept", photoIDs) { PhotosKeptRequest(photoIds: $0, kept: isKept) }
+    }
+
+    func markNew(_ photoIDs: [UUID]) async throws {
+        try await setFlags(of: photoIDs, isOrganized: false)
+    }
+
+    func photos(_ photoIDs: [UUID]) async throws -> [EntityThumbnail] {
+        var photos: [EntityThumbnail] = []
+        for batch in photoIDs.batches(of: 200) { photos += try await client.fetchEntityThumbnails(ids: batch) }
+        return photos
     }
 
     func setCompared(_ isCompared: Bool, photoIDs: [UUID]) async throws {

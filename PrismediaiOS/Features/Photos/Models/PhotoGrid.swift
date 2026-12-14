@@ -7,6 +7,8 @@ import Observation
 final class PhotoGrid {
     /// Width from which photos get more space around them and months stand side by side.
     nonisolated static let wideWidth: CGFloat = 600
+    /// Room for a short date and the mark that selects its day.
+    private static let sharedDayWidth: CGFloat = 150
 
     private(set) var arrangement = PhotoArrangement.days
     private(set) var days = PhotoDaysLayout(
@@ -23,14 +25,14 @@ final class PhotoGrid {
     var height: CGFloat { arrangement == .days ? days.height : months.height }
 
     /// Lays the timeline out again.
+    /// - Parameter isWide: Whether the screen leaves room around the photos.
     /// - Parameter point: Distance from the top of the screen of the spot that should stay where it is.
     /// - Returns: How far down the page now has to be.
     func layOut(
-        _ timeline: PhotoTimeline, width: CGFloat, density: PhotoDensity, arrangement: PhotoArrangement,
+        _ timeline: PhotoTimeline, width: CGFloat, isWide: Bool, density: PhotoDensity, arrangement: PhotoArrangement,
         keeping point: CGFloat = 0
     ) -> CGFloat {
         let anchor = anchor(at: offset + point)
-        let isWide = width >= Self.wideWidth
         self.arrangement = arrangement
         switch arrangement {
         case .days:
@@ -41,7 +43,8 @@ final class PhotoGrid {
                     rowHeight: density.rowHeight(width: width),
                     gap: isWide ? 4 : 2,
                     headingHeight: 36,
-                    sectionGap: isWide ? 24 : 16))
+                    sectionGap: isWide ? 24 : 16,
+                    sharedDayWidth: isWide ? Self.sharedDayWidth : nil))
             marks = days.marks
         case .months:
             months = PhotoMonthsLayout(
@@ -69,11 +72,14 @@ final class PhotoGrid {
         marks.first { offset < $0.bottom } ?? marks.last
     }
 
+    /// The spot at the top of the screen, or nil at the start of the page.
+    var top: PhotoAnchor? { offset > 0 ? anchor(at: offset) : nil }
+
     private func anchor(at offset: CGFloat) -> PhotoAnchor? {
         arrangement == .days ? days.anchor(at: offset) : months.anchor(at: offset)
     }
 
-    private func position(of anchor: PhotoAnchor) -> CGFloat {
+    func position(of anchor: PhotoAnchor) -> CGFloat {
         arrangement == .days ? days.offset(of: anchor) : months.offset(of: anchor)
     }
 }

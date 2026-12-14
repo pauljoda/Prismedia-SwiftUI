@@ -30,7 +30,14 @@
                     .ignoresSafeArea()
                     .onDisappear { remove(files) }
             }
-            .alert("Couldn’t Share", isPresented: Binding { errorMessage != nil } set: { if !$0 { errorMessage = nil } }) {
+            .alert(
+                "Couldn’t Share",
+                isPresented: Binding {
+                    errorMessage != nil
+                } set: {
+                    if !$0 { errorMessage = nil }
+                }
+            ) {
             } message: {
                 Text(errorMessage ?? "")
             }
@@ -53,4 +60,10 @@
             }
         }
     }
+
+    #if DEBUG
+        #Preview("Photo Share Button") {
+            PhotosPreview { PhotoShareButton(photos: [PhotosPreviewLibrary.photos[0]], service: $0.service) }
+        }
+    #endif
 #endif

@@ -14,6 +14,12 @@ final class PhotoTimelineStore {
         case unsupported
     }
 
+    /// Photos that something on screen shows. They have to be read again for each timeline that arrives.
+    struct Need<Photos: Hashable>: Hashable {
+        let photos: Photos
+        let revision: Int
+    }
+
     static let pageSize = 100
     /// Pages kept in memory; the ones loaded longest ago are dropped first.
     private static let pageLimit = 40
@@ -28,8 +34,9 @@ final class PhotoTimelineStore {
     private(set) var revision = 0
     /// Why photos inside the timeline could not be loaded.
     private(set) var photoError: String?
-    /// Positions stay as they are while this is set, even if the library changes meanwhile.
-    @ObservationIgnored var isHeld = false
+    /// Position of the photo in the viewer, if it is open. Positions stay as they are meanwhile, even if the
+    /// library changes.
+    var viewedPosition: Int?
     /// Whether the library changed since the timeline was loaded.
     @ObservationIgnored private(set) var isOutdated = false
 
@@ -90,6 +97,9 @@ final class PhotoTimelineStore {
         await load(filters)
     }
 
+    /// Identifies the task that loads some photos.
+    func need<Photos: Hashable>(_ photos: Photos) -> Need<Photos> { Need(photos: photos, revision: revision) }
+
     /// The photo at a position, once loaded.
     func photo(at position: Int) -> EntityThumbnail? {
         guard let page = pages[position / Self.pageSize] else { return nil }
@@ -142,6 +152,15 @@ final class PhotoTimelineStore {
         return photos
     }
 
+    /// The loaded photos at some positions, with their days.
+    func photos(in positions: ClosedRange<Int>) -> [(photo: EntityThumbnail, day: LocalDay?)] {
+        timeline.days.filter { $0.positions.overlaps(positions) }.flatMap { day in
+            day.positions.clamped(to: Range(positions)).compactMap { position in
+                photo(at: position).map { ($0, day.date) }
+            }
+        }
+    }
+
     /// Loads the covers of days that do not have one yet.
     func loadCovers(for days: [LocalDay]) async {
         let current = request
@@ -191,7 +210,7 @@ final class PhotoTimelineStore {
         if loaded.totalCount != timeline.total {
             // Photos were added or removed, so positions no longer line up.
             isOutdated = true
-            if isHeld { return }
+            if viewedPosition != nil { return }
             if loadedAt.duration(to: .now) > Self.refreshInterval {
                 Task { await reload() }
                 return

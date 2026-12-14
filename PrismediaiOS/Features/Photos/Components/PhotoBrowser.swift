@@ -3,12 +3,6 @@
 
     /// The photos of a page by day or month, with everything that can be done with them.
     struct PhotoBrowser<Header: View>: View {
-        private struct Request: Hashable {
-            let filters: PhotoFilters
-            let contentRevision: Int
-            let allowsNsfwContent: Bool
-        }
-
         private struct LayoutRequest: Hashable {
             let revision: Int
             let width: CGFloat
@@ -16,51 +10,48 @@
             let arrangement: PhotoArrangement
         }
 
-        private struct OpenedPhoto: Identifiable {
-            var position: Int
-            let id = 0
-        }
-
         @Environment(PrismediaAppEnvironment.self) private var environment
+        @Environment(PhotosPresenter.self) private var presenter
         @AppStorage("photos.arrangement") private var arrangement = PhotoArrangement.days
         @AppStorage("photos.density") private var density = PhotoDensity.initial
-        @State private var store: PhotoTimelineStore
+        @State private var visit: PhotoBrowserVisit
         @State private var grid = PhotoGrid()
-        @State private var selection = PhotoSelection()
-        @State private var filters = PhotoFilters()
         @State private var libraries: [PhotoLibrary] = []
-        @State private var loadedRequest: Request?
         @State private var scroll = ScrollPosition()
         @State private var width: CGFloat = 0
         @State private var headerHeight: CGFloat = 0
         @State private var isScrolling = false
         /// The part of the page that is drawn, in steps of ``step``, so that scrolling rarely changes it.
         @State private var drawn = 0...6
-        @State private var opened: OpenedPhoto?
-        /// A day to show once the page has been laid out again.
-        @State private var pendingDay: LocalDay?
+        /// Where the page was before the screen was folded. It stays there until somebody scrolls.
+        @State private var restored: PhotoAnchor?
         /// Distance from the top of the screen of the spot that a pinch keeps in place.
         @State private var pinchedAt: CGFloat = 0
         @State private var pinchStart: CGFloat?
-        /// Whether something was changed in the viewer.
-        @State private var hasChanges = false
-        @Namespace private var namespace
+        @State private var slide = PhotoSlide()
+        @State private var action: PhotoAction?
+        @State private var errorMessage: String?
         let photos: PhotosDependencies
         let scope: PhotoFilters
         let showsAnniversaries: Bool
+        /// Takes photos out of the album that is shown, if they can be.
+        let remove: (([UUID]) async throws -> Void)?
         let header: Header
 
         private static var step: CGFloat { 200 }
 
         init(
             photos: PhotosDependencies, scope: PhotoFilters = PhotoFilters(), showsAnniversaries: Bool = false,
-            @ViewBuilder header: () -> Header
+            remove: (([UUID]) async throws -> Void)? = nil, @ViewBuilder header: () -> Header
         ) {
             self.photos = photos
             self.scope = scope
             self.showsAnniversaries = showsAnniversaries
+            self.remove = remove
             self.header = header()
-            _store = State(initialValue: PhotoTimelineStore(service: photos.service))
+            let earlier: PhotoBrowserVisit? = photos.continuity.state(of: scope)
+            _visit = State(initialValue: earlier ?? PhotoBrowserVisit(service: photos.service))
+            _restored = State(initialValue: earlier?.grid?.top)
         }
 
         var body: some View {
@@ -68,27 +59,41 @@
                 .prismediaScreenBackground()
                 .prismediaInlineNavigationTitle()
                 .toolbar { toolbar }
+                .toolbarVisibility(selection.isActive ? .hidden : .automatic, for: .tabBar)
+                .navigationBarBackButtonHidden(selection.isActive)
+                .photoActions($action, photos: photos, onFinish: finish)
+                .alert(
+                    "Couldn’t Save",
+                    isPresented: Binding {
+                        errorMessage != nil
+                    } set: {
+                        if !$0 { errorMessage = nil }
+                    }
+                ) {
+                } message: {
+                    Text(errorMessage ?? "")
+                }
+                .onChange(of: arrangement) { if arrangement == .months { selection.end() } }
+                .carried(visit, as: scope, in: photos)
+                .onAppear { visit.grid = grid }
+                .onChange(of: store.viewedPosition) { _, position in
+                    if let position { revealPhoto(at: position) }
+                }
                 .task(id: request) {
-                    guard request != loadedRequest else { return }
+                    guard request != visit.loadedRequest else { return }
                     store.service = photos.service
                     await store.load(request.filters)
-                    if !Task.isCancelled { loadedRequest = request }
+                    if !Task.isCancelled { visit.loadedRequest = request }
                 }
                 .task { libraries = (try? await photos.service.libraries()) ?? [] }
-                .fullScreenCover(item: $opened, onDismiss: closeViewer) { item in
-                    PhotoViewer(photos: photos, store: store, opening: item.position) { position in
-                        opened?.position = position
-                        revealPhoto(at: position)
-                    } onChange: {
-                        hasChanges = true
-                    }
-                    .navigationTransition(.zoom(sourceID: opened?.position ?? item.position, in: namespace))
-                }
         }
 
-        private var request: Request {
-            Request(
-                filters: filters.narrowed(to: scope), contentRevision: environment.contentRevision,
+        private var store: PhotoTimelineStore { visit.store }
+        private var selection: PhotoSelection { visit.selection }
+
+        private var request: PhotoBrowserVisit.Request {
+            .init(
+                filters: visit.filters.narrowed(to: scope), contentRevision: environment.contentRevision,
                 allowsNsfwContent: environment.allowsNsfwContent)
         }
 
@@ -114,16 +119,17 @@
                     Task { await store.reload() }
                 }
                 .padding(PrismediaSpacing.extraLarge)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .unsupported:
                 ContentUnavailableView(
                     "Update Your Server", systemImage: "server.rack",
                     description: Text("Photos needs Prismedia 3.9 or later."))
             case .ready:
-                ZStack {
-                    // Measured apart from the photos, which are briefly wider than the screen when it changes.
-                    Color.clear.onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-                    timeline
-                }
+                // The photos keep the width they were laid out for until the next measurement. As an overlay they
+                // cannot hold the page open at that width when the screen gets narrower.
+                Color.clear
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+                    .overlay(alignment: .topLeading) { timeline }
             }
         }
 
@@ -143,6 +149,9 @@
                         }
                     }
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { headerHeight = $0 }
+                    // Lines up with the photos, and ends before the years.
+                    .padding(.leading, isWide ? leadingInset - PrismediaSpacing.large : 0)
+                    .padding(.trailing, trailingInset)
                     grids
                         .padding(.leading, leadingInset + sideMargin)
                 }
@@ -161,7 +170,11 @@
                 let last = Int(((grid.offset + visible.height) / Self.step).rounded(.up))
                 if drawn != first...max(first, last) { drawn = first...max(first, last) }
             }
-            .onScrollPhaseChange { _, phase in isScrolling = phase.isScrolling }
+            .onScrollPhaseChange { _, phase in
+                isScrolling = phase.isScrolling
+                if phase == .interacting { restored = nil }
+            }
+            .onChange(of: headerHeight) { showRestored() }
             .simultaneousGesture(pinch)
             .overlay(alignment: .trailing) { scrubber }
             .overlay { if store.timeline.total == 0 { empty } }
@@ -179,15 +192,14 @@
             switch grid.arrangement {
             case .days:
                 PhotoDaysGrid(
-                    layout: grid.days, visible: visible, store: store, selection: selection, namespace: namespace,
-                    open: open, toggle: toggle, toggleDay: toggle
-                ) { photo, _, _ in
-                    Button(
-                        photo.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                        systemImage: photo.isFavorite ? "heart.slash" : "heart"
-                    ) { toggleFavorite(photo) }
+                    layout: grid.days, visible: visible, store: store, selection: selection,
+                    headingInset: isWide ? 0 : PrismediaSpacing.large, open: open,
+                    toggle: toggle, toggleDay: toggle
+                ) { photo, position, day in
+                    menu(photo, at: position, in: day)
                 }
-                .task(id: visiblePositions) {
+                .gesture(SlideGesture(isEnabled: selection.isActive, onChange: slide))
+                .task(id: store.need(visiblePositions)) {
                     try? await Task.sleep(for: .milliseconds(60))
                     guard !Task.isCancelled else { return }
                     await store.loadPhotos(at: visiblePositions)
@@ -196,6 +208,23 @@
             case .months:
                 PhotoMonthsGrid(layout: grid.months, visible: visible, store: store, open: show)
                     .id(PhotoArrangement.months)
+            }
+        }
+
+        @ViewBuilder
+        private func menu(_ photo: EntityThumbnail, at position: Int, in day: PhotoDay) -> some View {
+            Button("Select", systemImage: "checkmark.circle") { toggle(position, in: day) }
+            Button(
+                photo.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                systemImage: photo.isFavorite ? "heart.slash" : "heart"
+            ) { setFavorite(!photo.isFavorite, [photo]) }
+            Button("Add to Album", systemImage: "rectangle.stack.badge.plus") { action = .addToAlbum([photo]) }
+            if remove != nil {
+                Button("Remove from Album", systemImage: "rectangle.stack.badge.minus") { removeFromAlbum([photo.id]) }
+            }
+            Button("Edit", systemImage: "slider.horizontal.3") { action = .edit([photo]) }
+            if photos.isAdministrator {
+                Button("Delete", systemImage: "trash", role: .destructive) { action = .delete([photo]) }
             }
         }
 
@@ -208,7 +237,8 @@
         }
 
         private var anniversaries: [LocalDay] {
-            showsAnniversaries && filters == PhotoFilters() ? PhotoDateText.anniversaries(in: store.timeline.days) : []
+            showsAnniversaries && visit.filters == PhotoFilters()
+                ? PhotoDateText.anniversaries(in: store.timeline.days) : []
         }
 
         private var scrubber: some View {
@@ -221,31 +251,45 @@
 
         @ViewBuilder
         private var empty: some View {
-            if filters == PhotoFilters() {
+            if visit.filters == PhotoFilters() {
                 ContentUnavailableView("No Photos", systemImage: "photo.on.rectangle.angled")
             } else {
                 ContentUnavailableView {
                     Label("No Matching Photos", systemImage: "line.3.horizontal.decrease")
                 } actions: {
-                    PrismediaButton("Clear Filters") { filters = PhotoFilters() }
+                    PrismediaButton("Clear Filters") { visit.filters = PhotoFilters() }
                 }
             }
         }
 
         @ToolbarContentBuilder
         private var toolbar: some ToolbarContent {
-            ToolbarItem(placement: .principal) {
-                Picker("Arrangement", selection: $arrangement) {
-                    Text("Days").tag(PhotoArrangement.days)
-                    Text("Months").tag(PhotoArrangement.months)
+            if selection.isActive {
+                PhotoSelectionToolbar(
+                    selection: selection, photos: photos, allowsNsfwContent: environment.allowsNsfwContent,
+                    perform: { action = $0 },
+                    setFavorite: { setFavorite($0, selection.photos) },
+                    setNsfw: setNsfw,
+                    selectAll: selectAll,
+                    remove: remove == nil ? nil : { removeFromAlbum(selection.photoIDs) })
+            } else {
+                ToolbarItem(placement: .principal) {
+                    Picker("Arrangement", selection: $arrangement) {
+                        Text("Days").tag(PhotoArrangement.days)
+                        Text("Months").tag(PhotoArrangement.months)
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
-            }
-            ToolbarItem(placement: .primaryAction) {
-                PhotoOptionsMenu(
-                    density: $density, filters: $filters, libraries: libraries,
-                    isAdministrator: photos.isAdministrator, allowsNsfwContent: environment.allowsNsfwContent)
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if arrangement == .days, store.timeline.total > 0 {
+                        Button("Select", systemImage: "checkmark.circle") { selection.begin() }
+                            .accessibilityIdentifier("photos.select")
+                    }
+                    PhotoOptionsMenu(
+                        density: $density, filters: $visit.filters, libraries: libraries,
+                        isAdministrator: photos.isAdministrator, allowsNsfwContent: environment.allowsNsfwContent)
+                }
             }
         }
 
@@ -254,21 +298,29 @@
         private func layOut() {
             guard gridWidth > 0, store.phase == .ready else { return }
             let offset = grid.layOut(
-                store.timeline, width: gridWidth, density: density, arrangement: arrangement, keeping: pinchedAt)
+                store.timeline, width: gridWidth, isWide: isWide, density: density, arrangement: arrangement,
+                keeping: pinchedAt)
             pinchedAt = 0
-            if let day = pendingDay {
-                pendingDay = nil
+            if let day = visit.pendingDay {
+                visit.pendingDay = nil
                 scroll.scrollTo(y: headerHeight + grid.position(of: day))
+            } else if restored != nil {
+                showRestored()
             } else if offset != grid.offset {
                 scroll.scrollTo(y: headerHeight + offset)
             }
         }
 
+        private func showRestored() {
+            if let restored { scroll.scrollTo(y: headerHeight + grid.position(of: restored)) }
+        }
+
         private func show(_ day: LocalDay) {
+            restored = nil
             if arrangement == .days {
                 withAnimation(.snappy) { scroll.scrollTo(y: headerHeight + grid.position(of: day)) }
             } else {
-                pendingDay = day
+                visit.pendingDay = day
                 arrangement = .days
             }
         }
@@ -298,11 +350,7 @@
 
         // MARK: - Photos
 
-        private func open(_ position: Int) {
-            guard store.photo(at: position) != nil else { return }
-            store.isHeld = true
-            opened = OpenedPhoto(position: position)
-        }
+        private func open(_ position: Int) { presenter.open(position, of: store, photos: photos) }
 
         /// Keeps the page at the photo in the viewer, so that closing it returns to its place.
         private func revealPhoto(at position: Int) {
@@ -310,16 +358,6 @@
             let top = section.top + row.top
             if top < grid.offset || top + row.height > grid.offset + grid.viewport {
                 scroll.scrollTo(y: max(0, headerHeight + top - (grid.viewport - row.height) / 2))
-            }
-        }
-
-        private func closeViewer() {
-            store.isHeld = false
-            if hasChanges {
-                hasChanges = false
-                photos.detail.onEntityMutated()
-            } else if store.isOutdated {
-                Task { await store.reload() }
             }
         }
 
@@ -335,16 +373,75 @@
             }
         }
 
-        private func toggleFavorite(_ photo: EntityThumbnail) {
-            store.update(photo.id) { $0.isFavorite.toggle() }
+        private func selectAll() {
+            let days = store.timeline.days
             Task {
                 do {
-                    try await photos.service.setFavorite(!photo.isFavorite, photoID: photo.id)
-                    photos.detail.onEntityMutated()
+                    let all = try await store.readPhotos(at: 0..<store.timeline.total)
+                    guard selection.isActive, all.count == days.last?.positions.upperBound else { return }
+                    for day in days { selection.set(true, all[day.positions], on: day.date) }
                 } catch {
-                    store.update(photo.id) { $0.isFavorite = photo.isFavorite }
+                    errorMessage = error.localizedDescription
                 }
             }
         }
+
+        private func slide(_ phase: SlideGesture.Phase, to point: CGPoint) {
+            switch phase {
+            case .began:
+                slide.begin(at: point, grid: grid, store: store, selection: selection)
+            case .moved:
+                slide.move(to: point, grid: grid, store: store, selection: selection) { offset in
+                    scroll.scrollTo(y: headerHeight + offset)
+                }
+            case .ended:
+                slide.end(selection: selection)
+            }
+        }
+
+        // MARK: - Changes
+
+        private func setFavorite(_ isFavorite: Bool, _ changed: [EntityThumbnail]) {
+            for photo in changed { store.update(photo.id) { $0.isFavorite = isFavorite } }
+            selection.update { $0.isFavorite = isFavorite }
+            save { try await photos.service.setFavorite(isFavorite, photoIDs: changed.map(\.id)) }
+        }
+
+        private func setNsfw(_ isNsfw: Bool) {
+            let changed = selection.photoIDs
+            for id in changed { store.update(id) { $0.isNsfw = isNsfw } }
+            selection.update { $0.isNsfw = isNsfw }
+            save { try await photos.service.setNsfw(isNsfw, photoIDs: changed) }
+        }
+
+        private func removeFromAlbum(_ photoIDs: [UUID]) {
+            guard let remove else { return }
+            selection.end()
+            save { try await remove(photoIDs) }
+        }
+
+        /// Photos are read again whether or not a change was saved, so the page never shows one that was not.
+        private func save(_ change: @escaping () async throws -> Void) {
+            Task {
+                do {
+                    try await change()
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+                photos.detail.onEntityMutated()
+            }
+        }
+
+        private func finish(_ result: PhotoActionResult) {
+            selection.end()
+            if case .edited(let day) = result { visit.pendingDay = day }
+            photos.detail.onEntityMutated()
+        }
     }
+
+    #if DEBUG
+        #Preview("Photo Browser") {
+            PhotosPreview { PhotoBrowser(photos: $0) { PhotoHeading(title: "Coast", facts: ["120"]) {} } }
+        }
+    #endif
 #endif

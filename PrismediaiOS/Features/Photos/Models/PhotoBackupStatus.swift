@@ -44,9 +44,9 @@ enum PhotoBackupStatus: Equatable, Sendable {
         switch self {
         case .off: "iphone.slash"
         case .running: "arrow.up.circle"
-        case .attention: "exclamationmark.circle"
+        case .attention: "externaldrive.badge.exclamationmark"
         case .waiting: "clock.arrow.circlepath"
-        case .done: "checkmark.circle"
+        case .done: "externaldrive.badge.checkmark"
         }
     }
 }

@@ -54,10 +54,14 @@ public enum ModeCatalog {
     #if os(iOS)
         /// What everyone sees. Administrators also review photos.
         public static let photos = photosMode(photosDestinations)
-        public static let photosForAdministrators = photosMode(photosDestinations)
+        public static let photosForAdministrators = photosMode(
+            photosDestinations + [photosDestination(.review, "Review", "checkmark.rectangle.stack")])
 
         private static let photosDestinations = [
-            photosDestination(.timeline, "Timeline", "photo.on.rectangle")
+            photosDestination(.timeline, "Timeline", "photo.on.rectangle"),
+            photosDestination(.albums, "Albums", "rectangle.stack"),
+            photosDestination(.map, "Map", "map"),
+            photosDestination(.tags, "Tags", "tag"),
         ]
 
         private static func photosMode(_ destinations: [AppDestination]) -> AppMode {

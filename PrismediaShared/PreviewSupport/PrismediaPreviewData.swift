@@ -112,7 +112,9 @@ enum PrismediaPreviewData {
     )
 
     @MainActor
-    static func model(signedIn: Bool = false) -> PrismediaAppEnvironment {
+    static func model(
+        signedIn: Bool = false, photoArtworkLoader: (any RemoteArtworkLoading)? = nil
+    ) -> PrismediaAppEnvironment {
         let session =
             signedIn
             ? AuthSession(
@@ -130,6 +132,7 @@ enum PrismediaPreviewData {
                 )
             },
             artworkLoader: makePreviewArtworkLoader(),
+            photoArtworkLoader: photoArtworkLoader,
             initialSession: session,
             restoreOnInit: false
         )
