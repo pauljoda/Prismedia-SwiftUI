@@ -93,6 +93,27 @@ final class PhotoLayoutTests: XCTestCase {
         XCTAssertNil(marks.last?.month)
     }
 
+    func testEveryMonthHasItsPlaceOnTheTrackUpToTheEndOfThePage() {
+        let month = LocalMonth(year: 2026, month: 5)
+        let track = PhotoTrack(
+            marks: [
+                PhotoMark(month: month, count: 60, top: 0, bottom: 3000),
+                PhotoMark(month: LocalMonth(year: 2026, month: 2), count: 2, top: 3020, bottom: 3200),
+                PhotoMark(month: nil, count: 1, top: 3220, bottom: 3400),
+            ], height: 3400, viewport: 700)
+        for offset: CGFloat in [0, 260, 1990, 2400, 2699] {
+            XCTAssertEqual(track.offset(at: track.position(at: offset)), offset, accuracy: 0.01)
+        }
+        // The last two months cannot reach the top of the screen.
+        XCTAssertEqual(track.position(at: 0), 0)
+        XCTAssertEqual(track.position(at: 2700), 3)
+        XCTAssertLessThan(track.offset(at: 1), track.offset(at: 2))
+        XCTAssertEqual(track.month(at: 3), 2)
+
+        XCTAssertEqual(PhotoTrack.densities(of: track.marks).first, 1)
+        XCTAssertLessThan(PhotoTrack.densities(of: track.marks)[1], 0.3)
+    }
+
     private func days() -> [PhotoDay] {
         [
             PhotoDay(date: LocalDay("2026-05-02"), start: 0, shapes: [133, 133, 75, 100, 133, 133]),

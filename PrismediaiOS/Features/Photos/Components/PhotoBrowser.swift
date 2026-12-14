@@ -104,8 +104,8 @@
 
         private var isWide: Bool { width >= PhotoGrid.wideWidth }
         private var leadingInset: CGFloat { isWide ? PrismediaSpacing.extraLarge : 0 }
-        /// Room beside the photos for the years. Phones show the months' calendars with a margin instead.
-        private var trailingInset: CGFloat { isWide ? 48 : 0 }
+        /// Room beside the photos for the track and its years. Phones show the months' calendars with a margin instead.
+        private var trailingInset: CGFloat { isWide ? 56 : 0 }
         private var sideMargin: CGFloat { !isWide && arrangement == .months ? PrismediaSpacing.large : 0 }
         private var gridWidth: CGFloat { max(0, width - leadingInset - trailingInset - 2 * sideMargin).rounded(.down) }
 
@@ -160,9 +160,10 @@
             .scrollPosition($scroll)
             .scrollIndicators(.hidden)
             .onScrollGeometryChange(for: CGRect.self) { geometry in
+                // The size of the container leaves out what the bars cover.
                 CGRect(
                     x: 0, y: geometry.contentOffset.y + geometry.contentInsets.top, width: 0,
-                    height: geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom)
+                    height: geometry.containerSize.height)
             } action: { _, visible in
                 grid.offset = visible.minY - headerHeight
                 grid.viewport = visible.height
@@ -242,8 +243,9 @@
         }
 
         private var scrubber: some View {
-            PhotoScrubber(grid: grid, isScrolling: isScrolling, showsYears: isWide) { offset in
-                scroll.scrollTo(y: headerHeight + offset)
+            PhotoScrubber(grid: grid, isScrolling: isScrolling, isWide: isWide) { offset in
+                restored = nil
+                if offset > 0 { scroll.scrollTo(y: headerHeight + offset) } else { scroll.scrollTo(edge: .top) }
             }
             .frame(width: 200)
             .padding(.vertical, PrismediaSpacing.small)

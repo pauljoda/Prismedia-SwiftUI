@@ -210,6 +210,10 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   edge is a no-op, and a new one is ignored mid-reflow). Giving the grid a new
   `.id` per column count and setting the width inside
   `withTransaction(\.disablesAnimations, true)` fixed it.
+- **`ScrollGeometry.containerSize` already leaves out the bars.** It is the
+  scroll view's size without its `contentInsets`, so subtracting them again
+  made the photo timeline think the screen was 199 pt shorter than it is.
+  `visibleRect` does include what the bars cover.
 - **No lazy stack nested in a scrolling page.** The book page's chapter list
   was a `LazyVStack` inside the page's `ScrollView`; its height was an
   estimate that changed by a thousand points as rows loaded and unloaded

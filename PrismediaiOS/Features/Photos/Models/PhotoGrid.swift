@@ -16,6 +16,8 @@ final class PhotoGrid {
     private(set) var months = PhotoMonthsLayout(
         [], options: .init(width: 0, columns: 1, gap: 0, cellGap: 0, headingHeight: 0, firstWeekday: 1))
     private(set) var marks: [PhotoMark] = []
+    /// How many photos each of the marks has, from 0 to 1.
+    private(set) var densities: [Double] = []
     /// Distance of the top edge of the screen from the start of the timeline. Changes with every frame while
     /// scrolling, so only small views may read it.
     var offset: CGFloat = 0
@@ -23,6 +25,7 @@ final class PhotoGrid {
     var viewport: CGFloat = 0
 
     var height: CGFloat { arrangement == .days ? days.height : months.height }
+    var track: PhotoTrack { PhotoTrack(marks: marks, height: height, viewport: viewport) }
 
     /// Lays the timeline out again.
     /// - Parameter isWide: Whether the screen leaves room around the photos.
@@ -58,6 +61,7 @@ final class PhotoGrid {
                     firstWeekday: Calendar.current.firstWeekday))
             marks = months.marks
         }
+        densities = PhotoTrack.densities(of: marks)
         guard let anchor, offset + point > 0 else { return offset }
         return max(0, position(of: anchor) - point)
     }
@@ -65,11 +69,6 @@ final class PhotoGrid {
     /// Where a day starts.
     func position(of day: LocalDay?) -> CGFloat {
         position(of: PhotoAnchor(date: day))
-    }
-
-    /// The month at a distance from the start of the timeline.
-    func mark(at offset: CGFloat) -> PhotoMark? {
-        marks.first { offset < $0.bottom } ?? marks.last
     }
 
     /// The spot at the top of the screen, or nil at the start of the page.
