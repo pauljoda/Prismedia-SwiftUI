@@ -1,3 +1,4 @@
+import MapKit
 import XCTest
 
 @testable import PrismediaCore
@@ -53,6 +54,55 @@ final class PhotosServiceTests: XCTestCase {
             _ = try await service.moveDates(of: [UUID()], from: first, by: 60)
             XCTFail("Other failures are reported")
         } catch {}
+    }
+
+    func testPlacesAreRenamedByTheirTown() async throws {
+        let cover = #"{"id":"00000000-0000-4000-8000-000000000001","kind":"image","title":"IMG_1"}"#
+        let place = #""latitude":36.1,"longitude":-115.2,"area":{"west":-116,"south":36,"east":-115,"north":37}"#
+        let town = #"{"name":"Paradise","region":"Nevada","country":"United States","isRenamed":false}"#
+        let (service, loader) = service([
+            .json(
+                """
+                {"places":[
+                  {"name":"Paradise",\(place),"count":4,"cover":\(cover),"town":\(town)},
+                  {"name":"Nevada",\(place),"count":4,"cover":\(cover)}
+                ]}
+                """),
+            .json("", statusCode: 204),
+            .json("", statusCode: 204),
+        ])
+        let view = PhotoArea(west: -120, south: 30, east: -110, north: 40)
+
+        let places = try await service.mapPlaces(PhotoFilters(), zoom: 9, in: view)
+        XCTAssertEqual(places.map(\.town?.name), ["Paradise", nil], "Servers before renaming do not name the town")
+        let found = try XCTUnwrap(places.first?.town)
+        try await service.rename(found, to: "Las Vegas")
+        try await service.rename(found, to: nil)
+
+        XCTAssertEqual(loader.requests.last?.url?.path, "/api/places/name")
+        let sent = try loader.requests.dropFirst().map {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap($0.httpBody)) as? [String: String])
+        }
+        let names = ["town": "Paradise", "region": "Nevada", "country": "United States"]
+        XCTAssertEqual(sent, [names.merging(["name": "Las Vegas"]) { $1 }, names])
+    }
+
+    func testMapThatCannotShowEverythingGoesToMostPhotos() throws {
+        func place(_ latitude: Double, _ longitude: Double, _ count: Int) -> PhotoMapPlace {
+            PhotoMapPlace(
+                name: nil, latitude: latitude, longitude: longitude,
+                area: PhotoArea(west: longitude, south: latitude, east: longitude, north: latitude), count: count,
+                firstDay: nil, lastDay: nil, cover: EntityThumbnail(id: UUID(), kind: .image, title: ""))
+        }
+        let (tokyo, honolulu, denver) = (place(36, 140, 40), place(21, -158, 60), place(40, -105, 900))
+        func longitudes(_ degrees: Double) throws -> [Double] {
+            let size = MKMapSize(width: MKMapRect.world.width * degrees / 360, height: MKMapRect.world.height)
+            let rect = try XCTUnwrap(MKMapRect(around: [tokyo, honolulu, denver], within: size))
+            return [rect.minX, rect.maxX].map { ($0 / MKMapRect.world.width * 360 - 180).rounded() }
+        }
+        XCTAssertEqual(try longitudes(30), [-105, -105])
+        XCTAssertEqual(try longitudes(60), [-158, -105])
+        XCTAssertEqual(try longitudes(120), [-220, -105], "Tokyo is closer across the Pacific")
     }
 
     func testLargeChangesAreSentInParts() async throws {

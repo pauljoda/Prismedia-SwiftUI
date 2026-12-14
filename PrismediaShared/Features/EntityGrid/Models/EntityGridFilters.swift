@@ -1,5 +1,9 @@
+import Foundation
+
 public struct EntityGridFilters: Codable, Hashable, Sendable {
     public var favoriteOnly = false
+    /// The only library to show, or nil for all.
+    public var libraryRootID: UUID?
     public var organization: EntityGridOrganizationFilter = .any
     public var availability: EntityGridAvailabilityFilter = .any
     public var includeWanted: Bool
@@ -25,6 +29,7 @@ public struct EntityGridFilters: Codable, Hashable, Sendable {
 
     public var activeCount: Int {
         (favoriteOnly ? 1 : 0)
+            + (libraryRootID == nil ? 0 : 1)
             + (organization == .any ? 0 : 1)
             + (availability == .any && acquisitionStatus == nil ? 0 : 1)
             + (includeWanted == Self.defaultIncludeWanted ? 0 : 1)
@@ -38,6 +43,7 @@ public struct EntityGridFilters: Codable, Hashable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         favoriteOnly = try container.decodeIfPresent(Bool.self, forKey: .favoriteOnly) ?? false
+        libraryRootID = try container.decodeIfPresent(UUID.self, forKey: .libraryRootID)
         organization =
             try container.decodeIfPresent(EntityGridOrganizationFilter.self, forKey: .organization) ?? .any
         availability =
@@ -55,6 +61,7 @@ public struct EntityGridFilters: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case favoriteOnly
+        case libraryRootID
         case organization
         case availability
         case includeWanted

@@ -71,6 +71,7 @@
         func removePhotos(_ photoIDs: [UUID], from albumID: UUID) async throws {}
         func trips() async throws -> [PhotoTrip] { try await answer(Library.trips, empty: []) }
         func createAlbum(from trip: PhotoTrip, named title: String) async throws -> UUID { Library.albums[0].id }
+        func rename(_ trip: PhotoTrip, to name: String?) async throws {}
         func setDismissed(_ isDismissed: Bool, trip: PhotoTrip) async throws {}
 
         // MARK: - Editing
@@ -122,7 +123,7 @@
             // Porto only has room beside Lisbon closer in.
             try await answer(Library.places.filter { zoom > 4 || $0.name != "Porto" }, empty: [])
         }
-        func mapTile(_ id: PhotoMapTileID) async throws -> PhotoMapTile { try PhotoMapTile(Data()) }
+        func rename(_ town: PhotoTown, to name: String?) async throws {}
 
         // MARK: - Review
 

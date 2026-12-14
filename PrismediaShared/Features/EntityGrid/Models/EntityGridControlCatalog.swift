@@ -20,6 +20,10 @@ public struct EntityGridControlCatalog: Hashable, Sendable {
         query.kind == .tag || query.kind == .person || query.kind == .studio
     }
 
+    public var supportsLibraryFilter: Bool {
+        query.kind == .image || query.kind == .gallery
+    }
+
     public var supportsBookFilters: Bool {
         query.kind == .book && query.bookType == nil && query.bookFormat == nil
     }

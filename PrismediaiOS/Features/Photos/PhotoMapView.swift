@@ -1,4 +1,5 @@
 #if os(iOS)
+    import MapKit
     import SwiftUI
 
     /// Where photos were taken.
@@ -27,12 +28,14 @@
         @State private var libraries: [PhotoLibrary] = []
         @State private var overview: PhotoMapOverview?
         @State private var places: [PhotoMapPlace] = []
+        /// Places all over the world, if there are photos in so much of it that the map may not show everything.
+        @State private var spreadPlaces: [PhotoMapPlace] = []
         @State private var trips: [PhotoTrip]?
         /// Whether trips can be listed without taking the map its place.
         @State private var hasRoomForTrips = false
         @State private var view: Viewport?
-        /// The part of the flat map whose places are loaded, which is larger than the screen.
-        @State private var loadedPart: CGRect?
+        /// The part of the map whose places are loaded, which is larger than the screen.
+        @State private var loadedPart: MKMapRect?
         @State private var move: PhotoMapMove?
         /// The filters the map last moved for, so that it only moves by itself when others are chosen.
         @State private var shownFilters: PhotoFilters?
@@ -46,8 +49,14 @@
 
         private static let page = "map"
         private static let panelWidth: CGFloat = 342
+        /// What Apple’s logo and its link take at the bottom of the map.
+        private static let mapCreditHeight: CGFloat = 20
         /// What the whole world takes beside the list of trips.
         private static let leastMapWidth: CGFloat = 500
+        /// From this size on, an area may not fit on the screen.
+        private static let wideArea = MKMapRect.world.width / 8
+        /// Tells countries apart, but not towns.
+        private static let spreadZoom = 3
         /// How much is loaded beyond each edge, as a part of the size of the screen.
         private static let margin = 0.4
 
@@ -66,13 +75,15 @@
                 let isWide = geometry.size.width >= PhotoGrid.wideWidth
                 let covered = covered(geometry.safeAreaInsets, isWide: isWide)
                 controls(isWide: isWide)
-                    .background { map(covered: covered).ignoresSafeArea() }
+                    .background { map(covered: covered) }
                     .onChange(of: geometry.size) { keepEverything() }
                     .onChange(of: covered) { keepEverything() }
                     .onChange(of: geometry.size.width - Self.panelWidth >= Self.leastMapWidth, initial: true) {
                         hasRoomForTrips = $1
                     }
             }
+            // It opens for a name in a dialog, which needs no room on the page.
+            .ignoresSafeArea(.keyboard)
             .background { PrismediaVerticalBarReader { hasVerticalBar = $0 } }
             .navigationTitle("Map")
             .prismediaInlineNavigationTitle()
@@ -121,14 +132,9 @@
 
         private func map(covered: EdgeInsets) -> some View {
             PhotoMapCanvas(
-                service: photos.service, places: places, selected: selected,
-                trips: showsTrips || trip != nil ? matchingTrips : [], covered: covered, move: move, onSelect: choose,
-                onTouch: { visit.showsEverything = false }, onSettle: settle
-            ) { place, isSelected in
-                // What the map hosts is outside the view tree, and with it outside its environment.
-                PhotoMapMarker(place: place, isSelected: isSelected, size: PhotoMapCanvasView.markerSize)
-                    .environment(environment)
-            }
+                places: places, selected: selected, trips: showsTrips || trip != nil ? matchingTrips : [],
+                covered: covered, move: move, onSelect: choose, onTouch: { visit.showsEverything = false },
+                onSettle: settle)
         }
 
         private func covered(_ safeArea: EdgeInsets, isWide: Bool) -> EdgeInsets {
@@ -177,6 +183,7 @@
                                 .foregroundStyle(PrismediaColor.textSecondary)
                                 .frame(minHeight: 44, alignment: .bottom)
                                 .contentShape(.rect)
+                                .padding(.bottom, Self.mapCreditHeight)
                         }
                         Spacer()
                         if area != nil {
@@ -213,7 +220,7 @@
                     if let selected {
                         PhotoMapPanel(
                             title: selected.title, days: selected.days, filters: filters(for: selected),
-                            photos: photos, isWide: isWide,
+                            photos: photos, isWide: isWide, rename: renameButton(for: selected),
                             open: { router.open(page: PhotosRoute.place(selected, days: days)) },
                             close: { visit.selected = nil }
                         )
@@ -221,7 +228,8 @@
                     } else if let trip {
                         PhotoMapPanel(
                             title: trip.name, days: trip.days, filters: filters, photos: photos, isWide: isWide,
-                            open: { router.open(page: PhotosRoute.trip(trip)) }, close: { chooseDays(nil) }
+                            rename: renameButton(for: trip), open: { router.open(page: PhotosRoute.trip(trip)) },
+                            close: { chooseDays(nil) }
                         )
                         .id(filters)
                     } else {
@@ -326,6 +334,35 @@
             return filters
         }
 
+        // MARK: - Naming
+
+        private func renameButton(for trip: PhotoTrip) -> PhotoRenameButton? {
+            guard let isRenamed = trip.isRenamed else { return nil }
+            return PhotoRenameButton(title: "Rename Trip", name: trip.name, isRenamed: isRenamed) { name in
+                try await photos.service.rename(trip, to: name)
+                photos.detail.onEntityMutated()
+            }
+        }
+
+        private func renameButton(for place: PhotoMapPlace) -> PhotoRenameButton? {
+            guard photos.isAdministrator, let town = place.town else { return nil }
+            return PhotoRenameButton(title: "Rename Place", name: town.name, isRenamed: town.isRenamed) { name in
+                try await photos.service.rename(town, to: name)
+                await refresh(place)
+                photos.detail.onEntityMutated()
+            }
+        }
+
+        /// Reads the chosen place again, which can go by another name now.
+        private func refresh(_ place: PhotoMapPlace) async {
+            guard let view,
+                let places = try? await photos.service.mapPlaces(filters, zoom: view.zoom, in: view.area),
+                visit.selected == place
+            else { return }
+            self.places = places
+            visit.selected = places.first { $0.area == place.area } ?? places.first(where: place.overlaps)
+        }
+
         // MARK: - Position
 
         /// The area around everything that is shown.
@@ -334,7 +371,7 @@
         private func showAll(isAnimated: Bool = true) {
             guard let area else { return }
             visit.showsEverything = true
-            move = PhotoMapMove(target: .area(area), isAnimated: isAnimated)
+            move = PhotoMapMove(target: .area(area, places: spreadPlaces), isAnimated: isAnimated)
         }
 
         /// Fits a map that shows everything to the room it has now.
@@ -351,23 +388,29 @@
         }
 
         /// Asks for the places around what is on screen, unless they are there already.
-        private func settle(_ camera: PhotoMapCamera, _ size: CGSize) {
+        private func settle(_ camera: MapCamera, _ visible: MKMapRect, _ zoom: Int) {
             visit.camera = camera
-            let zoom = max(0, Int((camera.zoom + 0.3).rounded(.down)))
-            if zoom == view?.zoom, loadedPart?.contains(camera.visible(in: size)) == true { return }
-            loadedPart = camera.visible(in: size, margin: Self.margin)
-            view = Viewport(zoom: zoom, area: camera.area(in: size, margin: Self.margin))
+            if zoom == view?.zoom, loadedPart?.contains(visible) == true { return }
+            let part = visible.insetBy(dx: -visible.width * Self.margin, dy: -visible.height * Self.margin)
+            loadedPart = part
+            view = Viewport(zoom: zoom, area: PhotoArea(part))
         }
 
         // MARK: - Loading
 
         private func loadOverview() async {
             await load {
-                try await photos.service.mapOverview(filters)
-            } show: {
-                overview = $0
+                let overview = try await photos.service.mapOverview(filters)
+                return (overview, try await loadSpreadPlaces(in: overview.area))
+            } show: { (found: (PhotoMapOverview, [PhotoMapPlace])) in
+                (overview, spreadPlaces) = found
                 showAllOnce()
             }
+        }
+
+        private func loadSpreadPlaces(in area: PhotoArea?) async throws -> [PhotoMapPlace] {
+            guard let area, max(area.mapRect.width, area.mapRect.height) > Self.wideArea else { return [] }
+            return try await photos.service.mapPlaces(filters, zoom: Self.spreadZoom, in: area)
         }
 
         private func loadPlaces() async {

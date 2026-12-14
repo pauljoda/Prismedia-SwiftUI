@@ -23,6 +23,8 @@ protocol PhotoAlbumServicing: Sendable {
     /// Trips found in the photos, newest first.
     func trips() async throws -> [PhotoTrip]
     func createAlbum(from trip: PhotoTrip, named title: String) async throws -> UUID
+    /// Calls a trip something else, or by the places visited again.
+    func rename(_ trip: PhotoTrip, to name: String?) async throws
     /// Stops suggesting a trip as an album, or suggests it again.
     func setDismissed(_ isDismissed: Bool, trip: PhotoTrip) async throws
 }

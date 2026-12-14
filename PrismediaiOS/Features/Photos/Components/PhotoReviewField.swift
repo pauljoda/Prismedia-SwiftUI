@@ -28,8 +28,8 @@
                                     .foregroundStyle(
                                         subject.place == nil
                                             ? PrismediaColor.textSecondary : PrismediaColor.textPrimary)
-                                if subject.place != nil, let minutesApart = subject.minutesApart {
-                                    Text("From a photo \(minutesApart) min apart")
+                                if subject.isPlaceSuggested {
+                                    Text(suggestionSource)
                                         .font(.caption.monospacedDigit())
                                         .foregroundStyle(PrismediaColor.textSecondary)
                                 }
@@ -45,6 +45,11 @@
             .padding(.horizontal, PrismediaSpacing.large)
             .frame(minHeight: 52)
             .background(PrismediaColor.controlFill, in: .rect(cornerRadius: PrismediaRadius.control))
+        }
+
+        private var suggestionSource: LocalizedStringKey {
+            if let minutesApart = subject.minutesApart { return "Suggested, \(minutesApart) min apart" }
+            return "Suggested, same as the last one"
         }
     }
 

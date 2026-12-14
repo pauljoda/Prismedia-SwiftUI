@@ -11,6 +11,8 @@
         let filters: PhotoFilters
         let photos: PhotosDependencies
         let isWide: Bool
+        /// Changes the title, or nil if it cannot be changed.
+        let rename: PhotoRenameButton?
         /// Opens the same photos as a page of their own.
         let open: () -> Void
         let close: () -> Void
@@ -20,13 +22,14 @@
 
         init(
             title: String, days: PhotoDayRange?, filters: PhotoFilters, photos: PhotosDependencies, isWide: Bool,
-            open: @escaping () -> Void, close: @escaping () -> Void
+            rename: PhotoRenameButton?, open: @escaping () -> Void, close: @escaping () -> Void
         ) {
             self.title = title
             self.days = days
             self.filters = filters
             self.photos = photos
             self.isWide = isWide
+            self.rename = rename
             self.open = open
             self.close = close
             _store = State(initialValue: PhotoTimelineStore(service: photos.service))
@@ -61,15 +64,21 @@
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(PrismediaColor.textSecondary)
                         }
-                        Text(facts)
-                            .font(.footnote.monospacedDigit())
-                            .foregroundStyle(PrismediaColor.textSecondary)
-                            .lineLimit(1)
+                        ViewThatFits(in: .horizontal) {
+                            Text(facts.joined(separator: " · "))
+                            VStack(alignment: .leading) {
+                                ForEach(facts, id: \.self) { Text($0) }
+                            }
+                        }
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(PrismediaColor.textSecondary)
+                        .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                rename
                 Button("Close", systemImage: "xmark", action: close)
                     .labelStyle(.iconOnly)
                     .foregroundStyle(PrismediaColor.textSecondary)
@@ -81,9 +90,9 @@
             .padding(.trailing, PrismediaSpacing.small)
         }
 
-        private var facts: String {
+        private var facts: [String] {
             let count = store.phase == .ready ? store.timeline.total.formatted() : "…"
-            return [days.map(PhotoDateText.days), count].compactMap(\.self).joined(separator: " · ")
+            return [days.map(PhotoDateText.days), count].compactMap(\.self)
         }
 
         private var strip: some View {
@@ -135,6 +144,7 @@
                 PhotoMapPanel(
                     title: "Portugal", days: PhotosPreviewLibrary.trips[0].days, filters: PhotoFilters(),
                     photos: photos, isWide: false,
+                    rename: PhotoRenameButton(title: "Rename Trip", name: "Portugal", isRenamed: false) { _ in },
                     open: {}, close: {})
             }
         }

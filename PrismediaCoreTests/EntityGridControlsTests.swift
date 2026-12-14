@@ -41,6 +41,8 @@ final class EntityGridControlsTests: XCTestCase {
         controls.sort = .rating
         controls.sortDescending = false
         controls.filters.favoriteOnly = true
+        let libraryID = UUID()
+        controls.filters.libraryRootID = libraryID
         controls.filters.availability = .wanted
         controls.filters.acquisitionStatus = AcquisitionStatus(rawValue: "searching")
         controls.filters.rating = .atLeast(3)
@@ -77,6 +79,9 @@ final class EntityGridControlsTests: XCTestCase {
         XCTAssertEqual(preferences.showsThumbnailTextOverride, false)
         XCTAssertEqual(query.kind, .book)
         XCTAssertEqual(query.bookType, "book,novel")
+        XCTAssertTrue(
+            query.queryItems(limit: 1, search: nil)
+                .contains(URLQueryItem(name: "libraryRootId", value: libraryID.uuidString.lowercased())))
     }
 
     func testLegacyArtworkFadePreferenceMigratesToVisibleThumbnailText() throws {

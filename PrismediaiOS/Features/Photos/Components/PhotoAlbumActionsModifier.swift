@@ -16,7 +16,7 @@
         func body(content: Content) -> some View {
             content
                 .onChange(of: action != nil) { start() }
-                .photoAlbumName("Rename Album", suggestion: album?.title ?? "", isPresented: $isNaming) { name in
+                .photoName("Rename Album", suggestion: album?.title ?? "", isPresented: $isNaming) { name in
                     guard let album else { return }
                     try await service.renameAlbum(album, to: name)
                     onFinish(false)

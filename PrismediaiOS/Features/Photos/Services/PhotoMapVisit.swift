@@ -1,4 +1,6 @@
+import MapKit
 import Observation
+import SwiftUI
 
 /// What a person is looking at on the map. It outlives the page when an iPhone is folded.
 @Observable
@@ -10,7 +12,7 @@ final class PhotoMapVisit {
     var selected: PhotoMapPlace?
     /// What was chosen for trips. Until then it follows from the room there is.
     var showsTrips: Bool?
-    @ObservationIgnored var camera: PhotoMapCamera?
+    @ObservationIgnored var camera: MapCamera?
     /// Whether the map was not moved since it went to everything there is.
     @ObservationIgnored var showsEverything = false
 

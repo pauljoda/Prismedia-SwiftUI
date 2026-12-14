@@ -50,7 +50,7 @@
             .presentationDetents([.medium, .large])
             .presentationBackground(PrismediaColor.groupedContentBackground)
             .task { await load() }
-            .photoAlbumName("New Album", isPresented: $isNaming) { name in
+            .photoName("New Album", isPresented: $isNaming) { name in
                 let album = try await service.createAlbum(named: name)
                 try await service.addPhotos(selected.map(\.id), to: album)
                 onAdd()

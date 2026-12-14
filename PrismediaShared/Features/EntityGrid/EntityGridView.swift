@@ -122,7 +122,8 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                 EntityGridControlsView(
                     controls: snapshot.controls,
                     catalog: controlCatalog,
-                    defaultFilters: configuration.defaultFilters
+                    defaultFilters: configuration.defaultFilters,
+                    loadLibraries: service.imageLibraries
                 ) { controls in
                     Task { await applyControls(controls) }
                 }

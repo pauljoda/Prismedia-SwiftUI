@@ -2,6 +2,8 @@ import Foundation
 
 extension EntityGridLoading {
     public var allowsNsfwContent: Bool { false }
+
+    public func imageLibraries() async throws -> [RequestLibraryRoot] { [] }
 }
 
 /// Adapts the authenticated API client to the grid's cursor-paged read contract.
@@ -53,6 +55,10 @@ public struct EntityGridService {
         }
 
         return lastPage
+    }
+
+    public func imageLibraries() async throws -> [RequestLibraryRoot] {
+        try await loader.imageLibraries()
     }
 
     private func loadResponse(

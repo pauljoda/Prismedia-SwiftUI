@@ -38,7 +38,7 @@
                 let loaded = try? await photos.service.tags(scope)
                 if let loaded, !Task.isCancelled { matching = loaded }
             }
-            .photoAlbumName("New Smart Album", suggestion: title, isPresented: $isNaming) { name in
+            .photoName("New Smart Album", suggestion: title, isPresented: $isNaming) { name in
                 let rules = PhotoRuleGroup(tags: chosen.map(\.name))
                 let id = try await photos.service.save(PhotoAlbumDraft(title: name, rules: rules))
                 photos.detail.onEntityMutated()

@@ -50,7 +50,8 @@
             PhotoMapPlace(
                 name: entry.0.name, latitude: entry.0.latitude, longitude: entry.0.longitude,
                 area: area(around: entry.0), count: entry.1, firstDay: LocalDay(year: 2025, month: 8, day: 12),
-                lastDay: LocalDay(year: 2025, month: 8, day: 14), cover: photos[index * 5])
+                lastDay: LocalDay(year: 2025, month: 8, day: 14), cover: photos[index * 5],
+                town: PhotoTown(name: entry.0.name ?? "", region: nil, country: entry.0.area, isRenamed: index == 1))
         }
 
         static let trips = [
@@ -94,7 +95,7 @@
                 photo: photos[4], detail: try? detail(of: photos[4]), tags: ["hiking", "mountain"],
                 quickTags: tags.map(\.name), repeatedTags: ["night", "rain"], setsDate: setsDate,
                 date: LocalDateTime("2025-08-14T18:42:00") ?? LocalDateTime(date: .now), setsPlace: setsPlace,
-                place: towns[0], minutesApart: 12, canKeep: true)
+                place: towns[0], isPlaceSuggested: true, minutesApart: 12, canKeep: true)
         }
 
         // MARK: - Making photos
@@ -128,7 +129,7 @@
                 firstDay: first, lastDay: last, name: name, count: 33, area: area(around: towns[stops[0]]),
                 stops: stops.map {
                     .init(name: towns[$0].name, latitude: towns[$0].latitude, longitude: towns[$0].longitude, count: 16)
-                }, covers: covers(cover), albumId: nil, isDismissed: false)
+                }, covers: covers(cover), albumId: nil, isDismissed: false, isRenamed: false)
         }
 
         private static func group(_ positions: [Int]) -> PhotoReviewGroup {

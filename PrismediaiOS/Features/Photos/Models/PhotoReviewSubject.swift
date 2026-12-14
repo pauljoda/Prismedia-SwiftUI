@@ -12,6 +12,8 @@ struct PhotoReviewSubject {
     let date: LocalDateTime
     let setsPlace: Bool
     let place: PhotoPlace?
+    /// Whether nobody chose the place yet.
+    let isPlaceSuggested: Bool
     /// How far the photo is from the one that its place comes from.
     let minutesApart: Int?
     let canKeep: Bool

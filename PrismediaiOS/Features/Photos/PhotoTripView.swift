@@ -4,15 +4,26 @@
     /// The photos of one trip.
     struct PhotoTripView: View {
         @Environment(PrismediaAppRouter.self) private var router
+        @Environment(PrismediaAppEnvironment.self) private var environment
+        @State private var trip: PhotoTrip
         @State private var isNaming = false
-        @State private var hasAlbum = false
-        let trip: PhotoTrip
         let photos: PhotosDependencies
+
+        init(trip: PhotoTrip, photos: PhotosDependencies) {
+            self.photos = photos
+            _trip = State(initialValue: trip)
+        }
 
         var body: some View {
             PhotoBrowser(photos: photos, scope: scope) {
                 PhotoHeading(title: trip.name, facts: [PhotoDateText.days(trip.days), trip.count.formatted()]) {
-                    if !hasAlbum, trip.albumId == nil {
+                    if let isRenamed = trip.isRenamed {
+                        PhotoRenameButton(title: "Rename Trip", name: trip.name, isRenamed: isRenamed) { name in
+                            try await photos.service.rename(trip, to: name)
+                            photos.detail.onEntityMutated()
+                        }
+                    }
+                    if trip.albumId == nil {
                         Button("Make Album", systemImage: "rectangle.stack.badge.plus") { isNaming = true }
                             .labelStyle(.iconOnly)
                             .font(.title3)
@@ -21,10 +32,15 @@
                 }
             }
             .navigationTitle(trip.name)
-            .photoAlbumName("New Album", suggestion: trip.name, isPresented: $isNaming) { name in
+            .task(id: environment.contentRevision) {
+                // Its name or album can have changed since the page that led here was read.
+                let trips = try? await photos.service.trips()
+                if let current = trips?.first(where: { $0.days == trip.days }) { trip = current }
+            }
+            .photoName("New Album", suggestion: trip.name, isPresented: $isNaming) { name in
                 let id = try await photos.service.createAlbum(from: trip, named: name)
                 photos.detail.onEntityMutated()
-                hasAlbum = true
+                trip.albumId = id
                 router.open(page: PhotosRoute.album(try await photos.service.album(id)))
             }
         }

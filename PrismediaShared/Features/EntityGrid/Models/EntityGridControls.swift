@@ -40,6 +40,7 @@ public struct EntityGridControls: Codable, Hashable, Sendable {
             query.seed = sort == .random ? randomSeed : nil
         }
         if filters.favoriteOnly { query.favorite = true }
+        if let libraryRootID = filters.libraryRootID { query.libraryRootID = libraryRootID }
         if filters.organization != .any {
             query.organized = filters.organization == .organized
         }

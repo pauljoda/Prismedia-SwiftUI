@@ -1,4 +1,4 @@
-import Foundation
+import CoreLocation
 
 /// Photos that share one marker.
 struct PhotoMapPlace: Decodable, Hashable, Identifiable, Sendable {
@@ -10,12 +10,14 @@ struct PhotoMapPlace: Decodable, Hashable, Identifiable, Sendable {
     let firstDay: LocalDay?
     let lastDay: LocalDay?
     let cover: EntityThumbnail
+    /// The town that the name comes from. Nil when it names a wider area, or the server cannot rename towns.
+    var town: PhotoTown?
 
     var id: String { "\(cover.id) \(latitude) \(longitude)" }
 
     var title: String { name ?? String(localized: "Unknown Place") }
 
-    var point: PhotoMapPoint { PhotoMapPoint(latitude: latitude, longitude: longitude) }
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 
     /// Whether both show some of the same photos, which are split up or merged at other zoom levels.
     func overlaps(_ other: PhotoMapPlace) -> Bool {

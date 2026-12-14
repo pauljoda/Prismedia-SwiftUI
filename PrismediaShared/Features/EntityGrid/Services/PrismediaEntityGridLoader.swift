@@ -23,4 +23,8 @@ public struct PrismediaEntityGridLoader: EntityGridLoading, Sendable {
             search: search
         )
     }
+
+    public func imageLibraries() async throws -> [RequestLibraryRoot] {
+        try await client.listRequestLibraryRoots().filter { $0.scanImages && (allowsNsfwContent || !$0.isNsfw) }
+    }
 }

@@ -95,7 +95,9 @@
             PhotoReviewSubject(
                 photo: photo, detail: facts.details[photo.id], tags: tags, quickTags: facts.quickTags,
                 repeatedTags: session.draft.lastTags, setsDate: session.list == .noDate, date: date,
-                setsPlace: session.list == .noPlace, place: place, minutesApart: minutesApart, canKeep: canKeep)
+                setsPlace: session.list == .noPlace, place: place,
+                isPlaceSuggested: session.draft.place == nil && place != nil, minutesApart: minutesApart,
+                canKeep: canKeep)
         }
 
         private func perform(_ action: PhotoReviewAction, on photo: EntityThumbnail) {

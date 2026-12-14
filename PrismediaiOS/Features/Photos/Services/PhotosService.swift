@@ -6,6 +6,7 @@ struct PhotosService: PhotosServicing {
     let client: PrismediaAPIClient
 
     static let path = "/api/photos"
+    private static let placesPath = "/api/places"
     /// Most photos the server changes in one request.
     private static let updateLimit = 1000
     /// Photos per request when the server reads their files again, or changes tags, which takes longer.
@@ -160,6 +161,13 @@ struct PhotosService: PhotosServicing {
         return try await post(PhotoTripAlbumResponse.self, "/trips/album", body).albumId
     }
 
+    func rename(_ trip: PhotoTrip, to name: String?) async throws {
+        try await client.sendExpectingNoContent(
+            path: Self.path + "/trips/name",
+            method: "POST",
+            body: PhotoTripNameRequest(firstDay: trip.firstDay, lastDay: trip.lastDay, name: name))
+    }
+
     func setDismissed(_ isDismissed: Bool, trip: PhotoTrip) async throws {
         try await client.sendExpectingNoContent(
             path: Self.path + "/trips/dismissal",
@@ -254,7 +262,7 @@ struct PhotosService: PhotosServicing {
 
     func places(matching query: String) async throws -> [PhotoPlace] {
         try await client.send(
-            PhotoPlacesResponse.self, path: "/api/places", queryItems: [URLQueryItem(name: "query", value: query)]
+            PhotoPlacesResponse.self, path: Self.placesPath, queryItems: [URLQueryItem(name: "query", value: query)]
         ).places
     }
 
@@ -297,9 +305,11 @@ struct PhotosService: PhotosServicing {
         return try await get(PhotoMapPlacesResponse.self, "/map/places", filters.queryItems + items).places
     }
 
-    func mapTile(_ id: PhotoMapTileID) async throws -> PhotoMapTile {
-        let path = "/api/map/\(id.layer.code)/\(id.zoom)/\(id.column)/\(id.row)"
-        return try PhotoMapTile(await client.sendCacheable(path: path))
+    func rename(_ town: PhotoTown, to name: String?) async throws {
+        try await client.sendExpectingNoContent(
+            path: Self.placesPath + "/name",
+            method: "POST",
+            body: PhotoTownNameRequest(town: town.name, region: town.region, country: town.country, name: name))
     }
 
     // MARK: - Review

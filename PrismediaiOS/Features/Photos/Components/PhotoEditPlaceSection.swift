@@ -19,10 +19,19 @@
                         Button {
                             edit.place = place
                         } label: {
-                            LabeledContent {
-                                if let minutes = edit.summary?.suggestion.minutesApart { Text("\(minutes) min apart") }
-                            } label: {
-                                Label("Use \(place.label)", systemImage: "location")
+                            Label {
+                                Text("Use \(place.label)")
+                                Group {
+                                    if let minutes = edit.summary?.suggestion.minutesApart {
+                                        Text("Suggested, \(minutes) min apart")
+                                    } else {
+                                        Text("Suggested")
+                                    }
+                                }
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(PrismediaColor.textSecondary)
+                            } icon: {
+                                Image(systemName: "location")
                             }
                         }
                     }

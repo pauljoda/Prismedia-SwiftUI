@@ -24,6 +24,8 @@ public struct EntityListQuery: Hashable, Sendable {
     public var wanted: Bool?
     public var acquisitionStatus: AcquisitionStatus?
     public var referencedBy: UUID?
+    /// Only entities of this library, and galleries that hold something from it.
+    public var libraryRootID: UUID?
     public var relationshipCode: String?
     public var cursor: String?
     /// Native lists are SFW-only unless a future user-facing preference opts in.
@@ -51,6 +53,7 @@ public struct EntityListQuery: Hashable, Sendable {
         wanted: Bool? = nil,
         acquisitionStatus: AcquisitionStatus? = nil,
         referencedBy: UUID? = nil,
+        libraryRootID: UUID? = nil,
         relationshipCode: String? = nil,
         cursor: String? = nil,
         hideNsfw: Bool = true
@@ -76,6 +79,7 @@ public struct EntityListQuery: Hashable, Sendable {
         self.wanted = wanted
         self.acquisitionStatus = acquisitionStatus
         self.referencedBy = referencedBy
+        self.libraryRootID = libraryRootID
         self.relationshipCode = relationshipCode
         self.cursor = cursor
         self.hideNsfw = hideNsfw
@@ -134,6 +138,9 @@ public struct EntityListQuery: Hashable, Sendable {
                     value: referencedBy.uuidString.lowercased()
                 )
             )
+        }
+        if let libraryRootID {
+            items.append(URLQueryItem(name: "libraryRootId", value: libraryRootID.uuidString.lowercased()))
         }
         if let relationshipCode, !relationshipCode.isEmpty {
             items.append(URLQueryItem(name: "relationshipCode", value: relationshipCode))

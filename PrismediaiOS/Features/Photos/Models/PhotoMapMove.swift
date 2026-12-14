@@ -1,12 +1,13 @@
-import Foundation
+import MapKit
+import SwiftUI
 
 /// Asks the map to go somewhere.
-struct PhotoMapMove: Equatable, Sendable {
-    enum Target: Equatable, Sendable {
-        /// Shows all of an area.
-        case area(PhotoArea)
+struct PhotoMapMove: Equatable {
+    enum Target {
+        /// Shows all of an area. If it is too large for that, shows as many of these places as fit.
+        case area(PhotoArea, places: [PhotoMapPlace] = [])
         /// Goes back to where the map was.
-        case camera(PhotoMapCamera)
+        case camera(MapCamera)
         /// Moves just far enough to see a place.
         case place(PhotoMapPlace)
     }

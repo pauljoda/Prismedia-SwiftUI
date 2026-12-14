@@ -3,20 +3,25 @@ import SwiftUI
 struct EntityGridControlsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: EntityGridControls
+    /// Nil until they are known.
+    @State private var libraries: [RequestLibraryRoot]?
 
     let catalog: EntityGridControlCatalog
     let defaultFilters: EntityGridFilters
+    let loadLibraries: () async throws -> [RequestLibraryRoot]
     let onApply: (EntityGridControls) -> Void
 
     init(
         controls: EntityGridControls,
         catalog: EntityGridControlCatalog,
         defaultFilters: EntityGridFilters = EntityGridFilters(),
+        loadLibraries: @escaping () async throws -> [RequestLibraryRoot] = { [] },
         onApply: @escaping (EntityGridControls) -> Void
     ) {
         _draft = State(initialValue: controls)
         self.catalog = catalog
         self.defaultFilters = defaultFilters
+        self.loadLibraries = loadLibraries
         self.onApply = onApply
     }
 
@@ -24,6 +29,9 @@ struct EntityGridControlsView: View {
         NavigationStack {
             Form {
                 Section("Library") {
+                    if let libraries, libraries.count > 1 || draft.filters.libraryRootID != nil {
+                        libraryPicker(libraries)
+                    }
                     Toggle("Favorites only", isOn: $draft.filters.favoriteOnly)
                     Picker("Organization", selection: $draft.filters.organization) {
                         Text("Any").tag(EntityGridOrganizationFilter.any)
@@ -121,6 +129,9 @@ struct EntityGridControlsView: View {
                 }
             }
         }
+        .task {
+            if catalog.supportsLibraryFilter { libraries = (try? await loadLibraries()) ?? [] }
+        }
         .presentationDetents([.medium, .large])
         .accessibilityIdentifier("entity.grid.filters")
     }
@@ -131,6 +142,20 @@ struct EntityGridControlsView: View {
         #else
             .secondaryAction
         #endif
+    }
+
+    private func libraryPicker(_ libraries: [RequestLibraryRoot]) -> some View {
+        Picker("Library", selection: $draft.filters.libraryRootID) {
+            Text("Any").tag(UUID?.none)
+            ForEach(libraries) { library in
+                Text(verbatim: library.label).tag(Optional(library.id))
+            }
+            // A filter that was saved can be about a library that is gone.
+            if let id = draft.filters.libraryRootID, !libraries.contains(where: { $0.id == id }) {
+                Text("Unavailable").tag(Optional(id))
+            }
+        }
+        .accessibilityIdentifier("entity.grid.filters.library")
     }
 
     private var bookFilters: some View {
@@ -244,6 +269,17 @@ struct EntityGridControlsView: View {
         EntityGridControlsView(
             controls: EntityGridControls(baselineQuery: EntityListQuery(kind: .book)),
             catalog: EntityGridControlCatalog(query: EntityListQuery(kind: .book)),
+            onApply: { _ in }
+        )
+    }
+
+    #Preview("Image Grid Filters") {
+        EntityGridControlsView(
+            controls: EntityGridControls(baselineQuery: EntityListQuery(kind: .image)),
+            catalog: EntityGridControlCatalog(query: EntityListQuery(kind: .image)),
+            loadLibraries: {
+                ["Pictures", "Screenshots"].map { RequestLibraryRoot(id: UUID(), label: $0, scanImages: true) }
+            },
             onApply: { _ in }
         )
     }

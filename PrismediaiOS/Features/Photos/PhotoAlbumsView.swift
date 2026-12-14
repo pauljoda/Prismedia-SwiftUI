@@ -45,7 +45,7 @@
                     }
                     await load()
                 }
-                .photoAlbumName("New Album", suggestion: namedTrip?.name ?? "", isPresented: $isNaming, save: create)
+                .photoName("New Album", suggestion: namedTrip?.name ?? "", isPresented: $isNaming, save: create)
                 .photoAlbumActions($action, service: photos.service) { _ in photos.detail.onEntityMutated() }
         }
 
@@ -60,7 +60,7 @@
                         if !trips.isEmpty {
                             PhotoTripShelf(
                                 trips: trips, open: { router.open(page: PhotosRoute.trip($0)) }, makeAlbum: name,
-                                dismiss: dismiss)
+                                dismiss: dismiss, rename: rename)
                         }
                         section("Albums", albums.filter { $0.kind == .album })
                         section("Smart Albums", albums.filter { $0.kind == .smart })
@@ -208,6 +208,11 @@
                 }
             photos.detail.onEntityMutated()
             open(try await photos.service.album(id))
+        }
+
+        private func rename(_ trip: PhotoTrip, to name: String?) async throws {
+            try await photos.service.rename(trip, to: name)
+            photos.detail.onEntityMutated()
         }
 
         private func dismiss(_ trip: PhotoTrip) {
