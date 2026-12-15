@@ -45,6 +45,9 @@ public struct PrismediaShellView: View {
                 #endif
             }
         }
+        #if os(iOS) || os(macOS)
+            .modifier(BulkEditHost())
+        #endif
         .environment(\.entityThumbnailShowsText, environment.entityThumbnailShowsText)
         .onAppear { router.reconcile(with: availableModes) }
         .onChange(of: availableModes) { _, _ in

@@ -21,6 +21,7 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
     @State private var mutationFailureAlertPresented = false
     #if os(iOS) || os(macOS)
         @Environment(PrismediaAppRouter.self) private var router
+        @Environment(BulkEditSession.self) private var bulkEdit: BulkEditSession?
         @State private var collectionSheetPresented = false
         @State private var collectionSheetReferences: [CollectionEntityReference] = []
         @State private var newCollectionSheetPresented = false
@@ -294,7 +295,11 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                         isProcessing: actionInFlight != nil,
                         onSelectAll: selectAllVisible,
                         onClear: clearSelection,
-                        onAction: requestAction
+                        onAction: requestAction,
+                        editEligibleCount: bulkEditTargets.count,
+                        interruptedEdit: gridEditor?.interrupted == true,
+                        onEditSelected: editSelected,
+                        onReviewEdit: reviewBulkEdit
                     )
 
                     ToolbarSpacer(.fixed, placement: trailingToolbarPlacement)
@@ -927,6 +932,33 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
     private var selectedItems: [EntityThumbnail] {
         snapshot.items.filter { selection.selectedIDs.contains($0.id) }
     }
+
+    #if os(iOS) || os(macOS)
+        /// Custom-only selection flows such as Identify have no library mutation service.
+        private var gridEditor: BulkEditSession? {
+            mutationService == nil ? nil : bulkEdit
+        }
+
+        private var bulkEditTargets: [EntityThumbnail] {
+            guard let gridEditor, !gridEditor.interrupted else { return [] }
+            return selectedItems.filter { BulkEditSession.supports($0) }
+        }
+
+        private func editSelected() {
+            guard actionInFlight == nil, let gridEditor else { return }
+            let targets = bulkEditTargets
+            guard !targets.isEmpty else { return }
+            gridEditor.open(targets)
+        }
+
+        private var reviewBulkEdit: (() -> Void)? {
+            guard let gridEditor, gridEditor.interrupted || gridEditor.hasHistory else { return nil }
+            return {
+                guard actionInFlight == nil else { return }
+                gridEditor.reopen()
+            }
+        }
+    #endif
 
     private var selectedCollectionReferences: [CollectionEntityReference] {
         actionPolicy.collectionReferences(in: selectedItems)

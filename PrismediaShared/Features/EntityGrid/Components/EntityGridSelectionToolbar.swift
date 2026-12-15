@@ -11,6 +11,10 @@
         let onSelectAll: () -> Void
         let onClear: () -> Void
         let onAction: (EntityGridSelectionAction) -> Void
+        let editEligibleCount: Int
+        let interruptedEdit: Bool
+        let onEditSelected: () -> Void
+        let onReviewEdit: (() -> Void)?
 
         @ToolbarContentBuilder
         var body: some ToolbarContent {
@@ -26,7 +30,7 @@
                 ToolbarItemGroup(placement: .primaryAction) {
                     selectAllButton
                     clearButton
-                    if selectedCount > 0 {
+                    if selectedCount > 0 || onReviewEdit != nil {
                         actionsMenu
                     }
                 }
@@ -55,10 +59,24 @@
                 #if os(iOS)
                     clearButton
 
-                    if selectedCount > 0 {
+                    if selectedCount > 0 || onReviewEdit != nil {
                         Divider()
                     }
                 #endif
+
+                if editEligibleCount > 0 && !interruptedEdit {
+                    Button(editSelectedLabel, systemImage: "pencil", action: onEditSelected)
+                        .accessibilityIdentifier("entity.grid.selection.bulk-edit")
+                }
+                if let onReviewEdit {
+                    Button(
+                        interruptedEdit ? "Review Interrupted Edit" : "Review Last Edit",
+                        systemImage: interruptedEdit ? "arrow.clockwise" : "arrow.uturn.backward",
+                        action: onReviewEdit
+                    )
+                    .accessibilityHint(interruptedEdit ? "Review and retry unfinished changes" : "Review or undo changes")
+                    .accessibilityIdentifier("entity.grid.selection.review-edit")
+                }
 
                 if selectedCount > 0 {
                     if availableBuiltInActions.contains(.addToCollection) {
@@ -101,6 +119,11 @@
             .accessibilityIdentifier("entity.grid.selection.actions")
         }
 
+        private var editSelectedLabel: String {
+            guard editEligibleCount < selectedCount else { return "Edit Selected" }
+            return editEligibleCount == 1 ? "Edit 1 Eligible Item" : "Edit \(editEligibleCount) Eligible Items"
+        }
+
         private var addToCollectionLabel: String {
             guard collectionEligibleCount < selectedCount else { return "Add to Collection" }
             return "Add \(collectionEligibleCount) Eligible to Collection"
@@ -122,7 +145,11 @@
                             isProcessing: false,
                             onSelectAll: {},
                             onClear: {},
-                            onAction: { _ in }
+                            onAction: { _ in },
+                            editEligibleCount: 2,
+                            interruptedEdit: false,
+                            onEditSelected: {},
+                            onReviewEdit: {}
                         )
                     }
             }
@@ -150,7 +177,11 @@
                             isProcessing: false,
                             onSelectAll: {},
                             onClear: {},
-                            onAction: { _ in }
+                            onAction: { _ in },
+                            editEligibleCount: 0,
+                            interruptedEdit: true,
+                            onEditSelected: {},
+                            onReviewEdit: {}
                         )
                     }
             }

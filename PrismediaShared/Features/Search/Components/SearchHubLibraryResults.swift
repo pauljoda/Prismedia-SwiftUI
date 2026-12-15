@@ -11,6 +11,9 @@ struct SearchHubLibraryResults: View {
     let onRetryPagination: () -> Void
     let onLoadNextPage: () -> Void
 
+    var selection: Binding<EntityGridSelectionState>? = nil
+    var selectableItems: [EntityThumbnail] = []
+
     var body: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
             if showsProgress {
@@ -19,7 +22,25 @@ struct SearchHubLibraryResults: View {
                     .accessibilityLabel("Updating results")
             }
 
-            if query.isEmpty {
+            if let selection {
+                Text("^[\(selectableItems.count) editable item](inflect: true) loaded")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                EntityThumbnailGrid(items: selectableItems, minimumColumnWidth: 150) { item, layout in
+                    EntityGridSelectionSurface(
+                        item: item,
+                        isSelectionActive: true,
+                        isSelected: selection.wrappedValue.selectedIDs.contains(item.id),
+                        onToggle: { selection.wrappedValue.toggle(item.id) }
+                    ) {
+                        EntityThumbnailCardView(item: item, layout: layout)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .onChange(of: selectableItems.map(\.id)) { _, ids in
+                    selection.wrappedValue.reconcile(withAvailableIDs: Set(ids))
+                }
+            } else if query.isEmpty {
                 EntityThumbnailGrid(items: snapshot.searchResults, minimumColumnWidth: 150) { item, layout in
                     EntityThumbnailNavigationSurface(item: item, layout: layout)
                         .accessibilityIdentifier("shell.search.result.\(item.id.uuidString)")
@@ -94,6 +115,27 @@ struct SearchHubLibraryResults: View {
                 showsProgress: false,
                 onRetryPagination: {},
                 onLoadNextPage: {}
+            )
+            .padding(PrismediaSpacing.extraLarge)
+        }
+        .background(PrismediaBackdrop())
+    }
+
+    #Preview("Search Library Results · Selecting") {
+        @Previewable @State var selection = EntityGridSelectionState(isActive: true)
+        let snapshot = SearchHubPreviewSnapshotFactory.content(query: "movie")
+        ScrollView {
+            SearchHubLibraryResults(
+                expandedKinds: .constant([]),
+                snapshot: snapshot,
+                query: "movie",
+                usesRegularLayout: false,
+                topResultID: nil,
+                showsProgress: false,
+                onRetryPagination: {},
+                onLoadNextPage: {},
+                selection: $selection,
+                selectableItems: snapshot.searchResults
             )
             .padding(PrismediaSpacing.extraLarge)
         }

@@ -5,6 +5,11 @@ import SwiftUI
 struct SearchHubView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
+    #if os(iOS) || os(macOS)
+        @Environment(BulkEditSession.self) private var bulkEdit: BulkEditSession?
+    #endif
+    @State private var selection = EntityGridSelectionState()
+
     @Binding private var searchText: String
     @Binding private var filters: SearchHubFilterState
     @Binding private var navigationPath: [EntityLink]
@@ -51,6 +56,7 @@ struct SearchHubView: View {
     }
 
     var body: some View {
+        let editableItems = selectableItems
         NavigationStack(path: $navigationPath) {
             ScrollView {
                 if usesDedicatedLanding && !isSearchActive {
@@ -65,7 +71,20 @@ struct SearchHubView: View {
                     .padding(.bottom, PrismediaSpacing.section)
                 } else {
                     LazyVStack(alignment: .leading, spacing: contentSpacing) {
-                        if isSearchActive {
+                        if selection.isActive {
+                            SearchHubLibraryResults(
+                                expandedKinds: $expandedKinds,
+                                snapshot: snapshot,
+                                query: normalizedSearchText,
+                                usesRegularLayout: usesRegularLayout,
+                                topResultID: nil,
+                                showsProgress: false,
+                                onRetryPagination: retryPagination,
+                                onLoadNextPage: loadNextPage,
+                                selection: $selection,
+                                selectableItems: editableItems
+                            )
+                        } else if isSearchActive {
                             SearchHubSearchControls(
                                 filters: $filters,
                                 usesRegularLayout: usesRegularLayout,
@@ -106,25 +125,39 @@ struct SearchHubView: View {
                     await retryActiveContent()
                 }
             }
-            .navigationTitle(usesDedicatedLanding ? "Search" : "Browse")
+            .navigationTitle(navigationTitle)
             .accessibilityIdentifier("shell.search")
             .prismediaEntityDestinations(dependencies: detailDependencies)
             .toolbar {
-                ToolbarItem {
-                    Button {
-                        filtersPresented = true
-                    } label: {
-                        Label(
-                            filters.isDefault
-                                ? "Filters"
-                                : "Filters, \(filters.activeFilterCount) active",
-                            systemImage: filters.isDefault
-                                ? "line.3.horizontal.decrease"
-                                : "line.3.horizontal.decrease.circle.fill"
+                #if os(iOS) || os(macOS)
+                    if let bulkEdit {
+                        SearchHubSelectionToolbar(
+                            selection: $selection,
+                            items: editableItems,
+                            hasHistory: bulkEdit.hasHistory,
+                            interrupted: bulkEdit.interrupted,
+                            onEdit: bulkEdit.open,
+                            onReopen: bulkEdit.reopen
                         )
                     }
-                    .accessibilityHint("Choose media, progress, runtime and library filters")
-                    .accessibilityIdentifier("shell.search.filters")
+                #endif
+                if !selection.isActive {
+                    ToolbarItem {
+                        Button {
+                            filtersPresented = true
+                        } label: {
+                            Label(
+                                filters.isDefault
+                                    ? "Filters"
+                                    : "Filters, \(filters.activeFilterCount) active",
+                                systemImage: filters.isDefault
+                                    ? "line.3.horizontal.decrease"
+                                    : "line.3.horizontal.decrease.circle.fill"
+                            )
+                        }
+                        .accessibilityHint("Choose media, progress, runtime and library filters")
+                        .accessibilityIdentifier("shell.search.filters")
+                    }
                 }
             }
             // Search attaches inside the stack, so the field joins this stack's bars
@@ -164,6 +197,11 @@ struct SearchHubView: View {
             }
             .presentationDetents([.large])
         }
+        #if os(iOS) || os(macOS)
+            .onChange(of: bulkEdit?.interrupted) {
+                if bulkEdit?.interrupted != false { selection.exit() }
+            }
+        #endif
         .task(id: reloadRevision) {
             await loadRecent()
         }
@@ -171,6 +209,23 @@ struct SearchHubView: View {
             expandedKinds.removeAll()
             await updateSearch(for: normalizedSearchText, debounce: normalizedSearchText.isEmpty ? .zero : debounce)
         }
+    }
+
+    private var navigationTitle: String {
+        if selection.isActive { return "\(selection.selectedIDs.count) Selected" }
+        return usesDedicatedLanding ? "Search" : "Browse"
+    }
+
+    private var selectableItems: [EntityThumbnail] {
+        #if os(tvOS)
+            []
+        #else
+            guard bulkEdit != nil, isSearchActive, snapshot.searchState == .content else { return [] }
+            // Match the grid's visible identities, including shared-file episode cards.
+            return EntitySharedSourceEpisodePresentation.coalesced(
+                snapshot.searchResults.filter { BulkEditSession.supports($0) }
+            )
+        #endif
     }
 
     private var discovery: SearchHubDiscovery {
@@ -228,6 +283,7 @@ struct SearchHubView: View {
     }
 
     private var topSearchResult: EntityThumbnail? {
+        guard !selection.isActive else { return nil }
         if normalizedSearchText.isEmpty { return snapshot.searchResults.first }
         return SearchHubCatalog.groupedResults(
             snapshot.searchResults,
@@ -290,6 +346,7 @@ struct SearchHubView: View {
     }
 
     private func updateSearch(for query: String, debounce: Duration) async {
+        selection.exit()
         guard let request = snapshot.beginSearch(query: query, filters: filters) else { return }
 
         do {

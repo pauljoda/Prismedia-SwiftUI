@@ -5,6 +5,7 @@ struct SearchHubRelationPicker: View {
     @Binding var selection: [EntityThumbnail]
     let kind: EntityKind
     let service: SearchHubService
+    var title: String? = nil
 
     @State private var query = ""
     @State private var snapshot = SearchHubSnapshot()
@@ -58,7 +59,7 @@ struct SearchHubRelationPicker: View {
                 }
             }
         }
-        .navigationTitle(kind.groupLabel)
+        .navigationTitle(title ?? kind.groupLabel)
         .prismediaScreenBackground()
         .searchable(text: $query, prompt: "Search \(kind.groupLabel.lowercased())")
         .task(id: query) { await search() }
@@ -87,7 +88,7 @@ struct SearchHubRelationPicker: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(selected ? "Remove this filter" : "Filter by this item")
+        .accessibilityHint(selected ? "Deselect this item" : "Select this item")
     }
 
     private func search(nextPage: Bool = false) async {
