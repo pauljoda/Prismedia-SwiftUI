@@ -9,6 +9,9 @@ public struct PrismediaServerVersion: Comparable, Hashable, Sendable, CustomStri
     /// (`GET /api/books/{id}/alignment`) and records one progress checkpoint per modality.
     public static let bookAlignment = PrismediaServerVersion(major: 3, minor: 8, patch: 0)
 
+    /// First server with ranked discovery, maximum runtime and all-of relationship filters.
+    public static let searchDiscovery = PrismediaServerVersion(major: 3, minor: 10)
+
     // MARK: - Variables
 
     public let major: Int

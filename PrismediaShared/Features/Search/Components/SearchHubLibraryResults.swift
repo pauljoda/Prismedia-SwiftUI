@@ -19,14 +19,21 @@ struct SearchHubLibraryResults: View {
                     .accessibilityLabel("Updating results")
             }
 
-            ForEach(sections) { section in
-                SearchHubResultGroup(
-                    section: section,
-                    isExpanded: expandedKinds.contains(section.kind),
-                    usesRegularLayout: usesRegularLayout,
-                    topResultID: topResultID
-                ) {
-                    toggleExpansion(for: section.kind)
+            if query.isEmpty {
+                EntityThumbnailGrid(items: snapshot.searchResults, minimumColumnWidth: 150) { item, layout in
+                    EntityThumbnailNavigationSurface(item: item, layout: layout)
+                        .accessibilityIdentifier("shell.search.result.\(item.id.uuidString)")
+                }
+            } else {
+                ForEach(sections) { section in
+                    SearchHubResultGroup(
+                        section: section,
+                        isExpanded: expandedKinds.contains(section.kind),
+                        usesRegularLayout: usesRegularLayout,
+                        topResultID: topResultID
+                    ) {
+                        toggleExpansion(for: section.kind)
+                    }
                 }
             }
 

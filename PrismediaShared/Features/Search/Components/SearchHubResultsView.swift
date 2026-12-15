@@ -30,14 +30,18 @@ struct SearchHubResultsView: View {
             ContentUnavailableView {
                 Label("No Results", systemImage: "magnifyingglass")
             } description: {
-                Text("No library items match “\(query)”.")
+                if query.isEmpty {
+                    Text("Try a different filter or reset to browse your library.")
+                } else {
+                    Text("No library items match “\(query)”.")
+                }
             }
             .frame(maxWidth: .infinity, minHeight: SearchHubLayout.emptyStateHeight)
-        case .failed:
+        case .failed(let message):
             ContentUnavailableView {
                 Label("Couldn’t Search Prismedia", systemImage: "wifi.exclamationmark")
             } description: {
-                Text("Check your connection and try again.")
+                Text(message)
             } actions: {
                 PrismediaButton(
                     "Try Again",

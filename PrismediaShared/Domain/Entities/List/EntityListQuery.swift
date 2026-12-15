@@ -26,6 +26,10 @@ public struct EntityListQuery: Hashable, Sendable {
     public var referencedBy: UUID?
     /// Only entities of this library, and galleries that hold something from it.
     public var libraryRootID: UUID?
+    /// Limit to media of known duration up to this many seconds.
+    public var durationMaxSeconds: Int?
+    /// All requested person and tag links must be present.
+    public var relationIDs: [UUID]
     public var relationshipCode: String?
     public var cursor: String?
     /// Native lists are SFW-only unless a future user-facing preference opts in.
@@ -54,6 +58,8 @@ public struct EntityListQuery: Hashable, Sendable {
         acquisitionStatus: AcquisitionStatus? = nil,
         referencedBy: UUID? = nil,
         libraryRootID: UUID? = nil,
+        durationMaxSeconds: Int? = nil,
+        relationIDs: [UUID] = [],
         relationshipCode: String? = nil,
         cursor: String? = nil,
         hideNsfw: Bool = true
@@ -80,6 +86,8 @@ public struct EntityListQuery: Hashable, Sendable {
         self.acquisitionStatus = acquisitionStatus
         self.referencedBy = referencedBy
         self.libraryRootID = libraryRootID
+        self.durationMaxSeconds = durationMaxSeconds
+        self.relationIDs = relationIDs
         self.relationshipCode = relationshipCode
         self.cursor = cursor
         self.hideNsfw = hideNsfw
@@ -141,6 +149,13 @@ public struct EntityListQuery: Hashable, Sendable {
         }
         if let libraryRootID {
             items.append(URLQueryItem(name: "libraryRootId", value: libraryRootID.uuidString.lowercased()))
+        }
+        if let durationMaxSeconds {
+            items.append(URLQueryItem(name: "durationMaxSeconds", value: String(durationMaxSeconds)))
+        }
+        if !relationIDs.isEmpty {
+            let ids = relationIDs.map { $0.uuidString.lowercased() }.joined(separator: ",")
+            items.append(URLQueryItem(name: "relationIds", value: ids))
         }
         if let relationshipCode, !relationshipCode.isEmpty {
             items.append(URLQueryItem(name: "relationshipCode", value: relationshipCode))

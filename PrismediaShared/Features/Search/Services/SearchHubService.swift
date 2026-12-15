@@ -30,6 +30,14 @@ public struct SearchHubService {
         self.searchLimit = searchLimit
     }
 
+    /// Limits the account's accessible roots to libraries allowed by the current content setting.
+    public func libraryRoots() async throws -> [RequestLibraryRoot] {
+        let roots = try await loader.libraryRoots()
+        try Task.checkCancellation()
+        return roots.filter { loader.allowsNsfwContent || !$0.isNsfw }
+            .sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
+    }
+
     public func loadRecent() async throws -> SearchHubPage {
         let response = try await loader.loadRecent(limit: recentLimit)
         try Task.checkCancellation()

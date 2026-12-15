@@ -11,8 +11,10 @@ struct SearchHubView: View {
     @State private var snapshot = SearchHubSnapshot()
     @State private var expandedKinds = Set<EntityKind>()
     @State private var filtersPresented = false
+    @State private var previewRevision = 0
 
     private let service: SearchHubService
+    private let previewService: SearchHubService
     private let debounce: Duration
     private let detailDependencies: EntityDetailDependencies
     private let modes: [AppMode]
@@ -36,6 +38,7 @@ struct SearchHubView: View {
         _filters = filters
         _navigationPath = navigationPath
         service = SearchHubService(loader: loader)
+        previewService = SearchHubService(loader: loader, searchLimit: 3)
         self.debounce = debounce
         self.detailDependencies = detailDependencies
         self.modes = modes
@@ -50,6 +53,7 @@ struct SearchHubView: View {
                 if usesDedicatedLanding && !isSearchActive {
                     SearchHubDedicatedLandingView(
                         searchText: $searchText,
+                        discovery: discovery,
                         recentItems: snapshot.recentItems,
                         recentState: snapshot.recentState,
                         onRetry: retrySearch
@@ -77,6 +81,7 @@ struct SearchHubView: View {
                                 onLoadNextPage: loadNextPage
                             )
                         } else {
+                            discovery
                             SearchHubBrowseGrid(
                                 modes: modes,
                                 recentItems: snapshot.recentItems,
@@ -100,23 +105,21 @@ struct SearchHubView: View {
             .accessibilityIdentifier("shell.search")
             .prismediaEntityDestinations(dependencies: detailDependencies)
             .toolbar {
-                if isSearchActive {
-                    ToolbarItem {
-                        Button {
-                            filtersPresented = true
-                        } label: {
-                            Label(
-                                filters.isDefault
-                                    ? "Filters"
-                                    : "Filters, \(filters.activeFilterCount) active",
-                                systemImage: filters.isDefault
-                                    ? "line.3.horizontal.decrease"
-                                    : "line.3.horizontal.decrease.circle.fill"
-                            )
-                        }
-                        .accessibilityHint("Shows rating, date, and entity-kind filters")
-                        .accessibilityIdentifier("shell.search.filters")
+                ToolbarItem {
+                    Button {
+                        filtersPresented = true
+                    } label: {
+                        Label(
+                            filters.isDefault
+                                ? "Filters"
+                                : "Filters, \(filters.activeFilterCount) active",
+                            systemImage: filters.isDefault
+                                ? "line.3.horizontal.decrease"
+                                : "line.3.horizontal.decrease.circle.fill"
+                        )
                     }
+                    .accessibilityHint("Choose media, progress, runtime and library filters")
+                    .accessibilityIdentifier("shell.search.filters")
                 }
             }
             // Search attaches inside the stack, so the field joins this stack's bars
@@ -152,21 +155,25 @@ struct SearchHubView: View {
         }
         .sheet(isPresented: $filtersPresented) {
             NavigationStack {
-                SearchHubFilterControls(filters: $filters)
+                SearchHubFilterControls(filters: $filters, service: service)
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
         }
         .task(id: reloadRevision) {
             await loadRecent()
         }
         .task(id: searchTaskID) {
             expandedKinds.removeAll()
-            await updateSearch(for: normalizedSearchText, debounce: debounce)
+            await updateSearch(for: normalizedSearchText, debounce: normalizedSearchText.isEmpty ? .zero : debounce)
         }
     }
 
+    private var discovery: SearchHubDiscovery {
+        SearchHubDiscovery(service: previewService, revision: reloadRevision &+ previewRevision, filters: $filters)
+    }
+
     private var isSearchActive: Bool {
-        !normalizedSearchText.isEmpty
+        SearchHubSnapshot.isSearchActive(normalizedSearchText, filters: filters)
     }
 
     private var normalizedSearchText: String {
@@ -209,13 +216,15 @@ struct SearchHubView: View {
     }
 
     private var availableNavigationMatches: [SearchHubNavigationTarget] {
+        guard !normalizedSearchText.isEmpty, filters.isDefault else { return [] }
         let allowedModeIDs = Set(modes.map(\.id))
         return SearchHubCatalog.navigationMatches(for: normalizedSearchText)
             .filter { allowedModeIDs.contains($0.mode.id) }
     }
 
     private var topSearchResult: EntityThumbnail? {
-        SearchHubCatalog.groupedResults(
+        if normalizedSearchText.isEmpty { return snapshot.searchResults.first }
+        return SearchHubCatalog.groupedResults(
             snapshot.searchResults,
             query: normalizedSearchText
         )
@@ -249,6 +258,7 @@ struct SearchHubView: View {
         if isSearchActive {
             await updateSearch(for: normalizedSearchText, debounce: .zero)
         } else {
+            previewRevision &+= 1
             await loadRecent()
         }
     }
@@ -297,7 +307,8 @@ struct SearchHubView: View {
             }
             snapshot.failSearch(
                 for: request,
-                currentQuery: normalizedSearchText
+                currentQuery: normalizedSearchText,
+                message: (error as? SearchHubCompatibilityError)?.localizedDescription
             )
         }
     }

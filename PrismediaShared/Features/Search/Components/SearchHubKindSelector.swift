@@ -36,7 +36,7 @@ struct SearchHubKindSelector: View {
         ForEach(SearchHubKindCatalog.kinds, id: \.rawValue) { kind in
             let isSelected = filters.selectedKinds.contains(kind)
             Button {
-                filters.toggle(kind)
+                filters.chooseKind(kind)
             } label: {
                 Label {
                     Text(SearchHubKindCatalog.label(for: kind))
@@ -61,9 +61,9 @@ struct SearchHubKindSelector: View {
             .buttonStyle(.plain)
             .accessibilityValue(isSelected ? "Included" : "Excluded")
             .accessibilityHint(
-                isSelected && filters.selectedKinds.count == 1
-                    ? "At least one kind must remain included"
-                    : "Toggles this entity kind in search results"
+                filters.selectedKinds == SearchHubKindCatalog.allKinds
+                    ? "Search only this type"
+                    : "Change the types included in results"
             )
             .accessibilityIdentifier("shell.search.kind.\(kind.rawValue)")
         }

@@ -3,23 +3,75 @@ import SwiftUI
 struct SearchHubFilterControls: View {
     @Environment(\.dismiss) private var dismiss
 
-    @Binding private var filters: SearchHubFilterState
+    @Binding private var selection: SearchHubFilterState
+    @State private var filters: SearchHubFilterState
+    private let service: SearchHubService
+    private typealias Status = PrismediaContractCodes.EntityListStatus
 
-    init(filters: Binding<SearchHubFilterState>) {
-        _filters = filters
+    init(filters: Binding<SearchHubFilterState>, service: SearchHubService) {
+        _selection = filters
+        _filters = State(initialValue: filters.wrappedValue)
+        self.service = service
     }
 
     var body: some View {
         Form {
-            Section("Entity Kinds") {
-                SearchHubKindSelector(filters: $filters, usesRegularLayout: true)
-                    .listRowInsets(EdgeInsets())
-                    .padding(.vertical, PrismediaSpacing.small)
-            }
+            Section {
+                NavigationLink {
+                    List {
+                        let allSelected = filters.selectedKinds == SearchHubKindCatalog.allKinds
+                        Button {
+                            filters.selectedKinds = SearchHubKindCatalog.allKinds
+                        } label: {
+                            HStack {
+                                Label("All Types", systemImage: "square.grid.2x2")
+                                Spacer()
+                                if allSelected {
+                                    Image(systemName: "checkmark").accessibilityHidden(true)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityAddTraits(allSelected ? .isSelected : [])
+                        ForEach(SearchHubKindCatalog.kinds, id: \.self) { kind in
+                            Button {
+                                filters.chooseKind(kind)
+                            } label: {
+                                HStack {
+                                    Label(SearchHubKindCatalog.label(for: kind), systemImage: SearchHubKindCatalog.systemImage(for: kind))
+                                    Spacer()
+                                    if !allSelected && filters.selectedKinds.contains(kind) {
+                                        Image(systemName: "checkmark").accessibilityHidden(true)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityAddTraits(!allSelected && filters.selectedKinds.contains(kind) ? .isSelected : [])
+                        }
+                    }
+                    .navigationTitle("Media Types")
+                } label: {
+                    LabeledContent("Media Types", value: filters.kindSummary)
+                }
 
-            Section("Minimum Rating") {
-                Picker("Minimum rating", selection: $filters.minimumRating) {
-                    Text("Any rating").tag(nil as Int?)
+                Picker("Progress", selection: $filters.status) {
+                    Text("Any").tag(String?.none)
+                    Text(filters.progressLabels.new).tag(Optional(Status.unwatched))
+                    Text("In Progress").tag(Optional(Status.inProgress))
+                    Text(filters.progressLabels.finished).tag(Optional(Status.watched))
+                }
+                Picker("Runtime", selection: $filters.durationMaxSeconds) {
+                    Text("Any").tag(Int?.none)
+                    ForEach([30, 60, 90, 120, 150, 180], id: \.self) { minutes in
+                        Text("Up to \(SearchHubFilterState.durationLabel(seconds: minutes * 60))")
+                            .tag(Optional(minutes * 60))
+                    }
+                }
+                Toggle("Favorites Only", isOn: $filters.favorite)
+                Picker("Minimum Rating", selection: $filters.minimumRating) {
+                    Text("Any Rating").tag(nil as Int?)
                     ForEach(1...5, id: \.self) { rating in
                         Text("\(rating) stars or more").tag(rating as Int?)
                     }
@@ -27,8 +79,23 @@ struct SearchHubFilterControls: View {
                 .pickerStyle(.menu)
             }
 
+            SearchHubScopeFilters(filters: $filters, service: service)
+
+            Section("Library Status") {
+                Picker("Availability", selection: $filters.hasFile) {
+                    Text("Any").tag(Bool?.none)
+                    Text("On Disk").tag(Optional(true))
+                    Text("No File").tag(Optional(false))
+                }
+                Picker("Organization", selection: $filters.organized) {
+                    Text("Any").tag(Bool?.none)
+                    Text("Organized").tag(Optional(true))
+                    Text("Unorganized").tag(Optional(false))
+                }
+            }
+
             Section {
-                Toggle("Starting date", isOn: startingDateEnabled)
+                Toggle("Starting Date", isOn: startingDateEnabled)
                 if filters.dateFrom != nil {
                     #if os(tvOS)
                         Picker("From", selection: startingDate) {
@@ -46,7 +113,7 @@ struct SearchHubFilterControls: View {
                     #endif
                 }
 
-                Toggle("Ending date", isOn: endingDateEnabled)
+                Toggle("Ending Date", isOn: endingDateEnabled)
                 if filters.dateTo != nil {
                     #if os(tvOS)
                         Picker("Through", selection: endingDate) {
@@ -74,14 +141,20 @@ struct SearchHubFilterControls: View {
                     filters.reset()
                 }
                 .disabled(filters.isDefault)
-                .accessibilityHint("Includes every entity kind and clears rating and date filters")
+                .accessibilityHint("Clears all search criteria except your search text")
             }
         }
         .prismediaScreenBackground()
         .navigationTitle("Search Filters")
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                PrismediaToolbarActionButton("Cancel", systemImage: "xmark") {
+                    dismiss()
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
-                PrismediaToolbarActionButton("Done", systemImage: "checkmark") {
+                PrismediaToolbarActionButton("Apply", systemImage: "checkmark") {
+                    selection = filters
                     dismiss()
                 }
             }
@@ -138,7 +211,7 @@ struct SearchHubFilterControls: View {
             dateFrom: Date(timeIntervalSince1970: 1_735_689_600)
         )
         NavigationStack {
-            SearchHubFilterControls(filters: $filters)
+            SearchHubFilterControls(filters: $filters, service: SearchHubService(loader: SearchHubPreviewLoader()))
         }
         .preferredColorScheme(.dark)
     }

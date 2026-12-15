@@ -4,6 +4,7 @@ struct SearchHubDedicatedLandingView: View {
     @Binding var searchText: String
     @FocusState private var searchFieldFocused: Bool
 
+    let discovery: SearchHubDiscovery
     let recentItems: [EntityThumbnail]
     let recentState: SearchHubState
     let onRetry: () -> Void
@@ -11,6 +12,7 @@ struct SearchHubDedicatedLandingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
             searchPrompt
+            discovery.padding(.horizontal, PrismediaSpacing.extraExtraLarge)
             recentContent
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -95,6 +97,10 @@ struct SearchHubDedicatedLandingView: View {
             ScrollView {
                 SearchHubDedicatedLandingView(
                     searchText: $searchText,
+                    discovery: SearchHubDiscovery(
+                        service: SearchHubService(loader: SearchHubPreviewLoader(), searchLimit: 3),
+                        revision: 0, filters: .constant(.init())
+                    ),
                     recentItems: PrismediaPreviewData.allEntities,
                     recentState: .content,
                     onRetry: {}

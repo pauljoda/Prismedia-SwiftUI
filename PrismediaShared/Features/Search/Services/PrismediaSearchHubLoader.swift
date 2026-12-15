@@ -9,6 +9,11 @@ public struct PrismediaSearchHubLoader: SearchHubLoading, Sendable {
 
     public var allowsNsfwContent: Bool { client.allowsNsfwContent }
 
+    /// Only libraries granted to the current account are available for narrowing a search.
+    public func libraryRoots() async throws -> [RequestLibraryRoot] {
+        try await client.listRequestLibraryRoots()
+    }
+
     public func loadRecent(limit: Int) async throws -> EntityListResponse {
         let itemLimit = max(1, limit / SearchHubCatalog.previewKinds.count)
         let indexedItems = try await withThrowingTaskGroup(
@@ -38,24 +43,52 @@ public struct PrismediaSearchHubLoader: SearchHubLoading, Sendable {
         return EntityListResponse(items: items, totalCount: items.count)
     }
 
+    /// Use the same server scope for title matches, filter-only discovery and subsequent pages.
     public func search(
         query: String,
         filters: SearchHubFilterState,
         limit: Int,
         cursor: String?
     ) async throws -> EntityListResponse {
-        let orderedKinds =
-            filters.selectedKinds == SearchHubKindCatalog.allKinds
-            ? []
-            : SearchHubKindCatalog.kinds.filter(filters.selectedKinds.contains)
-        return try await client.listEntities(
-            EntityListQuery(
-                kinds: orderedKinds,
-                ratingMin: filters.minimumRating,
-                cursor: cursor
-            ),
-            limit: limit,
-            search: query
+        let kinds = filters.matchingKinds
+        // An empty API kind list means every kind, not an empty intersection.
+        guard !kinds.isEmpty else { return EntityListResponse(items: []) }
+        var request = EntityListQuery(
+            kinds: kinds,
+            sort: PrismediaContractCodes.EntityListSort.relevance,
+            favorite: filters.favorite ? true : nil,
+            organized: filters.organized,
+            ratingMin: filters.minimumRating,
+            status: filters.status,
+            hasFile: filters.hasFile,
+            libraryRootID: filters.libraryRoot?.id,
+            durationMaxSeconds: filters.durationMaxSeconds,
+            relationIDs: filters.relations.map(\.id),
+            cursor: cursor
         )
+        if !isLegacyServer {
+            do {
+                return try await client.listEntities(request, limit: limit, search: query)
+            } catch PrismediaAPIError.httpStatus(400, let problem)
+                where problem?.code == PrismediaContractCodes.ProblemCode.requestInvalid {
+                // A pre-discovery server rejects the relevance sort. Confirm its version only
+                // on rejection and remember the result for the rest of this session.
+                _ = try await client.loadServerVersion()
+                guard isLegacyServer else { throw PrismediaAPIError.httpStatus(400, problem) }
+            }
+        }
+
+        guard request.durationMaxSeconds == nil, request.relationIDs.isEmpty else {
+            throw SearchHubCompatibilityError.requiresDiscovery
+        }
+        request.sort = nil
+        if kinds == SearchHubKindCatalog.kinds { request.kinds = [] }
+        return try await client.listEntities(request, limit: limit, search: query)
+    }
+
+    private var isLegacyServer: Bool {
+        guard let resolution = client.serverVersionCache.resolution else { return false }
+        guard let version = resolution else { return true }
+        return version < .searchDiscovery
     }
 }

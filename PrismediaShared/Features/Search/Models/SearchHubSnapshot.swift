@@ -33,11 +33,11 @@ public struct SearchHubSnapshot: Equatable, Sendable {
     }
 
     public func displayedItems(for query: String) -> [EntityThumbnail] {
-        Self.isSearchActive(query) ? searchResults : recentItems
+        Self.isSearchActive(query, filters: activeSearchFilters) ? searchResults : recentItems
     }
 
     public func activeState(for query: String) -> SearchHubState {
-        Self.isSearchActive(query) ? searchState : recentState
+        Self.isSearchActive(query, filters: activeSearchFilters) ? searchState : recentState
     }
 
     public mutating func beginRecentLoad() -> SearchHubRecentRequest {
@@ -77,7 +77,7 @@ public struct SearchHubSnapshot: Equatable, Sendable {
         filters: SearchHubFilterState = SearchHubFilterState()
     ) -> SearchHubSearchRequest? {
         let normalizedQuery = Self.normalized(query)
-        guard !normalizedQuery.isEmpty else {
+        guard Self.isSearchActive(normalizedQuery, filters: filters) else {
             clearSearch()
             return nil
         }
@@ -106,7 +106,7 @@ public struct SearchHubSnapshot: Equatable, Sendable {
     ) -> SearchHubSearchRequest? {
         let normalizedQuery = Self.normalized(currentQuery)
         guard
-            !normalizedQuery.isEmpty,
+            Self.isSearchActive(normalizedQuery, filters: activeSearchFilters),
             let searchNextCursor,
             !isLoadingNextSearchPage,
             searchState == .content
@@ -165,7 +165,8 @@ public struct SearchHubSnapshot: Equatable, Sendable {
     @discardableResult
     public mutating func failSearch(
         for request: SearchHubSearchRequest,
-        currentQuery: String
+        currentQuery: String,
+        message: String? = nil
     ) -> Bool {
         guard isCurrent(request, query: currentQuery) else { return false }
         searchResults = []
@@ -173,7 +174,7 @@ public struct SearchHubSnapshot: Equatable, Sendable {
         searchNextCursor = nil
         isLoadingNextSearchPage = false
         searchPaginationErrorMessage = nil
-        searchState = .failed("Search couldn’t be completed. Try again.")
+        searchState = .failed(message ?? "Search couldn’t be completed. Try again.")
         return true
     }
 
@@ -219,8 +220,9 @@ public struct SearchHubSnapshot: Equatable, Sendable {
         activeSearchFilters = SearchHubFilterState()
     }
 
-    public static func isSearchActive(_ query: String) -> Bool {
-        !normalized(query).isEmpty
+    /// A filter alone is enough to browse. Clearing the last criterion returns to the landing page.
+    public static func isSearchActive(_ query: String, filters: SearchHubFilterState = .init()) -> Bool {
+        !filters.isDefault || !normalized(query).isEmpty
     }
 
     public static func normalized(_ query: String) -> String {

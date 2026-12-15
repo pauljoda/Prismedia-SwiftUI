@@ -493,6 +493,13 @@ public enum PrismediaContractCodes {
         public static let `random` = "random"
         public static let `lastActive` = "last-active"
         public static let `references` = "references"
+        public static let `relevance` = "relevance"
+    }
+
+    public enum EntityListStatus {
+        public static let `watched` = "watched"
+        public static let `unwatched` = "unwatched"
+        public static let `inProgress` = "in-progress"
     }
 
     public enum EntityMediaQualityFamily {

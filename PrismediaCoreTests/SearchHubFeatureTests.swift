@@ -194,6 +194,21 @@ final class SearchHubFeatureTests: XCTestCase {
         )
     }
 
+    func testDiscoveryPaginatesWithoutTextAndResetRejectsStaleResults() throws {
+        var snapshot = SearchHubSnapshot()
+        let filters = SearchHubPreset.movieNight.filters
+        let first = try XCTUnwrap(snapshot.beginSearch(query: "  ", filters: filters))
+        let result = thumbnail(id: 6, title: "Movie")
+        let page = SearchHubPage(items: [result], totalCount: 2, nextCursor: "next")
+        XCTAssertTrue(snapshot.receiveSearch(page, for: first, currentQuery: ""))
+        XCTAssertEqual(snapshot.displayedItems(for: ""), [result])
+        let more = try XCTUnwrap(snapshot.beginNextSearchPage(currentQuery: ""))
+        XCTAssertEqual(more.filters, filters)
+        XCTAssertNil(snapshot.beginSearch(query: ""))
+        XCTAssertFalse(snapshot.receiveNextSearchPage(page, for: more, currentQuery: ""))
+        XCTAssertTrue(snapshot.searchResults.isEmpty)
+    }
+
     @MainActor
     func testClearingSearchInvalidatesPendingWorkAndRestoresRecentContent() async throws {
         let recent = thumbnail(id: 6, title: "Recent")
@@ -312,10 +327,10 @@ final class SearchHubFeatureTests: XCTestCase {
         XCTAssertEqual(searchQueries.map { $0["limit"] }, ["20", "20"])
         XCTAssertTrue(searchQueries.allSatisfy { $0["hideNsfw"] == "true" })
         XCTAssertTrue(searchQueries.allSatisfy { $0["nsfw"] == "false" })
-        XCTAssertTrue(
-            searchQueries.allSatisfy { $0["kind"] == nil },
-            "Search must span every visible entity kind."
-        )
+        let kinds = SearchHubKindCatalog.kinds.map(\.rawValue).joined(separator: ",")
+        XCTAssertTrue(searchQueries.allSatisfy { $0["kind"] == kinds })
+        XCTAssertTrue(searchQueries.allSatisfy { $0["sort"] == PrismediaContractCodes.EntityListSort.relevance })
+        XCTAssertTrue(searchQueries.allSatisfy { $0["favorite"] == nil })
         XCTAssertNil(searchQueries[0]["cursor"])
         XCTAssertEqual(searchQueries[1]["cursor"], "page-2")
     }
@@ -430,23 +445,33 @@ final class SearchHubFeatureTests: XCTestCase {
         XCTAssertEqual(snapshot.beginNextSearchPage(currentQuery: "film")?.filters, filters)
     }
 
-    func testPrismediaLoaderSendsSelectedKindsAndMinimumRatingToTheServer() async throws {
+    func testFilterOnlyDiscoveryKeepsTheWholeScopeOnSubsequentPages() async throws {
         let dataLoader = SearchRecentHTTPDataLoader()
         let client = PrismediaAPIClient(
             serverURL: URL(string: "https://media.example.test")!,
             accessToken: "token",
             loader: dataLoader
         )
+        let root = RequestLibraryRoot(id: UUID(), label: "Cinema")
+        let person = EntityThumbnail(id: UUID(), kind: .person, title: "Alex")
+        let tag = EntityThumbnail(id: UUID(), kind: .tag, title: "Comedy")
         let filters = SearchHubFilterState(
-            selectedKinds: [.movie, .video],
-            minimumRating: 4
+            selectedKinds: [.movie, .video, .person],
+            minimumRating: 4,
+            status: PrismediaContractCodes.EntityListStatus.unwatched,
+            favorite: true,
+            hasFile: true,
+            organized: false,
+            durationMaxSeconds: 7200,
+            libraryRoot: root,
+            relations: [person, tag]
         )
 
         _ = try await PrismediaSearchHubLoader(client: client).search(
-            query: "matrix",
+            query: "",
             filters: filters,
             limit: 20,
-            cursor: nil
+            cursor: "page-2"
         )
 
         let requests = await dataLoader.recordedRequests()
@@ -455,8 +480,43 @@ final class SearchHubFeatureTests: XCTestCase {
             request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
         )
         let query = queryDictionary(components.queryItems ?? [])
-        XCTAssertEqual(query["kind"], "movie,video")
+        XCTAssertNil(query["query"])
+        XCTAssertEqual(query["cursor"], "page-2")
+        XCTAssertEqual(query["kind"], [EntityKind.movie, .video].map(\.rawValue).joined(separator: ","))
         XCTAssertEqual(query["ratingMin"], "4")
+        XCTAssertEqual(query["status"], PrismediaContractCodes.EntityListStatus.unwatched)
+        XCTAssertEqual(query["favorite"], "true")
+        XCTAssertEqual(query["organized"], "false")
+        XCTAssertEqual(query["hasFile"], "true")
+        XCTAssertEqual(query["durationMaxSeconds"], "7200")
+        XCTAssertEqual(query["libraryRootId"], root.id.uuidString.lowercased())
+        XCTAssertEqual(query["relationIds"], [person, tag].map { $0.id.uuidString.lowercased() }.joined(separator: ","))
+    }
+
+    func testOlderServerCanSearchTitlesWithoutDroppingUnsupportedFilters() async throws {
+        let loader = MockHTTPDataLoader(responses: [
+            .json(#"{"code":"\#(PrismediaContractCodes.ProblemCode.requestInvalid)","message":"Unknown sort"}"#, statusCode: 400),
+            .json(#"{"status":"ok","version":"3.9.0"}"#),
+            .json(#"{"items":[]}"#),
+        ])
+        let search = PrismediaSearchHubLoader(client: PrismediaAPIClient(
+            serverURL: URL(string: "https://media.example.test")!, loader: loader
+        ))
+        _ = try await search.search(query: "film", limit: 20, cursor: nil)
+        XCTAssertEqual(loader.requests.count, 3)
+        let url = try XCTUnwrap(loader.requests.last?.url)
+        let query = queryDictionary(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? [])
+        XCTAssertNil(query["sort"])
+        XCTAssertEqual(query["query"], "film")
+
+        do {
+            _ = try await search.search(
+                query: "", filters: SearchHubFilterState(durationMaxSeconds: 7200), limit: 20, cursor: nil
+            )
+            XCTFail("An older server cannot guarantee the runtime filter.")
+        } catch SearchHubCompatibilityError.requiresDiscovery {
+            XCTAssertEqual(loader.requests.count, 3)
+        }
     }
 }
 
