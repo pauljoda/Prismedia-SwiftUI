@@ -6,6 +6,15 @@ struct EntityGridSortMenu: View {
     let onSelect: (EntityGridSort) -> Void
     let onReshuffle: () -> Void
     let onReverseDirection: () -> Void
+    var showsCurrentSort = false
+
+    private var sortLabel: String { controls.sort?.label ?? "Default" }
+
+    private var directionSymbol: String {
+        if controls.sort == nil { return "arrow.up.arrow.down" }
+        if controls.sort == .random { return "shuffle" }
+        return controls.sortDescending ? "arrow.down" : "arrow.up"
+    }
 
     var body: some View {
         Menu {
@@ -27,7 +36,7 @@ struct EntityGridSortMenu: View {
                 Button(action: onReshuffle) {
                     Label("Reshuffle", systemImage: "shuffle")
                 }
-            } else {
+            } else if controls.sort != nil {
                 Button(action: onReverseDirection) {
                     Label(
                         controls.sortDescending ? "Descending" : "Ascending",
@@ -36,10 +45,24 @@ struct EntityGridSortMenu: View {
                 }
             }
         } label: {
-            Label("Sort", systemImage: "arrow.up.arrow.down")
-                .labelStyle(.iconOnly)
+            if showsCurrentSort {
+                HStack(spacing: PrismediaSpacing.extraSmall) {
+                    Image(systemName: directionSymbol)
+                    Text(sortLabel)
+                    Image(systemName: "chevron.down").imageScale(.small)
+                }
+                .font(PrismediaTypography.metadata.weight(.medium))
+                .foregroundStyle(PrismediaColor.textPrimary)
+                .frame(minHeight: PrismediaLayout.minimumHitTarget)
+                .contentShape(.rect)
+            } else {
+                Label("Sort", systemImage: "arrow.up.arrow.down")
+                    .labelStyle(.iconOnly)
+            }
         }
         .accessibilityLabel("Sort")
+        .accessibilityValue(controls.sort == nil || controls.sort == .random ? sortLabel :
+            "\(sortLabel), \(controls.sortDescending ? "descending" : "ascending")")
         .accessibilityIdentifier("entity.grid.sort")
     }
 }

@@ -2,6 +2,9 @@ import SwiftUI
 
 public struct EntityGridView<TopContent: View, ItemContent: View>: View {
     @Environment(PrismediaAppEnvironment.self) private var environment
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
     @Environment(\.prismediaPageIsActive) private var pageIsActive
     @Environment(\.scenePhase) private var scenePhase
     @State private var snapshot: EntityGridSnapshot
@@ -234,6 +237,23 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
         automaticRefreshInterval != nil && pageIsActive && scenePhase == .active
     }
 
+    private var compactLibrary: Bool {
+        #if os(iOS)
+            presentation == .screen && horizontalSizeClass == .compact
+        #else
+            false
+        #endif
+    }
+
+    /// Keep the toolbar stable during reloads. Empty and failed grids have no count row.
+    private var showsSortByCount: Bool {
+        guard compactLibrary else { return false }
+        switch snapshot.state {
+        case .idle, .loading, .content: return true
+        case .empty, .failed: return false
+        }
+    }
+
     private var screenContent: some View {
         Group {
             switch snapshot.state {
@@ -267,7 +287,8 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
 
                         stateContent
                     }
-                    .padding(.vertical, PrismediaSpacing.extraLarge)
+                    .padding(.top, compactLibrary ? PrismediaSpacing.extraSmall : PrismediaSpacing.extraLarge)
+                    .padding(.bottom, PrismediaSpacing.extraLarge)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .refreshable {
@@ -276,6 +297,7 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                 .scrollBounceBehavior(.always, axes: .vertical)
             }
         }
+        .background(compactLibrary ? PrismediaColor.background : Color.clear)
         .prismediaScreenBackground()
         #if os(tvOS)
             .navigationTitle("")
@@ -318,7 +340,9 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
 
                     ToolbarItemGroup(placement: trailingToolbarPlacement) {
                         displayMenu
-                        sortMenu
+                        if !showsSortByCount {
+                            sortMenu
+                        }
                         filterButton
                     }
                 }
@@ -409,11 +433,23 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
         if snapshot.state == .content {
             contentGrid
         } else if snapshot.state == .empty {
+            let filtered = compactLibrary && snapshot.controls.filters != configuration.defaultFilters
             ContentUnavailableView {
-                Label(configuration.emptyTitle, systemImage: "square.grid.2x2")
+                if filtered {
+                    Label("No Matches", systemImage: "line.3.horizontal.decrease.circle")
+                } else {
+                    Label(configuration.emptyTitle, systemImage: "square.grid.2x2")
+                }
             } description: {
-                Text(emptyDescription)
+                Text(filtered ? "No items match the current filters." : emptyDescription)
             } actions: {
+                if filtered {
+                    PrismediaButton("Reset Filters", systemImage: "arrow.counterclockwise") {
+                        var controls = snapshot.controls
+                        controls.filters = configuration.defaultFilters
+                        Task { await applyControls(controls) }
+                    }
+                }
                 newCollectionButton
             }
             .frame(maxWidth: .infinity, minHeight: 280)
@@ -434,7 +470,7 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
     }
 
     private var contentGrid: some View {
-        VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
+        VStack(alignment: .leading, spacing: compactLibrary ? PrismediaSpacing.small : PrismediaSpacing.large) {
             topContent(
                 EntityGridTopContentContext(
                     query: snapshot.controls.applying(to: configuration.query),
@@ -445,17 +481,33 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
             .padding(.horizontal, horizontalContentPadding)
 
             if presentation == .screen {
-                HStack(spacing: PrismediaSpacing.medium) {
+                HStack(spacing: PrismediaSpacing.small) {
+                    if compactLibrary, let kind = configuration.query.kind ?? configuration.query.kinds.first {
+                        Image(systemName: kind.thumbnailFallbackSystemImage)
+                            .font(.headline)
+                            .foregroundStyle(PrismediaColor.entityAccent(for: kind))
+                            .accessibilityHidden(true)
+                    }
                     Text(itemCountLabel)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(PrismediaColor.textMuted)
+                        .font(compactLibrary ? PrismediaTypography.metadata.weight(.medium) : .footnote.weight(.medium))
+                        .foregroundStyle(compactLibrary ? PrismediaColor.textSecondary : PrismediaColor.textMuted)
                         .accessibilityIdentifier("entity.grid.count")
 
                     Spacer(minLength: 0)
 
-                    newCollectionButton
+                    if showsSortByCount && !selection.isActive {
+                        sortMenu
+                    }
+                    if !compactLibrary {
+                        newCollectionButton
+                    }
                 }
                 .padding(.horizontal, horizontalContentPadding)
+
+                if compactLibrary {
+                    newCollectionButton
+                        .padding(.horizontal, horizontalContentPadding)
+                }
             }
 
             laidOutGridItems
@@ -519,6 +571,7 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                     itemContent(item, layout)
                 }
                 .environment(\.entityThumbnailShowsText, showsThumbnailText)
+                .environment(\.usesLibraryGridCaption, compactLibrary && displayMode == .grid)
                 #if os(tvOS)
                     .focused($tvGridFocus, equals: .item(item.id))
                     .prefersDefaultFocus(
@@ -623,7 +676,8 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
             controls: snapshot.controls,
             onSelect: selectSort,
             onReshuffle: requestReshuffle,
-            onReverseDirection: reverseSortDirection
+            onReverseDirection: reverseSortDirection,
+            showsCurrentSort: showsSortByCount
         )
     }
 
@@ -652,7 +706,8 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
             onApplyPreset: requestApplyPreset,
             onRequestSavePreset: presentSavePreset,
             onDeletePreset: deletePreset,
-            onResetPreferences: requestResetPreferences
+            onResetPreferences: requestResetPreferences,
+            compactLibrary: compactLibrary
         )
     }
 

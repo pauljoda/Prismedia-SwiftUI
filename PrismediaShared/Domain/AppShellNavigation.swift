@@ -20,10 +20,14 @@ public struct AppShellNavigation: Equatable, Sendable {
         lastDestinationByMode = [mode.id: destination.id]
     }
 
-    public mutating func select(mode: AppMode) {
-        let rememberedID = lastDestinationByMode[mode.id]
-        let destination = mode.destination(id: rememberedID ?? "") ?? mode.destinations[0]
-        apply(mode: mode, destination: destination)
+    /// A remembered destination wins, even when the user deliberately picked an empty tab.
+    /// Preview hints are ephemeral so a slow or empty first load cannot pin a fallback.
+    public mutating func select(mode: AppMode, populatedKinds: Set<EntityKind> = []) {
+        let remembered = lastDestinationByMode[mode.id].flatMap(mode.destination(id:))
+        let suggested = mode.libraryKinds.first(where: populatedKinds.contains)
+            .flatMap { ModeCatalog.canonicalDestination(for: $0)?.destination }
+        let destination = remembered ?? suggested ?? mode.destinations[0]
+        selection = Selection(modeID: mode.id, destinationID: destination.id)
     }
 
     public mutating func select(mode: AppMode, destination: AppDestination) {

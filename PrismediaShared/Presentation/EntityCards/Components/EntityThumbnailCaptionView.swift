@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct EntityThumbnailCaptionView: View {
+    @Environment(\.usesLibraryGridCaption) private var libraryCaption
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     let item: EntityThumbnail
     let subtitle: String?
     let subtitleLineLimit: Int?
@@ -21,13 +24,20 @@ struct EntityThumbnailCaptionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
             Text(item.displayTitle)
-                .font(PrismediaTypography.cardTitle)
+                .font(libraryCaption ? PrismediaTypography.subsectionTitle : PrismediaTypography.cardTitle)
                 .foregroundStyle(PrismediaColor.textPrimary)
-                .lineLimit(1)
+                .lineLimit(libraryCaption ? (typeSize.isAccessibilitySize ? nil : 2) : 1)
+                .fixedSize(horizontal: false, vertical: true)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            if let subtitle = normalizedSubtitle {
+            if libraryCaption, !libraryDetails.isEmpty {
+                Text(libraryDetails)
+                    .font(.footnote)
+                    .foregroundStyle(PrismediaColor.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let subtitle = normalizedSubtitle {
                 Text(subtitle)
                     .font(PrismediaTypography.compactCaption)
                     .foregroundStyle(PrismediaColor.textMuted)
@@ -37,13 +47,18 @@ struct EntityThumbnailCaptionView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            if !item.meta.isEmpty {
+            if !libraryCaption, !item.meta.isEmpty {
                 MetaChipRow(meta: item.meta)
             }
         }
         .padding(.horizontal, horizontalPadding)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .clipped()
+    }
+
+    private var libraryDetails: String {
+        let detail = item.meta.first?.thumbnailAccessibilityLabel
+        return [normalizedSubtitle, detail].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var normalizedSubtitle: String? {

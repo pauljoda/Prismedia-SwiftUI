@@ -85,8 +85,9 @@ public final class PrismediaAppRouter {
         )
     }
 
-    public func select(mode: AppMode) {
-        navigation.select(mode: mode)
+    /// Open a group using visible preview kinds only when no specific tab was selected.
+    public func select(mode: AppMode, populatedKinds: Set<EntityKind> = []) {
+        navigation.select(mode: mode, populatedKinds: populatedKinds)
         selectedTab = .destination(navigation.destinationID)
     }
 

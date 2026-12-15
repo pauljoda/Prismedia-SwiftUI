@@ -31,6 +31,19 @@ public struct AppMode: Identifiable, Hashable, Sendable {
         self.preferredTabDestinationIDs = preferredTabDestinationIDs
     }
 
+    /// Only canonical library tabs can be inferred from a kind. An arbitrary book
+    /// does not prove it belongs in the format-filtered eBooks tab, for example.
+    var libraryKinds: [EntityKind] {
+        guard case .entityList = destinations[0].content else { return [] }
+        return destinations.compactMap { destination in
+            guard case .entityList(let list) = destination.content,
+                let kind = list.query.kind,
+                ModeCatalog.canonicalDestination(for: kind)?.destination.id == destination.id
+            else { return nil }
+            return kind
+        }
+    }
+
     public func tabDestinations(selectedDestinationID: String) -> [AppDestination] {
         let preferred = preferredTabDestinationIDs.compactMap(destination(id:))
         let candidates = preferred.isEmpty ? destinations : preferred

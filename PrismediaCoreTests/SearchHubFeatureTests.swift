@@ -335,6 +335,35 @@ final class SearchHubFeatureTests: XCTestCase {
         XCTAssertEqual(searchQueries[1]["cursor"], "page-2")
     }
 
+    func testCompactBrowseQueriesOnlyVisibleLibraryGroupsAndKeepsTheAccountScope() async throws {
+        let dataLoader = SearchRecentHTTPDataLoader()
+        let client = PrismediaAPIClient(
+            serverURL: URL(string: "https://media.example.test")!,
+            accessToken: "token",
+            loader: dataLoader
+        )
+        let loader = PrismediaSearchHubLoader(
+            client: client,
+            browseModes: [ModeCatalog.overview, ModeCatalog.video, ModeCatalog.books]
+        )
+        _ = try await loader.loadRecent(limit: 12)
+
+        let requests = await dataLoader.recordedRequests()
+        let queries = requests.compactMap { request in
+            request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+                .map { queryDictionary($0.queryItems ?? []) }
+        }
+        XCTAssertEqual(queries.count, 2)
+        XCTAssertEqual(
+            Set(queries.compactMap { $0["kind"] }),
+            [
+                [EntityKind.video, .movie, .videoSeries].map(\.rawValue).joined(separator: ","),
+                [EntityKind.book, .comicSeries].map(\.rawValue).joined(separator: ","),
+            ]
+        )
+        XCTAssertTrue(queries.allSatisfy { $0["hideNsfw"] == "true" && $0["nsfw"] == "false" && $0["limit"] == "6" })
+    }
+
     func testPrismediaRecentLoaderOverlapsRequestsAndPreservesCatalogOrder() async throws {
         let dataLoader = SearchRecentHTTPDataLoader()
         let client = PrismediaAPIClient(

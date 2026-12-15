@@ -3,8 +3,14 @@ import Foundation
 public struct PrismediaSearchHubLoader: SearchHubLoading, Sendable {
     private let client: PrismediaAPIClient
 
-    public init(client: PrismediaAPIClient) {
+    private let previewGroups: [[EntityKind]]
+
+    /// Compact Browse reuses one bounded recent query per library group for tab hints.
+    /// Wider shells retain the representative artwork queries used by their mode cards.
+    public init(client: PrismediaAPIClient, browseModes: [AppMode]? = nil) {
         self.client = client
+        previewGroups = browseModes?.map { $0.libraryKinds.filter(SearchHubKindCatalog.allKinds.contains) }
+            .filter { !$0.isEmpty } ?? SearchHubCatalog.previewKinds.map { [$0] }
     }
 
     public var allowsNsfwContent: Bool { client.allowsNsfwContent }
@@ -15,15 +21,16 @@ public struct PrismediaSearchHubLoader: SearchHubLoading, Sendable {
     }
 
     public func loadRecent(limit: Int) async throws -> EntityListResponse {
-        let itemLimit = max(1, limit / SearchHubCatalog.previewKinds.count)
+        guard !previewGroups.isEmpty else { return EntityListResponse(items: []) }
+        let itemLimit = max(1, limit / previewGroups.count)
         let indexedItems = try await withThrowingTaskGroup(
             of: (Int, [EntityThumbnail]).self,
             returning: [(Int, [EntityThumbnail])].self
         ) { group in
-            for (index, kind) in SearchHubCatalog.previewKinds.enumerated() {
+            for (index, kinds) in previewGroups.enumerated() {
                 group.addTask { [client] in
                     let response = try await client.listEntities(
-                        EntityListQuery(kind: kind, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true),
+                        EntityListQuery(kinds: kinds, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true),
                         limit: itemLimit
                     )
                     return (index, response.items)

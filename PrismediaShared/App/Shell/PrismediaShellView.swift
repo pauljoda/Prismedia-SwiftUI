@@ -217,8 +217,13 @@ public struct PrismediaShellView: View {
     ) -> some View {
         @Bindable var router = router
 
+        #if os(iOS)
+            let browseModes = horizontalSizeClass == .compact ? availableModes : nil
+        #else
+            let browseModes: [AppMode]? = nil
+        #endif
         return SearchHubView(
-            loader: PrismediaSearchHubLoader(client: client),
+            loader: PrismediaSearchHubLoader(client: client, browseModes: browseModes),
             pinService: SearchPinService(client: client),
             detailDependencies: detailDependencies,
             searchText: $router.searchText,
@@ -229,9 +234,9 @@ public struct PrismediaShellView: View {
             ),
             modes: availableModes,
             reloadRevision: environment.contentRevision,
-            onSelectMode: { mode in
+            onSelectMode: { mode, populatedKinds in
                 videoPlaybackSession.inlinePlaybackWillNavigate()
-                router.select(mode: mode)
+                router.select(mode: mode, populatedKinds: populatedKinds)
             },
             onSelectDestination: { mode, destination in
                 videoPlaybackSession.inlinePlaybackWillNavigate()

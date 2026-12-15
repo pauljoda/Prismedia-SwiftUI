@@ -192,6 +192,25 @@ final class AppShellNavigationTests: XCTestCase {
         }
     }
 
+    func testGroupLandingUsesVisibleContentUntilTheUserChoosesATab() {
+        var navigation = AppShellNavigation(mode: ModeCatalog.overview)
+        navigation.select(mode: ModeCatalog.video)
+        XCTAssertEqual(navigation.destinationID, "videos")
+
+        navigation.select(mode: ModeCatalog.video, populatedKinds: [.movie, .videoSeries])
+        XCTAssertEqual(navigation.destinationID, "movies")
+        navigation.select(destinationID: "videos", in: ModeCatalog.video)
+        navigation.select(mode: ModeCatalog.books, populatedKinds: [.comicSeries])
+        XCTAssertEqual(navigation.destinationID, "comics")
+        navigation.select(mode: ModeCatalog.video, populatedKinds: [.movie])
+        XCTAssertEqual(navigation.destinationID, "videos")
+
+        navigation.select(mode: ModeCatalog.audio, populatedKinds: [.collection, .audioTrack])
+        XCTAssertEqual(navigation.destinationID, "tracks")
+        navigation.select(mode: ModeCatalog.overview, populatedKinds: [.collection])
+        XCTAssertEqual(navigation.destinationID, "dashboard")
+    }
+
     func testReconcileMovesAnUnavailableAdminRouteToOverview() {
         var navigation = AppShellNavigation(mode: ModeCatalog.operate, destinationID: "settings")
 

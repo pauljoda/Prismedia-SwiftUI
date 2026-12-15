@@ -39,7 +39,7 @@ import SwiftUI
                 filters: $filters,
                 modes: ModeCatalog.modes(for: user),
                 debounce: .milliseconds(10),
-                onSelectMode: { _ in },
+                onSelectMode: { _, _ in },
                 onSelectDestination: { _, _ in }
             )
             .environment(\.dynamicTypeSize, dynamicTypeSize ?? .large)

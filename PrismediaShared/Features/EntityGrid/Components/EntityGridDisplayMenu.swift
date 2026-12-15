@@ -17,6 +17,7 @@ struct EntityGridDisplayMenu: View {
     let onRequestSavePreset: () -> Void
     let onDeletePreset: (EntityGridPreset) -> Void
     let onResetPreferences: () -> Void
+    var compactLibrary = false
 
     var body: some View {
         Menu {
@@ -63,41 +64,17 @@ struct EntityGridDisplayMenu: View {
                 }
             }
 
-            Section("Page Size") {
-                ForEach(EntityGridPageSizeCatalog.options, id: \.self) { option in
-                    Button {
-                        onSelectPageSize(option)
-                    } label: {
-                        if pageSize == option {
-                            Label("\(option) items", systemImage: "checkmark")
-                        } else {
-                            Text("\(option) items")
-                        }
-                    }
-                }
+            if compactLibrary {
+                Menu("Page Size · \(pageSize)", systemImage: "number") { pageSizeOptions }
+            } else {
+                Section("Page Size") { pageSizeOptions }
             }
 
             #if !os(tvOS)
-                Section("Presets") {
-                    ForEach(presets) { preset in
-                        Button(preset.name) {
-                            onApplyPreset(preset)
-                        }
-                    }
-
-                    Button(action: onRequestSavePreset) {
-                        Label("Save Current as Preset", systemImage: "plus")
-                    }
-
-                    if !presets.isEmpty {
-                        Menu("Delete Preset", systemImage: "trash") {
-                            ForEach(presets) { preset in
-                                Button(preset.name, role: .destructive) {
-                                    onDeletePreset(preset)
-                                }
-                            }
-                        }
-                    }
+                if compactLibrary {
+                    Menu("Presets", systemImage: "bookmark") { presetActions }
+                } else {
+                    Section("Presets") { presetActions }
                 }
             #endif
 
@@ -117,6 +94,45 @@ struct EntityGridDisplayMenu: View {
         )
         .accessibilityIdentifier("entity.grid.display")
     }
+
+    private var pageSizeOptions: some View {
+        ForEach(EntityGridPageSizeCatalog.options, id: \.self) { option in
+            Button {
+                onSelectPageSize(option)
+            } label: {
+                if pageSize == option {
+                    Label("\(option) items", systemImage: "checkmark")
+                } else {
+                    Text("\(option) items")
+                }
+            }
+        }
+    }
+
+    #if !os(tvOS)
+        @ViewBuilder
+        private var presetActions: some View {
+            ForEach(presets) { preset in
+                Button(preset.name) {
+                    onApplyPreset(preset)
+                }
+            }
+
+            Button(action: onRequestSavePreset) {
+                Label("Save Current as Preset", systemImage: "plus")
+            }
+
+            if !presets.isEmpty {
+                Menu("Delete Preset", systemImage: "trash") {
+                    ForEach(presets) { preset in
+                        Button(preset.name, role: .destructive) {
+                            onDeletePreset(preset)
+                        }
+                    }
+                }
+            }
+        }
+    #endif
 
     private var showsThumbnailText: Bool {
         showsThumbnailTextOverride ?? appDefaultShowsThumbnailText

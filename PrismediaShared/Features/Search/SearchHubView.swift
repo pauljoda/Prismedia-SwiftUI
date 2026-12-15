@@ -25,7 +25,7 @@ struct SearchHubView: View {
     private let detailDependencies: EntityDetailDependencies
     private let modes: [AppMode]
     private let reloadRevision: Int
-    private let onSelectMode: (AppMode) -> Void
+    private let onSelectMode: (AppMode, Set<EntityKind>) -> Void
     private let onSelectDestination: (AppMode, AppDestination) -> Void
 
     init(
@@ -38,7 +38,7 @@ struct SearchHubView: View {
         modes: [AppMode],
         reloadRevision: Int = 0,
         debounce: Duration = .milliseconds(300),
-        onSelectMode: @escaping (AppMode) -> Void,
+        onSelectMode: @escaping (AppMode, Set<EntityKind>) -> Void,
         onSelectDestination: @escaping (AppMode, AppDestination) -> Void
     ) {
         _searchText = searchText
@@ -110,7 +110,9 @@ struct SearchHubView: View {
                             SearchHubBrowseGrid(
                                 modes: modes,
                                 recentItems: snapshot.recentItems,
-                                onSelectMode: onSelectMode,
+                                onSelectMode: { mode in
+                                    onSelectMode(mode, usesCompactBrowse ? Set(snapshot.recentItems.map(\.kind)) : [])
+                                },
                                 onSelectDestination: onSelectDestination
                             )
                             if usesCompactBrowse, !snapshot.recentItems.isEmpty {
@@ -442,7 +444,7 @@ struct SearchHubView: View {
             searchText: $searchText,
             modes: ModeCatalog.modes(for: PrismediaPreviewData.user),
             debounce: .milliseconds(10),
-            onSelectMode: { _ in },
+            onSelectMode: { _, _ in },
             onSelectDestination: { _, _ in }
         )
     }
