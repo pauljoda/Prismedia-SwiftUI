@@ -85,7 +85,9 @@ public struct BookReaderManifestResolver: Sendable {
         guard let (sequence, root) = orderedSequence else { return nil }
 
         let items: [EntityThumbnail]
-        if selected.parentEntityID == root.id {
+        if sequence.itemKind == .comicInstallment, let reader = loader as? any EntityPageReaderServicing {
+            items = try await ComicReadingTarget.installments(in: root, reader: reader)
+        } else if selected.parentEntityID == root.id {
             items = orderedChildren(in: root, kind: sequence.itemKind)
         } else {
             var containerThumbnails: [EntityThumbnail] = []
@@ -112,7 +114,7 @@ public struct BookReaderManifestResolver: Sendable {
         )
     }
 
-    private static func sequenceOrder(_ left: EntityThumbnail, _ right: EntityThumbnail) -> Bool {
+    static func sequenceOrder(_ left: EntityThumbnail, _ right: EntityThumbnail) -> Bool {
         let leftOrder = left.sortOrder ?? Int.max
         let rightOrder = right.sortOrder ?? Int.max
         if leftOrder != rightOrder { return leftOrder < rightOrder }

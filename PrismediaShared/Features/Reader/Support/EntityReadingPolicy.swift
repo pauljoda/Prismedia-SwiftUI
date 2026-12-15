@@ -8,6 +8,8 @@ enum EntityReadingPolicy {
         }
 
         switch detail.kind {
+        case .comicSeries, .comicVolume:
+            return detail.hasSourceMedia
         case .book:
             guard detail.hasSourceMedia else { return false }
             switch BookReaderFormatPolicy.route(for: detail.bookFormat) {

@@ -196,7 +196,7 @@ final class BookReaderManifestResolverTests: XCTestCase {
         order: Int,
         parent: UUID
     ) -> EntityThumbnail {
-        EntityThumbnail(id: id, kind: kind, title: title, parentEntityID: parent, sortOrder: order)
+        EntityThumbnail(id: id, kind: kind, title: title, parentEntityID: parent, sortOrder: order, hasSourceMedia: true)
     }
 }
 

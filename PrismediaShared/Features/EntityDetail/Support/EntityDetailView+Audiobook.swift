@@ -82,12 +82,24 @@ extension EntityDetailView {
             beginListening(to: refreshedDetail)
         }
 
+        func readFromCard(_ detail: EntityDetail) {
+            if readingState.requiresResetBeforeReading {
+                Task { await startReadingOver(openReaderWhenReady: true) }
+            } else {
+                Task { await continueReading(for: detail) }
+            }
+        }
+
         /// "Continue Reading" from the Book page, from the shared position as the server has it now.
         func continueReading(for detail: EntityDetail) async {
             let progressLoad = bookProgressLoadingState.begin()
             defer { bookProgressLoadingState.finish(progressLoad) }
             pauseCompanionAudiobook(of: detail)
             guard await refreshBookResumeTargets(for: detail) else { return }
+            if detail.kind == .comicSeries || detail.kind == .comicVolume {
+                guard let refreshed = currentDetail, refreshed.id == detail.id else { return }
+                await loadReadingState(for: refreshed)
+            }
             openReader(command: .resume)
         }
 

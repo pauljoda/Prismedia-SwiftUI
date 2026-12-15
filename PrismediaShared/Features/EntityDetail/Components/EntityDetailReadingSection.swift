@@ -22,19 +22,8 @@ struct EntityDetailReadingSection: View {
             loadingContent
         case .failure(let message):
             failureContent(message)
-        case .content(let manifest):
-            progressContent(
-                ReadingProgressPresentation(
-                    progress: manifest.progress,
-                    chapters: manifest.chapters.map(\.summary)
-                )
-            )
-        case .singleFile(let detail):
-            progressContent(
-                ReadingProgressPresentation(
-                    singleFileProgress: singleFileProgress(in: detail)
-                )
-            )
+        case .content, .comicContainer, .singleFile:
+            progressContent(state.progressPresentation)
         }
     }
 
@@ -95,10 +84,6 @@ struct EntityDetailReadingSection: View {
             .padding(.horizontal, horizontalPadding)
             .accessibilityIdentifier("entity-detail.reading-progress")
         }
-    }
-
-    private func singleFileProgress(in detail: EntityDetail) -> EntityProgressCapability? {
-        detail.capability()
     }
 
     #if DEBUG

@@ -89,7 +89,7 @@ extension MediaProgressCardPresentation {
     var resumeTitle: String {
         switch kind {
         case .watch: "Continue"
-        case .read: "Continue Reading"
+        case .read: status == .notStarted ? "Read" : status == .completed ? "Re-read" : "Continue Reading"
         case .listen: "Continue Listening"
         }
     }
@@ -105,7 +105,7 @@ extension MediaProgressCardPresentation {
     var resumeAccessibilityHint: String {
         switch kind {
         case .watch: "Continues with the current episode"
-        case .read: "Continues reading from your saved position"
+        case .read: status == .inProgress ? "Continues reading from your saved position" : "Opens the first page"
         case .listen: "Continues listening from your saved position"
         }
     }

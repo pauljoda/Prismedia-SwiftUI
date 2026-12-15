@@ -11,20 +11,30 @@ struct EntityDetailReadingState: Hashable, Sendable {
     private var entityID: UUID?
     private var generation = 0
 
+    var comicContainer: ComicReadingTarget? {
+        guard case .comicContainer(let target) = phase else { return nil }
+        return target
+    }
+
     var manifest: BookReaderManifest? {
         switch phase {
         case .content(let manifest):
             return manifest
         case .singleFile(let detail):
             return singleFileManifest(detail)
-        case .idle, .loading, .failure:
+        case .comicContainer, .idle, .loading, .failure:
             return nil
         }
     }
 
     var progressPresentation: ReadingProgressPresentation? {
         switch phase {
+        case .comicContainer(let target):
+            return ReadingProgressPresentation(comic: target.chapter, container: target)
         case .content(let manifest):
+            if let chapter = manifest.chapters.first, chapter.detail.kind == .comicInstallment {
+                return ReadingProgressPresentation(comic: chapter.detail)
+            }
             return ReadingProgressPresentation(
                 progress: manifest.progress?.readingPosition,
                 chapters: manifest.chapters.map(\.summary)
@@ -55,6 +65,8 @@ struct EntityDetailReadingState: Hashable, Sendable {
         guard isCurrent(request) else { return }
 
         switch outcome {
+        case .comicContainer(let target):
+            phase = .comicContainer(target)
         case .content(let manifest):
             phase = .content(manifest)
         case .singleFile(let detail):
@@ -67,7 +79,7 @@ struct EntityDetailReadingState: Hashable, Sendable {
     }
 
     mutating func beginMutation() -> EntityDetailReadingRequest? {
-        guard !isMutating, manifest != nil, let entityID else { return nil }
+        guard !isMutating, manifest != nil || comicContainer != nil, let entityID else { return nil }
         let request = nextRequest(entityID: entityID)
         isMutating = true
         errorMessage = nil
@@ -83,6 +95,9 @@ struct EntityDetailReadingState: Hashable, Sendable {
         isMutating = false
 
         switch outcome {
+        case .comicContainer(let target):
+            phase = .comicContainer(target)
+            return true
         case .content(let manifest):
             phase = .content(manifest)
             return true
@@ -116,22 +131,21 @@ struct EntityDetailReadingState: Hashable, Sendable {
         fallback: [EntityDetailAction],
         entityKind: EntityKind
     ) -> [EntityDetailAction] {
-        guard let completed = readingIsCompleted else { return fallback }
+        guard let status = progressPresentation?.status else { return fallback }
+        let completed = status == .completed
 
         let suffix: String
         switch entityKind {
         case .bookVolume: suffix = " Volume"
         case .bookChapter: suffix = " Chapter"
-        case .comicVolume: suffix = " Volume"
-        case .comicInstallment: suffix = " Installment"
         default: suffix = ""
         }
 
-        if completed {
+        if status != .inProgress {
             return [
                 EntityDetailAction(
                     id: .read,
-                    title: "Re-read\(suffix)",
+                    title: completed ? "Re-read\(suffix)" : "Read\(suffix)",
                     systemImage: "book.fill",
                     isSelected: false,
                     isPrimary: true
@@ -151,26 +165,7 @@ struct EntityDetailReadingState: Hashable, Sendable {
     }
 
     var requiresResetBeforeReading: Bool {
-        readingIsCompleted == true
-    }
-
-    private var readingIsCompleted: Bool? {
-        guard let manifest,
-            let progress = manifest.progress,
-            let currentEntityID = progress.currentEntityID
-        else { return nil }
-
-        switch phase {
-        case .content:
-            guard manifest.chapters.contains(where: { $0.id == currentEntityID }) else {
-                return nil
-            }
-            return progress.completedAt != nil
-        case .singleFile:
-            return ReadingProgressPresentation(singleFileProgress: progress)?.status == .completed
-        case .idle, .loading, .failure:
-            return nil
-        }
+        progressPresentation?.status == .completed
     }
 
     private mutating func nextRequest(entityID: UUID) -> EntityDetailReadingRequest {

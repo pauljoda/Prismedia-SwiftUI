@@ -61,11 +61,19 @@ struct EntityDetailReadingService {
                         modality: readingModality(of: detail)
                     )
                 )
-                return await refreshedContent(detailID: detail.id, reader: reader)
+                return await refreshedContent(detailID: detail.id)
             }
 
+            let first: EntityDetail
+            if detail.kind == .comicSeries || detail.kind == .comicVolume {
+                guard let target = try await ComicReadingTarget.resolve(in: detail, reader: reader, fromBeginning: true)
+                else { return .unavailable }
+                first = target.chapter
+            } else {
+                first = detail
+            }
             let start = try await BookReaderManifestResolver(loader: reader).resolve(
-                selected: detail,
+                selected: first,
                 command: .read
             )
             guard let position = start.position(at: 0) else {
@@ -83,7 +91,7 @@ struct EntityDetailReadingService {
                     reset: true
                 )
             )
-            return await refreshedContent(detailID: detail.id, reader: reader)
+            return await refreshedContent(detailID: detail.id)
         } catch is CancellationError {
             return .cancelled
         } catch {
@@ -94,32 +102,53 @@ struct EntityDetailReadingService {
 
     func toggleCompletion(
         detail: EntityDetail,
-        manifest: BookReaderManifest,
+        manifest: BookReaderManifest?,
+        container: ComicReadingTarget? = nil,
         status: MediaProgressStatus
     ) async -> EntityDetailReadingMutationOutcome {
         guard let reader else { return .unavailable }
-        guard let progress = manifest.progress,
-            let chapterID = progress.currentEntityID
-        else {
+        let request: EntityProgressUpdateRequest
+        if let container, let lastID = container.chapterIDs.last {
+            let completing = status != .completed
+            request = .init(
+                currentEntityID: completing ? lastID : container.chapter.id,
+                unit: .item,
+                index: completing ? container.chapterIDs.count : 0,
+                total: container.chapterIDs.count,
+                mode: nil,
+                completed: completing,
+                reset: false
+            )
+        } else if let manifest, let chapter = manifest.chapters.first,
+            chapter.detail.kind == .comicInstallment, manifest.progress?.currentEntityID == nil {
+            request = .init(
+                currentEntityID: chapter.id,
+                unit: .page,
+                index: chapter.pages.count,
+                total: chapter.pages.count,
+                mode: manifest.readerMode,
+                completed: true,
+                reset: false
+            )
+        } else if let progress = manifest?.progress, let chapterID = progress.currentEntityID {
+            request = .init(
+                currentEntityID: chapterID,
+                unit: progress.unit,
+                index: progress.index,
+                total: progress.total,
+                mode: progress.mode,
+                completed: status != .completed,
+                reset: false,
+                location: progress.location,
+                modality: readingModality(of: detail)
+            )
+        } else {
             return .failure("Reading progress is unavailable.")
         }
 
         do {
-            try await reader.updateReadingProgress(
-                id: manifest.bookID,
-                request: EntityProgressUpdateRequest(
-                    currentEntityID: chapterID,
-                    unit: progress.unit,
-                    index: progress.index,
-                    total: progress.total,
-                    mode: progress.mode,
-                    completed: status != .completed,
-                    reset: false,
-                    location: progress.location,
-                    modality: readingModality(of: detail)
-                )
-            )
-            return await refreshedContent(detailID: detail.id, reader: reader)
+            try await reader.updateReadingProgress(id: detail.id, request: request)
+            return await refreshedContent(detailID: detail.id)
         } catch is CancellationError {
             return .cancelled
         } catch {
@@ -128,27 +157,14 @@ struct EntityDetailReadingService {
         }
     }
 
-    private func refreshedContent(
-        detailID: UUID,
-        reader: any BookReaderServicing
-    ) async -> EntityDetailReadingMutationOutcome {
-        do {
-            let refreshedDetail = try await reader.loadEntity(id: detailID)
-            if EntityReadingPolicy.isSingleFileDocument(refreshedDetail) {
-                guard !Task.isCancelled else { return .cancelled }
-                return .singleFile(refreshedDetail)
-            }
-            let manifest = try await BookReaderManifestResolver(loader: reader).resolve(
-                selected: refreshedDetail,
-                command: .resume
-            )
-            guard !Task.isCancelled else { return .cancelled }
-            return .content(manifest)
-        } catch is CancellationError {
-            return .cancelled
-        } catch {
-            guard !Task.isCancelled else { return .cancelled }
-            return .failure(error.localizedDescription)
+    private func refreshedContent(detailID: UUID) async -> EntityDetailReadingMutationOutcome {
+        switch await reload(detailID: detailID) {
+        case .content(let manifest): return .content(manifest)
+        case .comicContainer(let target): return .comicContainer(target)
+        case .singleFile(let detail): return .singleFile(detail)
+        case .failure(let message): return .failure(message)
+        case .cancelled: return .cancelled
+        case .unavailable: return .unavailable
         }
     }
 
@@ -162,6 +178,12 @@ struct EntityDetailReadingService {
             if EntityReadingPolicy.isSingleFileDocument(detail) {
                 guard !Task.isCancelled else { return .cancelled }
                 return .singleFile(detail)
+            }
+            if detail.kind == .comicSeries || detail.kind == .comicVolume {
+                guard let target = try await ComicReadingTarget.resolve(in: detail, reader: reader)
+                else { return .unavailable }
+                try Task.checkCancellation()
+                return .comicContainer(target)
             }
             let manifest = try await BookReaderManifestResolver(loader: reader).resolve(
                 selected: detail,

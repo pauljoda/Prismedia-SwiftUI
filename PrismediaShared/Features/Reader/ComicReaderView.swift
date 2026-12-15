@@ -28,12 +28,13 @@
             command: BookReaderCommand,
             service: any BookReaderServicing,
             preferencesStore: ReaderPreferencesStore = .standard,
+            writeBarrier: BookReaderWriteBarrier? = nil,
             onDismiss: @escaping () -> Void = {}
         ) {
             useCase = BookReaderUseCase(selected: selected, command: command, service: service)
             self.preferencesStore = preferencesStore
             _pageCache = State(initialValue: BookReaderPageCache(service: service))
-            _progressWriter = State(initialValue: BookReaderProgressWriter(service: service))
+            _progressWriter = State(initialValue: BookReaderProgressWriter(service: service, barrier: writeBarrier))
             self.onDismiss = onDismiss
         }
 

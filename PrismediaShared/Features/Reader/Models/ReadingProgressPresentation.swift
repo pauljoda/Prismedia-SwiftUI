@@ -9,6 +9,30 @@ public struct ReadingProgressPresentation: Hashable, Sendable {
     public let canStartOver: Bool
     public let readerMode: ReaderMode
 
+    /// The meter follows the selected scope, while the page label always belongs to the openable chapter.
+    init(comic chapter: EntityDetail, container: ComicReadingTarget? = nil) {
+        let pages = chapter.capability(EntityPageSequenceCapability.self)
+        let saved = chapter.capability(EntityProgressCapability.self)
+        let local = saved?.currentEntityID == chapter.id ? saved : nil
+        let scope = container?.progress ?? local
+        let completed = scope?.completedAt != nil
+        let started = scope?.currentEntityID != nil || local != nil
+        let total = max(1, pages?.pageCount ?? 0)
+        let index = local?.completedAt == nil ? max(0, local?.index ?? 0) : 0
+
+        status = completed ? .completed : started ? .inProgress : .notStarted
+        percent = completed ? 100 : min(100, max(0, Int(((scope?.consumedPercent ?? 0) * 100).rounded())))
+        positionLabel = completed ? nil : "Page \(min(index + 1, total)) of \(total)"
+        if let container, !completed {
+            contextLabel = [container.volumeTitle, chapter.title].compactMap { $0 }.joined(separator: " · ")
+        } else {
+            contextLabel = nil
+        }
+        canResume = true
+        canStartOver = started && !completed
+        readerMode = local?.mode ?? pages?.defaultMode ?? .paged
+    }
+
     public init?(progress: EntityProgressCapability?, chapters: [BookChapterSummary]) {
         guard let progress,
             let chapterID = progress.currentEntityID,

@@ -36,6 +36,72 @@ final class EntityDetailReadingTests: XCTestCase {
         XCTAssertFalse(EntityReadingPolicy.supportsReading(book))
     }
 
+    func testComicReadingCardsScopeResumeAndCompletionToTheContainer() async throws {
+        let seriesID = UUID(), volumeID = UUID(), firstID = UUID(), secondID = UUID()
+        func progress(_ id: UUID, unit: ProgressUnit, index: Int) -> EntityCapability {
+            .progress(.init(
+                currentEntityID: id, unit: unit, index: index, total: unit == .page ? 8 : 2,
+                mode: nil, completedAt: nil, updatedAt: nil, workIndex: nil, workTotal: nil, location: nil,
+                consumedPercent: unit == .page ? 0.5 : 0.25
+            ))
+        }
+        func chapter(_ id: UUID, progress: [EntityCapability]) -> EntityDetail {
+            EntityDetail(
+                id: id, kind: .comicInstallment, title: "Chapter", parentEntityID: volumeID, sortOrder: nil,
+                hasSourceMedia: true, capabilities: [
+                    .pageSequence(.init(pageCount: 8, direction: .leftToRight, defaultMode: .paged, coverOrdinal: nil))
+                ] + progress, childrenByKind: [], relationships: []
+            )
+        }
+        let first = chapter(firstID, progress: [])
+        let second = chapter(secondID, progress: [progress(secondID, unit: .page, index: 3)])
+        let series = EntityDetail(
+            id: seriesID, kind: .comicSeries, title: "Series", parentEntityID: nil, sortOrder: nil,
+            hasSourceMedia: true, capabilities: [progress(secondID, unit: .item, index: 1)],
+            childrenByKind: [
+                .init(kind: .comicVolume, label: "Volumes", entities: [
+                    .init(id: volumeID, kind: .comicVolume, title: "Volume")
+                ], code: nil)
+            ], relationships: []
+        )
+        let volume = EntityDetail(
+            id: volumeID, kind: .comicVolume, title: "Volume", parentEntityID: seriesID, sortOrder: 1,
+            hasSourceMedia: true, capabilities: [progress(UUID(), unit: .item, index: 1)],
+            childrenByKind: [
+                .init(kind: .comicInstallment, label: "Chapters", entities: [
+                    .init(id: UUID(), kind: .comicInstallment, title: "Missing", sortOrder: 0),
+                    .init(id: secondID, kind: .comicInstallment, title: "Two", sortOrder: 2, hasSourceMedia: true),
+                    .init(id: firstID, kind: .comicInstallment, title: "One", sortOrder: 1, hasSourceMedia: true)
+                ], code: nil)
+            ], relationships: []
+        )
+        let reader = ReadingServiceStub(details: [seriesID: series, volumeID: volume, firstID: first, secondID: second])
+        let service = EntityDetailReadingService(reader: reader)
+        var state = EntityDetailReadingState()
+        let seriesLoad = state.beginLoad(entityID: seriesID)
+        state.finishLoad(await service.load(detail: series), request: seriesLoad)
+        let target = try XCTUnwrap(state.comicContainer)
+        XCTAssertEqual(target.chapter.id, secondID)
+        XCTAssertEqual(target.chapterIDs, [firstID, secondID])
+        XCTAssertEqual(state.progressPresentation?.percent, 25)
+        XCTAssertEqual(state.progressPresentation?.positionLabel, "Page 4 of 8")
+        XCTAssertEqual(state.primaryActions(fallback: [], entityKind: .comicSeries).first?.id, .resume)
+
+        let start = try await ComicReadingTarget.resolve(in: series, reader: reader, fromBeginning: true)
+        XCTAssertEqual(start?.chapter.id, firstID)
+        let volumeLoad = state.beginLoad(entityID: volumeID)
+        state.finishLoad(await service.load(detail: volume), request: volumeLoad)
+        XCTAssertEqual(state.comicContainer?.chapter.id, firstID)
+        XCTAssertEqual(state.progressPresentation?.status, .notStarted)
+        XCTAssertEqual(state.primaryActions(fallback: [], entityKind: .comicVolume).first?.id, .read)
+
+        _ = await service.toggleCompletion(detail: volume, manifest: nil, container: state.comicContainer, status: .notStarted)
+        let updates = await reader.progressUpdatesSnapshot()
+        XCTAssertEqual(updates.first?.id, volumeID)
+        XCTAssertEqual(updates.first?.request.currentEntityID, secondID)
+        XCTAssertEqual(updates.first?.request.unit, .item)
+    }
+
     func testNewerReadingRequestRejectsAnOlderResponse() throws {
         var state = EntityDetailReadingState()
         let older = state.beginLoad(entityID: bookID)

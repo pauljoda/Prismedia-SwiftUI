@@ -11,6 +11,11 @@ extension EntityDetailView {
             EntityReadingPolicy.supportsReading(detail),
             dependencies.readerService != nil
         else { return }
+        if detail.kind == .comicSeries || detail.kind == .comicVolume {
+            guard let target = readingState.comicContainer else { return }
+            presentReader(detail: target.chapter, command: command)
+            return
+        }
         #if os(iOS) || os(macOS)
             if command == .resume, let opening = readingResumeOpening(for: detail) {
                 presentBookReader(detail: detail, destination: opening.destination, command: opening.command)
@@ -55,13 +60,12 @@ extension EntityDetailView {
 
     func startReadingOver(openReaderWhenReady: Bool = false) async {
         guard case .content(let detail) = state.phase,
-            let manifest = readingState.manifest,
             let request = readingState.beginMutation()
         else { return }
 
         let outcome = await readingService.startOver(
             detail: detail,
-            readerMode: manifest.readerMode
+            readerMode: readingState.progressPresentation?.readerMode ?? readingState.manifest?.readerMode ?? .paged
         )
         guard readingState.finishMutation(outcome, request: request) else { return }
 
@@ -70,8 +74,10 @@ extension EntityDetailView {
 
         if case .singleFile(let refreshedDetail) = outcome {
             presentReader(detail: refreshedDetail, command: .resume)
+        } else if case .content(let manifest) = outcome, let chapter = manifest.chapters.first {
+            presentReader(detail: chapter.detail, command: .read)
         } else {
-            openReader(command: .resume)
+            openReader(command: .read)
         }
     }
 
@@ -109,13 +115,13 @@ extension EntityDetailView {
 
     func toggleReadingCompletion(_ status: MediaProgressStatus) async {
         guard case .content(let detail) = state.phase,
-            let manifest = readingState.manifest,
             let request = readingState.beginMutation()
         else { return }
 
         let outcome = await readingService.toggleCompletion(
             detail: detail,
-            manifest: manifest,
+            manifest: readingState.manifest,
+            container: readingState.comicContainer,
             status: status
         )
         if readingState.finishMutation(outcome, request: request) {

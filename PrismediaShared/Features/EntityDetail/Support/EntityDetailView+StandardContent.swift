@@ -38,7 +38,12 @@ extension EntityDetailView {
                     await loadBookAlignment(for: detail)
                     await loadResolvedVideoTechnicalDetail(for: detail)
                     await loadVideoProgress(for: detail)
-                    await loadReadingState(for: detail)
+                    // A chapter opened further down the navigation stack may have moved the saved cursor.
+                    if readingState.comicContainer != nil {
+                        await reloadReadingState()
+                    } else {
+                        await loadReadingState(for: detail)
+                    }
                     await loadCollectionMembers(for: detail)
                     await loadAudiobook(for: detail)
                     await loadBookChapters(for: detail)
@@ -288,14 +293,8 @@ extension EntityDetailView {
                     ?? bookAlignmentState.errorMessage,
                 chapterProgressLabel: bookChapterProgressLabel(for: detail),
                 horizontalPadding: detailHorizontalPadding,
-                onContinueReading: {
-                    if readingState.requiresResetBeforeReading {
-                        Task { await startReadingOver(openReaderWhenReady: true) }
-                    } else {
-                        Task { await continueReading(for: detail) }
-                    }
-                },
-                onResumeReading: { Task { await continueReading(for: detail) } },
+                onContinueReading: { readFromCard(detail) },
+                onResumeReading: { readFromCard(detail) },
                 onContinueListening: { Task { await continueListening(to: detail) } },
                 onContinueCombined: { Task { await openCombinedReader(for: detail) } },
                 onStartReadingOver: { Task { await startReadingOver() } },

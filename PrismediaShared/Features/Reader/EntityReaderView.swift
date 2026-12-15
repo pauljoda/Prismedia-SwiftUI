@@ -63,7 +63,8 @@ public struct EntityReaderView: View {
                         selected: selected,
                         command: command,
                         service: service,
-                        preferencesStore: preferencesStore
+                        preferencesStore: preferencesStore,
+                        writeBarrier: writeBarrier
                     )
                 } else {
                     switch BookReaderFormatPolicy.route(

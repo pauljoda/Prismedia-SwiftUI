@@ -28,6 +28,10 @@ extension PrismediaEntityDetailLoader: BookReaderServicing {
         try await client.entitySourceData(id: id)
     }
 
+    public func loadReaderChildren(parentIDs: [UUID]) async throws -> [EntityChildrenBatchGroup] {
+        try await client.fetchEntityChildren(parentIDs: parentIDs)
+    }
+
     public func loadEntityReaderManifest(id: UUID) async throws -> EntityReaderManifest {
         try await client.entityReaderManifest(id: id)
     }
