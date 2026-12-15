@@ -4,6 +4,21 @@ import XCTest
 
 final class DashboardServiceTests: XCTestCase {
     @MainActor
+    func testActivityRefreshDistinguishesAnEmptyQueueFromAnUnavailableShelf() async {
+        let movie = item(1, kind: .movie, title: "Feature")
+        let book = item(2, kind: .book, title: "Book")
+        let loader = DashboardLoaderStub(responses: [
+            DashboardCatalog.continueQuery: .success(EntityListResponse(items: [])),
+            DashboardCatalog.recentQuery: .failure(.unavailable),
+        ])
+        let previous = DashboardSnapshot(continueItems: [movie], recentItems: [book])
+        let refreshed = await DashboardService(loader: loader).refreshingActivity(in: previous)
+        XCTAssertTrue(refreshed.continueItems.isEmpty)
+        XCTAssertEqual(refreshed.recentItems, [book])
+        XCTAssertEqual(refreshed.state, .content)
+    }
+
+    @MainActor
     func testOneFailedShelfDoesNotDiscardSuccessfulDashboardContent() async {
         let video = item(5, kind: .video, title: "Feature")
         let loader = DashboardLoaderStub(responses: [

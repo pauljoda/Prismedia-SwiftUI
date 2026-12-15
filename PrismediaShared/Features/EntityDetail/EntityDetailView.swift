@@ -20,6 +20,7 @@ public struct EntityDetailView: View {
     @State var suppressesRoutePlayback = false
     @State var isVideoFullscreenLaunchActive: Bool
     @State var pendingVideoPlaybackActionID: EntityDetailActionID?
+    @State var didResumeBook = false
     @State var readerPresentation: EntityReaderPresentation?
     /// The open reader's queued progress writes, which Book progress waits for before reading again.
     @State var readerWriteBarrier = BookReaderWriteBarrier()

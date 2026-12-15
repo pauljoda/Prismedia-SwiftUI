@@ -140,22 +140,27 @@
         @ViewBuilder
         private var content: some View {
             if let document {
-                PDFKitDocumentView(
-                    document: document,
-                    pageIndex: currentPage,
-                    layoutMode: layoutMode,
-                    fitMode: fitMode,
-                    fitRequestID: fitRequestID,
-                    highlightedSelection: selectedSelection,
-                    isSwipeDownEnabled: canSwipeDownToDismiss,
-                    onPageChanged: { currentPage = $0 },
-                    onSwipeDown: close,
-                    showsSpread: showsSpread,
-                    firstPageIsCover: bookLayout.firstPageIsCover,
-                    readsRightToLeft: readsRightToLeft,
-                    spreadGap: bookFold?.width ?? 0,
-                    onSpreadStep: { step in step > 0 ? showNextPage() : showPreviousPage() }
-                )
+                // Give PDFKit its viewport before restoring the bookmark. A zero-sized
+                // continuous view initially reports the cover as the current page.
+                GeometryReader { viewport in
+                    PDFKitDocumentView(
+                        document: document,
+                        initialSize: viewport.size,
+                        pageIndex: currentPage,
+                        layoutMode: layoutMode,
+                        fitMode: fitMode,
+                        fitRequestID: fitRequestID,
+                        highlightedSelection: selectedSelection,
+                        isSwipeDownEnabled: canSwipeDownToDismiss,
+                        onPageChanged: { currentPage = $0 },
+                        onSwipeDown: close,
+                        showsSpread: showsSpread,
+                        firstPageIsCover: bookLayout.firstPageIsCover,
+                        readsRightToLeft: readsRightToLeft,
+                        spreadGap: bookFold?.width ?? 0,
+                        onSpreadStep: { step in step > 0 ? showNextPage() : showPreviousPage() }
+                    )
+                }
                 // A spread spans the whole display, so the gap between its pages
                 // falls on the centre, where iPhone Duo folds.
                 .ignoresSafeArea(.container, edges: showsSpread ? .horizontal : [])
@@ -189,10 +194,16 @@
                 guard !Task.isCancelled else { return }
                 let loaded = try PDFDocumentLoader().load(data: data)
                 let locations = (0..<loaded.pageCount).map(String.init)
-                currentPage =
-                    command == .resume
-                    ? DocumentReaderProgressMapper.initialIndex(progress: useCase.progress, locations: locations)
-                    : 0
+                switch command {
+                case .read:
+                    currentPage = 0
+                case .resume:
+                    currentPage = DocumentReaderProgressMapper.initialIndex(
+                        progress: useCase.progress?.readingPosition, locations: locations
+                    )
+                case .page(let index):
+                    currentPage = max(0, min(index, loaded.contentPageCount - 1))
+                }
                 outlineItems = PDFOutlineBuilder().items(in: loaded)
                 recordedReadingDirection = loaded.recordedReadingDirection
                 document = loaded

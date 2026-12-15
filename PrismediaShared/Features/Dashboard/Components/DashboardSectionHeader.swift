@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct DashboardSectionHeader: View {
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
     @ScaledMetric(relativeTo: .headline) private var iconSize: CGFloat = 28
 
     let title: String
@@ -22,24 +25,40 @@ struct DashboardSectionHeader: View {
         }
     }
 
+    private var compact: Bool {
+        #if os(iOS)
+            horizontalSizeClass == .compact
+        #else
+            false
+        #endif
+    }
+
     private var row: some View {
         HStack(spacing: PrismediaSpacing.small) {
-            Image(systemName: systemImage)
-                .font(.headline.weight(.bold))
-                .foregroundStyle(PrismediaColor.onMedia)
-                .frame(width: iconSize, height: iconSize)
-                .background(
-                    LinearGradient(
-                        colors: colorRole.colors,
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    in: .circle
-                )
-                .accessibilityHidden(true)
+            if compact {
+                Image(systemName: systemImage)
+                    .symbolVariant(.none)
+                    .font(.title3)
+                    .foregroundStyle(PrismediaColor.textSecondary)
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: systemImage)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(PrismediaColor.onMedia)
+                    .frame(width: iconSize, height: iconSize)
+                    .background(
+                        LinearGradient(
+                            colors: colorRole.colors,
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: .circle
+                    )
+                    .accessibilityHidden(true)
+            }
 
             Text(title)
-                .font(PrismediaTypography.subsectionTitle)
+                .font(compact ? .title2.bold() : PrismediaTypography.subsectionTitle)
                 .foregroundStyle(PrismediaColor.textPrimary)
 
             if onSelect != nil {

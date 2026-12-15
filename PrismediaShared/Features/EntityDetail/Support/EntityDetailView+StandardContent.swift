@@ -46,6 +46,18 @@ extension EntityDetailView {
                     }
                     await loadCollectionMembers(for: detail)
                     await loadAudiobook(for: detail)
+                    #if os(iOS)
+                        if link.intent == .resumeBook, !didResumeBook, !Task.isCancelled,
+                            currentDetail?.id == detail.id {
+                            didResumeBook = true
+                            let progress = detail.capability(EntityProgressCapability.self)
+                            if detail.bookFormat == .audio || (progress?.lastModality == .listening && audiobookProjection != nil) {
+                                await continueListening(to: detail)
+                            } else {
+                                await continueReading(for: detail)
+                            }
+                        }
+                    #endif
                     await loadBookChapters(for: detail)
                     #if os(iOS) || os(macOS)
                         if let currentDetail, currentDetail.id == detail.id {

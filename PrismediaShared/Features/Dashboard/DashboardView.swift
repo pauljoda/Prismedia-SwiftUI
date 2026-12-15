@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct DashboardView: View {
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
     @Binding private var navigationPath: [EntityLink]
     @State private var snapshot = DashboardSnapshot()
     @State private var loadedRevision: Int?
@@ -83,13 +86,21 @@ struct DashboardView: View {
                                         onNavigate: navigate
                                     )
                                 }
-                                DashboardShelfView(
-                                    title: "Continue",
-                                    systemImage: "play.circle.fill",
-                                    colorRole: .continueWatching,
-                                    items: snapshot.continueItems,
-                                    onSelect: nil
-                                )
+                                if usesCompactHome, !snapshot.continueItems.isEmpty {
+                                    DashboardActivityView(
+                                        items: snapshot.continueItems,
+                                        service: DashboardActivityService(loader: detailDependencies.detailLoader),
+                                        onNavigate: navigate
+                                    )
+                                } else {
+                                    DashboardShelfView(
+                                        title: "Continue",
+                                        systemImage: "play.circle.fill",
+                                        colorRole: .continueWatching,
+                                        items: snapshot.continueItems,
+                                        onSelect: nil
+                                    )
+                                }
                                 if let pinService {
                                     if pinsFailed {
                                         Button("Retry Pinned Searches", systemImage: "arrow.clockwise") {
@@ -141,6 +152,7 @@ struct DashboardView: View {
                                 }
                             }
                             .padding(.bottom, PrismediaSpacing.section)
+                            .background(usesCompactHome ? PrismediaColor.background : Color.clear)
                             .frame(width: viewport.size.width, alignment: .leading)
                         }
                         .ignoresSafeArea(
@@ -151,10 +163,23 @@ struct DashboardView: View {
                 }
             }
             .prismediaScreenBackground()
-            .navigationTitle("Prismedia")
+            .navigationTitle(usesCompactHome ? "" : "Prismedia")
             .prismediaInlineNavigationTitle()
             .toolbar {
-                #if !os(macOS)
+                #if os(iOS)
+                    ToolbarItem(placement: usesCompactHome ? .topBarLeading : .principal) {
+                        dashboardBrandTitle
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    if usesCompactHome {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Search", systemImage: "magnifyingglass") {
+                                onOpenSearch("", SearchHubFilterState())
+                            }
+                        }
+                        .sharedBackgroundVisibility(.hidden)
+                    }
+                #elseif os(tvOS)
                     ToolbarItem(placement: .principal) {
                         dashboardBrandTitle
                     }
@@ -191,10 +216,15 @@ struct DashboardView: View {
             }
             .prismediaEntityDestinations(dependencies: detailDependencies)
         }
-        .task(id: reloadRevision) {
-            guard loadedRevision != reloadRevision else { return }
-            if await reload(preservingContent: true) {
-                loadedRevision = reloadRevision
+        .task(id: visibleRevision) {
+            guard let revision = visibleRevision else { return }
+            if loadedRevision != revision {
+                if await reload(preservingContent: true) { loadedRevision = revision }
+            } else if usesCompactHome {
+                let previous = snapshot
+                let updated = await service.refreshingActivity(in: previous)
+                guard !Task.isCancelled, snapshot == previous else { return }
+                snapshot = updated
             }
         }
         .task(id: activePinRevision) {
@@ -213,18 +243,35 @@ struct DashboardView: View {
         .accessibilityIdentifier("shell.dashboard")
     }
 
+    private var visibleRevision: Int? {
+        if usesCompactHome && (!isActive || scenePhase != .active || !navigationPath.isEmpty) { return nil }
+        return reloadRevision
+    }
+
     /// Refresh on a return to Home, on foregrounding, or after a library or pin edit.
     private var activePinRevision: Int? {
         guard isActive, scenePhase == .active, navigationPath.isEmpty else { return nil }
         return reloadRevision &+ pinRefresh
     }
 
+    private var usesCompactHome: Bool {
+        #if os(iOS)
+            horizontalSizeClass == .compact && !showsHero
+        #else
+            false
+        #endif
+    }
+
     private var dashboardBrandTitle: some View {
         HStack(spacing: PrismediaSpacing.small) {
             dashboardBrandMark
 
-            Text("Prismedia")
+            Text(usesCompactHome ? "PRISMEDIA" : "Prismedia")
                 .font(.headline)
+                .tracking(usesCompactHome ? 2.5 : 0)
+                .lineLimit(1)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .fixedSize()
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Prismedia")

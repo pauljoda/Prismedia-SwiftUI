@@ -80,8 +80,8 @@ public struct PrismediaShellView: View {
         return TabView(selection: tabSelection(videoPlaybackSession: videoPlaybackSession)) {
             ForEach(activeTabDestinations) { destination in
                 Tab(
-                    destination.title,
-                    systemImage: destination.systemImage,
+                    destination.content == .dashboard ? "Home" : destination.title,
+                    systemImage: destination.content == .dashboard ? "house" : destination.systemImage,
                     value: PrismediaTabSelection.destination(destination.id)
                 ) {
                     destinationContent(

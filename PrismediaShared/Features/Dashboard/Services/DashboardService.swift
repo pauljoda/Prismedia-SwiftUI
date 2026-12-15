@@ -60,6 +60,23 @@ public struct DashboardService {
         return snapshot
     }
 
+    /// Update only the shelves that can change during playback or reading. Retain
+    /// the previous items if a request fails, but honor a successful empty result.
+    func refreshingActivity(in current: DashboardSnapshot) async -> DashboardSnapshot {
+        let loader = self.loader
+        async let unfinished = loader.load(DashboardCatalog.continueQuery, limit: DashboardCatalog.itemLimit)
+        async let recent = loader.load(DashboardCatalog.recentQuery, limit: DashboardCatalog.itemLimit)
+        var updated = current
+        if let response = try? await unfinished { updated.continueItems = response.items }
+        if let response = try? await recent { updated.recentItems = response.items }
+        updated.featuredItems = DashboardFeaturedSelection.items(
+            playbackHistory: updated.continueItems + updated.recentItems,
+            catalogSources: updated.sections.map(\.items)
+        )
+        updated.state = updated.hasContent ? .content : .empty
+        return updated
+    }
+
     nonisolated private static func loadSafely(
         _ loader: any DashboardLoading,
         _ query: EntityListQuery

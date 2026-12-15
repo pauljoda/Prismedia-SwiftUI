@@ -8,6 +8,7 @@
     @MainActor
     struct PDFKitDocumentView {
         let document: PDFDocument
+        var initialSize: CGSize = .zero
         let pageIndex: Int
         let layoutMode: PDFReaderLayoutMode
         let fitMode: PDFReaderFitMode
@@ -62,7 +63,7 @@
         }
 
         func makeView(context: Context) -> PDFView {
-            let view = PDFView()
+            let view = PDFView(frame: CGRect(origin: .zero, size: initialSize))
             view.displaysPageBreaks = true
             context.coordinator.recordDefaultPageMargins(of: view)
             context.coordinator.showsSpread = showsSpread
@@ -71,11 +72,11 @@
             context.coordinator.readsRightToLeft = readsRightToLeft
             configureLayout(in: view, coordinator: context.coordinator)
             view.document = document
-            context.coordinator.observe(view)
             context.coordinator.installDismissGesture(on: view)
             context.coordinator.installSpreadSwipes(on: view)
-            go(to: pageIndex, in: view)
             applyFitMode(in: view)
+            go(to: pageIndex, in: view)
+            context.coordinator.observe(view)
             return view
         }
 
