@@ -3,34 +3,59 @@ import SwiftUI
 #if os(tvOS)
 
     struct TVHomeShelfSection: View {
-        let shelf: TVHomeShelf
-        let items: [EntityThumbnail]
-        let failed: Bool
-        let onReload: () -> Void
-        let onSelectTab: (String) -> Void
+        private let id: String
+        private let title: String
+        private let systemImage: String
+        private let items: [EntityThumbnail]
+        private let retry: (() -> Void)?
+        private let seeAll: (() -> Void)?
+
+        init(
+            shelf: TVHomeShelf,
+            items: [EntityThumbnail],
+            failed: Bool,
+            onReload: @escaping () -> Void,
+            onSelectTab: @escaping (String) -> Void
+        ) {
+            id = shelf.id
+            title = shelf.title
+            systemImage = shelf.systemImage
+            self.items = items
+            retry = failed ? onReload : nil
+            seeAll = shelf.destinationTabID.map { tabID in { onSelectTab(tabID) } }
+        }
+
+        init(pin: TVHomePinnedShelf) {
+            id = "pin.\(pin.id.uuidString)"
+            title = pin.title
+            systemImage = "pin.fill"
+            items = pin.items
+            retry = nil
+            seeAll = nil
+        }
 
         var body: some View {
             VStack(alignment: .leading, spacing: PrismediaSpacing.extraLarge) {
                 header
-                if failed {
-                    PrismediaButton("Try Again", action: onReload)
+                if let retry {
+                    PrismediaButton("Try Again", action: retry)
                         .padding(.horizontal, PrismediaLayout.televisionContentInset)
                 } else {
                     itemRail
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("tv.home.shelf.\(shelf.id)")
+            .accessibilityIdentifier("tv.home.shelf.\(id)")
         }
 
         private var header: some View {
             HStack {
-                Label(shelf.title, systemImage: shelf.systemImage)
+                Label(title, systemImage: systemImage)
                     .font(.title2.bold())
                 Spacer()
-                if let destinationTabID = shelf.destinationTabID {
-                    PrismediaButton("See All") { onSelectTab(destinationTabID) }
-                        .accessibilityIdentifier("tv.home.shelf.\(shelf.id).see-all")
+                if let seeAll {
+                    PrismediaButton("See All", action: seeAll)
+                        .accessibilityIdentifier("tv.home.shelf.\(id).see-all")
                 }
             }
             .padding(.horizontal, PrismediaLayout.televisionContentInset)

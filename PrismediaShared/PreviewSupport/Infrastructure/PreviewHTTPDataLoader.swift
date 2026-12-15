@@ -7,12 +7,12 @@ private struct PreviewHTTPDataLoader: HTTPDataLoading {
         guard let url = request.url else { throw URLError(.badURL) }
         let response = HTTPURLResponse(
             url: url,
-            statusCode: url.path == "/api/entities" ? 200 : 404,
+            statusCode: ["/api/entities", "/api/entities/shelf"].contains(url.path) ? 200 : 404,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
 
-        guard url.path == "/api/entities" else {
+        guard ["/api/entities", "/api/entities/shelf"].contains(url.path) else {
             return (Data("{}".utf8), response)
         }
 

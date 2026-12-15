@@ -14,6 +14,7 @@ struct SearchHubView: View {
     @State private var previewRevision = 0
 
     private let service: SearchHubService
+    private let pinService: SearchPinService?
     private let previewService: SearchHubService
     private let debounce: Duration
     private let detailDependencies: EntityDetailDependencies
@@ -24,6 +25,7 @@ struct SearchHubView: View {
 
     init(
         loader: any SearchHubLoading,
+        pinService: SearchPinService? = nil,
         detailDependencies: EntityDetailDependencies,
         searchText: Binding<String>,
         filters: Binding<SearchHubFilterState> = .constant(SearchHubFilterState()),
@@ -38,6 +40,7 @@ struct SearchHubView: View {
         _filters = filters
         _navigationPath = navigationPath
         service = SearchHubService(loader: loader)
+        self.pinService = pinService
         previewService = SearchHubService(loader: loader, searchLimit: 3)
         self.debounce = debounce
         self.detailDependencies = detailDependencies
@@ -65,7 +68,9 @@ struct SearchHubView: View {
                         if isSearchActive {
                             SearchHubSearchControls(
                                 filters: $filters,
-                                usesRegularLayout: usesRegularLayout
+                                usesRegularLayout: usesRegularLayout,
+                                pinService: pinService,
+                                query: normalizedSearchText
                             )
 
                             SearchHubResultsView(

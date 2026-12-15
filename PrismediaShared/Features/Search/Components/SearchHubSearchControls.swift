@@ -5,7 +5,80 @@ struct SearchHubSearchControls: View {
 
     let usesRegularLayout: Bool
 
+    var pinService: SearchPinService? = nil
+    var query = ""
+    @State private var namingPin = false
+    @State private var pins: [SearchPin] = []
+
     var body: some View {
+        VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
+            HStack(spacing: PrismediaSpacing.medium) {
+                controls
+                if let pinService {
+                    PrismediaButton(
+                        savedName == nil ? "Pin to Home" : "Pinned to Home",
+                        systemImage: savedName == nil ? "pin" : "pin.fill",
+                        form: .compactIcon
+                    ) {
+                        namingPin = true
+                    }
+                    .disabled(pinRestriction != nil || savedName != nil)
+                    .accessibilityIdentifier("shell.search.pin")
+                    .sheet(isPresented: $namingPin) {
+                        SearchPinNameSheet(title: "Pin to Home", initialName: suggestedName) { name in
+                            let pin = try await pinService.create(name: name, query: query, filters: filters)
+                            pins.append(pin)
+                        }
+                    }
+                }
+            }
+            if pinService != nil, let message = pinRestriction ?? savedName.map({ "“\($0)” pinned to Home." }) {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .task {
+            // Fetch once per visit, never per keystroke. An edit made during the request wins.
+            guard let pinService else { return }
+            let previous = pins
+            if let current = try? await pinService.list(), !Task.isCancelled, previous == pins {
+                pins = current
+            }
+        }
+    }
+
+    private var scope: Result<SearchPinCriteria, Error> {
+        Result { try SearchPinCriteria(query: query, filters: filters) }
+    }
+
+    private var savedName: String? {
+        guard case .success(let criteria) = scope else { return nil }
+        return pins.first { $0.criteria == criteria }?.name
+    }
+
+    private var pinRestriction: String? {
+        if case .failure(let error) = scope { return error.localizedDescription }
+        return nil
+    }
+
+    private var suggestedName: String {
+        if !query.isEmpty {
+            var suggestion = ""
+            for character in query {
+                guard suggestion.utf16.count + character.utf16.count <= SearchPinRequest.nameLimit else { break }
+                suggestion.append(character)
+            }
+            return suggestion
+        }
+        if let preset { return preset.title }
+        if filters.selectedKinds.count == 1, let kind = filters.selectedKinds.first { return kind.groupLabel }
+        return "My Search"
+    }
+
+    @ViewBuilder
+    private var controls: some View {
         if filters.isDefault {
             SearchHubKindSelector(filters: $filters, usesRegularLayout: usesRegularLayout)
         } else {

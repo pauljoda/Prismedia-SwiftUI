@@ -5,6 +5,13 @@ struct DashboardView: View {
     @State private var snapshot = DashboardSnapshot()
     @State private var loadedRevision: Int?
     @State private var prefersVerticalBars = false
+    @Environment(\.prismediaPageIsActive) private var isActive
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var pins: [SearchPin] = []
+    @State private var pinsFailed = false
+    @State private var pinRefresh = 0
+    private let pinService: SearchPinService?
+    private let onOpenSearch: (String, SearchHubFilterState) -> Void
     private let service: DashboardService
     private let detailDependencies: EntityDetailDependencies
     private let user: UserAccount
@@ -20,6 +27,8 @@ struct DashboardView: View {
 
     init(
         loader: any DashboardLoading,
+        pinService: SearchPinService? = nil,
+        onOpenSearch: @escaping (String, SearchHubFilterState) -> Void = { _, _ in },
         detailDependencies: EntityDetailDependencies,
         user: UserAccount,
         navigationPath: Binding<[EntityLink]> = .constant([]),
@@ -36,6 +45,8 @@ struct DashboardView: View {
         _navigationPath = navigationPath
         _allowsNsfwContent = allowsNsfwContent
         service = DashboardService(loader: loader)
+        self.pinService = pinService
+        self.onOpenSearch = onOpenSearch
         self.detailDependencies = detailDependencies
         self.user = user
         self.launchBrandNamespace = launchBrandNamespace
@@ -79,6 +90,31 @@ struct DashboardView: View {
                                     items: snapshot.continueItems,
                                     onSelect: nil
                                 )
+                                if let pinService {
+                                    if pinsFailed {
+                                        Button("Retry Pinned Searches", systemImage: "arrow.clockwise") {
+                                            pinRefresh &+= 1
+                                        }
+                                        .padding(.horizontal, PrismediaSpacing.large)
+                                    }
+                                    ForEach(pins) { pin in
+                                        DashboardPinShelf(
+                                            pin: pin,
+                                            service: pinService,
+                                            allowsNsfwContent: allowsNsfwContent,
+                                            revision: activePinRevision,
+                                            onOpen: onOpenSearch,
+                                            onChange: { updated in
+                                                if let updated, let index = pins.firstIndex(where: { $0.id == pin.id }) {
+                                                    pins[index] = updated
+                                                } else {
+                                                    pins.removeAll { $0.id == pin.id }
+                                                }
+                                                pinRefresh &+= 1
+                                            }
+                                        )
+                                    }
+                                }
                                 DashboardShelfView(
                                     title: "Recent",
                                     systemImage: "clock.arrow.circlepath",
@@ -149,6 +185,7 @@ struct DashboardView: View {
             #endif
             .refreshable {
                 await PrismediaRefreshAction.perform {
+                    pinRefresh &+= 1
                     _ = await reload(preservingContent: true)
                 }
             }
@@ -160,7 +197,26 @@ struct DashboardView: View {
                 loadedRevision = reloadRevision
             }
         }
+        .task(id: activePinRevision) {
+            guard activePinRevision != nil, let pinService else { return }
+            do {
+                let loaded = try await pinService.list()
+                guard !Task.isCancelled else { return }
+                pins = loaded
+                pinsFailed = false
+            } catch {
+                guard !Task.isCancelled else { return }
+                pins = []
+                pinsFailed = true
+            }
+        }
         .accessibilityIdentifier("shell.dashboard")
+    }
+
+    /// Refresh on a return to Home, on foregrounding, or after a library or pin edit.
+    private var activePinRevision: Int? {
+        guard isActive, scenePhase == .active, navigationPath.isEmpty else { return nil }
+        return reloadRevision &+ pinRefresh
     }
 
     private var dashboardBrandTitle: some View {

@@ -105,6 +105,14 @@ public final class PrismediaAppRouter {
         }
     }
 
+    /// A shelf opens its own results, even when Browse still has a detail on the stack.
+    func openSearch(query: String, filters: SearchHubFilterState) {
+        navigationPaths[Self.searchPathID] = []
+        searchText = query
+        searchFilters = filters
+        selectSearchRoot()
+    }
+
     public func selectSearchRoot() {
         let reselectsSearch = selectedTab == .search
         if reselectsSearch {

@@ -216,6 +216,7 @@ public struct PrismediaShellView: View {
 
         return SearchHubView(
             loader: PrismediaSearchHubLoader(client: client),
+            pinService: SearchPinService(client: client),
             detailDependencies: detailDependencies,
             searchText: $router.searchText,
             filters: $router.searchFilters,
@@ -248,6 +249,11 @@ public struct PrismediaShellView: View {
         case .dashboard:
             DashboardView(
                 loader: PrismediaDashboardLoader(client: client),
+                pinService: SearchPinService(client: client),
+                onOpenSearch: { query, filters in
+                    videoPlaybackSession.inlinePlaybackWillNavigate()
+                    router.openSearch(query: query, filters: filters)
+                },
                 detailDependencies: detailDependencies,
                 user: user,
                 navigationPath: pathBinding(

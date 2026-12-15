@@ -18,22 +18,7 @@ struct DashboardShelfView: View {
                 )
                 .padding(.horizontal, PrismediaSpacing.large)
 
-                EntityThumbnailRail(
-                    items: items,
-                    maximumItemCount: DashboardCatalog.itemLimit,
-                    contentInsets: EdgeInsets(
-                        top: 0,
-                        leading: PrismediaSpacing.large,
-                        bottom: PrismediaSpacing.extraSmall,
-                        trailing: PrismediaSpacing.large
-                    )
-                ) { item, width in
-                    EntityThumbnailNavigationSurface(
-                        item: item,
-                        layout: .rail,
-                        preferredWidth: width
-                    )
-                }
+                DashboardShelfRail(items: items)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

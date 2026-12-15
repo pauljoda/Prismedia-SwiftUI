@@ -5,17 +5,27 @@ import SwiftUI
         @State private var snapshot = TVHomeSnapshot()
         @State private var failedShelfIDs = Set<String>()
         @State private var hasLoaded = false
+        @State private var pinnedShelves: [TVHomePinnedShelf] = []
+        @State private var pinLoadGeneration = 0
 
         private let useCase: TVHomeUseCase
+        private let loadPins: @MainActor () async -> [TVHomePinnedShelf]
         private let onSelectTab: (String) -> Void
 
         init(client: PrismediaAPIClient, onSelectTab: @escaping (String) -> Void) {
             useCase = TVHomeUseCase(loader: PrismediaTVHomeLoader(client: client))
+            let pins = SearchPinService(client: client)
+            loadPins = { await pins.televisionShelves() }
             self.onSelectTab = onSelectTab
         }
 
-        init(loader: any TVHomeLoading, onSelectTab: @escaping (String) -> Void) {
+        init(
+            loader: any TVHomeLoading,
+            pinnedShelves: [TVHomePinnedShelf] = [],
+            onSelectTab: @escaping (String) -> Void
+        ) {
             useCase = TVHomeUseCase(loader: loader)
+            loadPins = { pinnedShelves }
             self.onSelectTab = onSelectTab
         }
 
@@ -38,6 +48,11 @@ import SwiftUI
                                         onReload: { Task { await load() } },
                                         onSelectTab: onSelectTab
                                     )
+                                    if shelf.query.status == PrismediaContractCodes.EntityListStatus.inProgress {
+                                        ForEach(pinnedShelves) { pin in
+                                            TVHomeShelfSection(pin: pin)
+                                        }
+                                    }
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -51,12 +66,23 @@ import SwiftUI
             }
             .prismediaScreenBackground()
             .task { await loadIfNeeded() }
+            .task { await refreshPins() }
             .refreshable {
                 await PrismediaRefreshAction.perform {
                     await load()
+                    await refreshPins()
                 }
             }
             .accessibilityIdentifier("tv.home")
+        }
+
+        // Refresh on return without replacing the hero or resetting remote focus on the other shelves.
+        private func refreshPins() async {
+            pinLoadGeneration += 1
+            let generation = pinLoadGeneration
+            let shelves = await loadPins()
+            guard !Task.isCancelled, generation == pinLoadGeneration else { return }
+            pinnedShelves = shelves
         }
 
         private func loadIfNeeded() async {
@@ -80,7 +106,17 @@ import SwiftUI
             @Previewable @State var tabFocusCoordinator = TVTabFocusCoordinator()
             PreviewShell {
                 NavigationStack {
-                    TVHomeView(loader: TVHomePreviewLoader(), onSelectTab: { _ in })
+                    TVHomeView(
+                        loader: TVHomePreviewLoader(),
+                        pinnedShelves: [
+                            TVHomePinnedShelf(
+                                id: UUID(uuidString: "8132DA8D-FFD2-447F-8EDC-BDD23DF1A855")!,
+                                title: "Movie night",
+                                items: [TVHomePreviewLoader().item, PrismediaPreviewData.series]
+                            )
+                        ],
+                        onSelectTab: { _ in }
+                    )
                 }
             }
             .environment(tabFocusCoordinator)
