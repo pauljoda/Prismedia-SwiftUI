@@ -4,30 +4,48 @@ import SwiftUI
 struct SearchHubDiscovery: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    #if os(iOS)
+        @Environment(\.dismissSearch) private var dismissSearch
+    #endif
     @State private var previews: [SearchHubPreset: [String]] = [:]
     let service: SearchHubService
     let revision: Int
     @Binding var filters: SearchHubFilterState
 
+    private var compact: Bool {
+        #if os(iOS)
+            sizeClass == .compact
+        #else
+            false
+        #endif
+    }
+
+    private var posterHeight: CGFloat { compact ? 68 : 56 }
+    private var posterWidth: CGFloat { compact ? 46 : 38 }
+    private var artworkWidth: CGFloat { compact ? 88 : 74 }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
+        VStack(alignment: .leading, spacing: compact ? PrismediaSpacing.large : PrismediaSpacing.medium) {
             Text("Discover")
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: columns, alignment: .leading, spacing: PrismediaSpacing.small) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: compact ? PrismediaSpacing.large : PrismediaSpacing.small) {
                 ForEach(SearchHubPreset.allCases) { preset in
                     Button {
+                        #if os(iOS)
+                            dismissSearch()
+                        #endif
                         filters = preset.filters
                     } label: {
-                        HStack(spacing: PrismediaSpacing.medium) {
+                        HStack(spacing: compact ? PrismediaSpacing.large : PrismediaSpacing.medium) {
                             if !typeSize.isAccessibilitySize {
                                 artwork(for: preset)
                             }
                             VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                                 Text(preset.title)
-                                    .font(.headline)
+                                    .font(compact ? .title3.bold() : .headline)
                                 Text(preset.subtitle)
-                                    .font(.footnote)
+                                    .font(compact ? .subheadline : .footnote)
                                     .foregroundStyle(.secondary)
                             }
                             .multilineTextAlignment(.leading)
@@ -38,10 +56,10 @@ struct SearchHubDiscovery: View {
                                 .foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
                         }
-                        .padding(.horizontal, PrismediaSpacing.medium)
-                        .padding(.vertical, PrismediaSpacing.small)
+                        .padding(.horizontal, compact ? 0 : PrismediaSpacing.medium)
+                        .padding(.vertical, compact ? 0 : PrismediaSpacing.small)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(PrismediaColor.groupedContentBackground, in: .rect(cornerRadius: PrismediaRadius.control))
+                        .background(compact ? Color.clear : PrismediaColor.groupedContentBackground, in: .rect(cornerRadius: PrismediaRadius.control))
                         .contentShape(Rectangle())
                     }
                     #if !os(tvOS)
@@ -70,23 +88,26 @@ struct SearchHubDiscovery: View {
             if paths.isEmpty {
                 Image(systemName: preset.symbol)
                     .font(.title2)
-                    .foregroundStyle(.secondary)
+                    .symbolVariant(compact ? .fill : .none)
+                    .foregroundStyle(compact ? PrismediaColor.textPrimary : PrismediaColor.textSecondary)
+                    .frame(width: artworkWidth, height: posterHeight)
+                    .background(compact ? PrismediaColor.groupedContentBackground : Color.clear, in: .rect(cornerRadius: PrismediaRadius.compact))
             } else {
-                HStack(spacing: -PrismediaSpacing.extraLarge) {
+                HStack(spacing: (artworkWidth - 3 * posterWidth) / 2) {
                     ForEach(Array(paths.prefix(3).enumerated()), id: \.offset) { index, path in
                         RemotePosterImage(path: path, systemImage: preset.symbol, maxPixelSize: 200)
-                            .frame(width: 38, height: 56)
+                            .frame(width: posterWidth, height: posterHeight)
                             .clipShape(.rect(cornerRadius: PrismediaRadius.badge))
                             .overlay {
                                 RoundedRectangle(cornerRadius: PrismediaRadius.badge)
-                                    .strokeBorder(PrismediaColor.groupedContentBackground, lineWidth: 1)
+                                    .strokeBorder(compact ? PrismediaColor.background : PrismediaColor.groupedContentBackground, lineWidth: 1)
                             }
                             .zIndex(-Double(index))
                     }
                 }
             }
         }
-        .frame(width: 74, height: 56)
+        .frame(width: artworkWidth, height: posterHeight)
         .accessibilityHidden(true)
     }
 }

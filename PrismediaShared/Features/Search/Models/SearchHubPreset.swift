@@ -16,7 +16,7 @@ enum SearchHubPreset: CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .movieNight: "Unwatched · On disk · Up to 2 hr"
+        case .movieNight: "Unwatched · Up to 2 hr"
         case .unreadBooks: "On disk and ready to read"
         case .favorites: "Across your library"
         }

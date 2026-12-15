@@ -7,8 +7,30 @@ struct SearchHubBrowseGrid: View {
     let modes: [AppMode]
     let recentItems: [EntityThumbnail]
     let onSelectMode: (AppMode) -> Void
+    var onSelectDestination: ((AppMode, AppDestination) -> Void)?
 
     var body: some View {
+        #if os(iOS)
+            if horizontalSizeClass == .compact {
+                VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
+                    Text("Library")
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: columns, spacing: PrismediaSpacing.medium) {
+                        ForEach(SearchHubCatalog.cards(for: modes)) { card in
+                            SearchHubGroupButton(card: card, onSelect: onSelectMode, onJump: onSelectDestination)
+                        }
+                    }
+                }
+            } else {
+                artworkGrid
+            }
+        #else
+            artworkGrid
+        #endif
+    }
+
+    private var artworkGrid: some View {
         LazyVGrid(columns: columns, spacing: PrismediaSpacing.medium) {
             ForEach(SearchHubCatalog.cards(for: modes)) { card in
                 SearchHubModeCardView(
@@ -22,7 +44,7 @@ struct SearchHubBrowseGrid: View {
     }
 
     private var columns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
+        if dynamicTypeSize.isAccessibilitySize || (horizontalSizeClass == .compact && dynamicTypeSize >= .xxLarge) {
             return [GridItem(.flexible(), spacing: PrismediaSpacing.medium)]
         }
 

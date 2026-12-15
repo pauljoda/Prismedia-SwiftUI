@@ -5,6 +5,7 @@ struct SearchHubSearchControls: View {
 
     let usesRegularLayout: Bool
 
+    var matchedKinds: Set<EntityKind> = []
     var pinService: SearchPinService? = nil
     var query = ""
     @State private var namingPin = false
@@ -80,7 +81,9 @@ struct SearchHubSearchControls: View {
     @ViewBuilder
     private var controls: some View {
         if filters.isDefault {
-            SearchHubKindSelector(filters: $filters, usesRegularLayout: usesRegularLayout)
+            SearchHubKindSelector(
+                filters: $filters, usesRegularLayout: usesRegularLayout, matchedKinds: matchedKinds
+            )
         } else {
             HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.medium) {
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {

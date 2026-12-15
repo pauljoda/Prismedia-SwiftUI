@@ -15,6 +15,14 @@ struct SearchHubResultGroup: View {
         isExpanded ? section.items : Array(section.items.prefix(collapsedLimit))
     }
 
+    /// A lone poster gets a full row so another kind can stay in view below it.
+    private var singleMatch: EntityThumbnail? {
+        guard !usesRegularLayout, section.items.count == 1, let first = section.items.first,
+            !first.thumbnailArtworkPresentation.isWide
+        else { return nil }
+        return first
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
             HStack {
@@ -36,16 +44,20 @@ struct SearchHubResultGroup: View {
                     .accessibilityLabel("\(section.items.count) loaded results")
             }
 
-            EntityThumbnailRail(
-                items: visibleItems,
-                contentInsets: EdgeInsets(
-                    top: 0,
-                    leading: 0,
-                    bottom: PrismediaSpacing.extraSmall,
-                    trailing: 0
-                )
-            ) { item, width in
-                entityCard(item, preferredWidth: width)
+            if let singleMatch {
+                entityCard(singleMatch, layout: .list)
+            } else {
+                EntityThumbnailRail(
+                    items: visibleItems,
+                    contentInsets: EdgeInsets(
+                        top: 0,
+                        leading: 0,
+                        bottom: PrismediaSpacing.extraSmall,
+                        trailing: 0
+                    )
+                ) { item, width in
+                    entityCard(item, preferredWidth: width)
+                }
             }
 
             if section.items.count > collapsedLimit {
@@ -70,11 +82,12 @@ struct SearchHubResultGroup: View {
 
     private func entityCard(
         _ item: EntityThumbnail,
-        preferredWidth: CGFloat
+        layout: EntityThumbnailLayout = .rail,
+        preferredWidth: CGFloat? = nil
     ) -> some View {
         EntityThumbnailNavigationSurface(
             item: item,
-            layout: .rail,
+            layout: layout,
             preferredWidth: preferredWidth
         )
         .accessibilityHint(item.id == topResultID ? "Top result. Opens details" : "Opens details")

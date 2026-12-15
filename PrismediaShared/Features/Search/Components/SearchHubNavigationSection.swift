@@ -34,7 +34,7 @@ struct SearchHubNavigationSection: View {
             HStack(spacing: PrismediaSpacing.medium) {
                 Image(systemName: target.destination.systemImage)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(PrismediaColor.accent)
+                    .foregroundStyle(PrismediaSidebarPalette.accent(for: target.mode))
                     .frame(
                         width: PrismediaSpacing.section,
                         height: PrismediaSpacing.section

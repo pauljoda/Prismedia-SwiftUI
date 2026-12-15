@@ -88,6 +88,7 @@ struct SearchHubView: View {
                             SearchHubSearchControls(
                                 filters: $filters,
                                 usesRegularLayout: usesRegularLayout,
+                                matchedKinds: usesCompactBrowse ? Set(snapshot.searchResults.map(\.kind)) : [],
                                 pinService: pinService,
                                 query: normalizedSearchText
                             )
@@ -109,8 +110,19 @@ struct SearchHubView: View {
                             SearchHubBrowseGrid(
                                 modes: modes,
                                 recentItems: snapshot.recentItems,
-                                onSelectMode: onSelectMode
+                                onSelectMode: onSelectMode,
+                                onSelectDestination: onSelectDestination
                             )
+                            if usesCompactBrowse, !snapshot.recentItems.isEmpty {
+                                DashboardShelfView(
+                                    title: "Recently Added",
+                                    systemImage: "clock.arrow.circlepath",
+                                    colorRole: .recent,
+                                    items: snapshot.recentItems,
+                                    onSelect: nil
+                                )
+                                .padding(.horizontal, -horizontalContentPadding)
+                            }
                         }
                     }
                     .padding(.horizontal, horizontalContentPadding)
@@ -119,6 +131,7 @@ struct SearchHubView: View {
                     .searchHubContentWidth()
                 }
             }
+            .background(usesCompactBrowse ? PrismediaColor.background : Color.clear)
             .prismediaKeyboardDismissal()
             .refreshable {
                 await PrismediaRefreshAction.perform {
@@ -166,7 +179,7 @@ struct SearchHubView: View {
                 .searchable(
                     text: $searchText,
                     placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: "Search"
+                    prompt: usesCompactBrowse ? "Search your library" : "Search"
                 )
             #elseif os(tvOS)
                 .searchable(
@@ -213,7 +226,15 @@ struct SearchHubView: View {
 
     private var navigationTitle: String {
         if selection.isActive { return "\(selection.selectedIDs.count) Selected" }
-        return usesDedicatedLanding ? "Search" : "Browse"
+        return usesDedicatedLanding || (usesCompactBrowse && isSearchActive) ? "Search" : "Browse"
+    }
+
+    private var usesCompactBrowse: Bool {
+        #if os(iOS)
+            !usesRegularLayout
+        #else
+            false
+        #endif
     }
 
     private var selectableItems: [EntityThumbnail] {
@@ -264,7 +285,7 @@ struct SearchHubView: View {
     }
 
     private var contentSpacing: CGFloat {
-        usesRegularLayout ? PrismediaSpacing.extraExtraLarge : PrismediaSpacing.section
+        usesRegularLayout || isSearchActive ? PrismediaSpacing.extraExtraLarge : PrismediaSpacing.section
     }
 
     private var horizontalContentPadding: CGFloat {

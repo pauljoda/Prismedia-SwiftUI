@@ -6,9 +6,20 @@ struct SearchHubKindSelector: View {
     @Binding private var filters: SearchHubFilterState
     private let usesRegularLayout: Bool
 
-    init(filters: Binding<SearchHubFilterState>, usesRegularLayout: Bool) {
+    private let matchedKinds: Set<EntityKind>
+
+    init(filters: Binding<SearchHubFilterState>, usesRegularLayout: Bool, matchedKinds: Set<EntityKind> = []) {
+        self.matchedKinds = matchedKinds
         _filters = filters
         self.usesRegularLayout = usesRegularLayout
+    }
+
+    private var compact: Bool {
+        #if os(iOS)
+            !usesRegularLayout
+        #else
+            false
+        #endif
     }
 
     var body: some View {
@@ -31,10 +42,18 @@ struct SearchHubKindSelector: View {
         }
     }
 
+    /// Keep other filters reachable when the next page could still contain a match.
+    private var orderedKinds: [EntityKind] {
+        let kinds = SearchHubKindCatalog.kinds
+        guard compact, !matchedKinds.isEmpty else { return kinds }
+        return kinds.filter(matchedKinds.contains) + kinds.filter { !matchedKinds.contains($0) }
+    }
+
     @ViewBuilder
     private var kindButtons: some View {
-        ForEach(SearchHubKindCatalog.kinds, id: \.rawValue) { kind in
+        ForEach(orderedKinds, id: \.rawValue) { kind in
             let isSelected = filters.selectedKinds.contains(kind)
+            let highlight = isSelected && (!compact || filters.selectedKinds != SearchHubKindCatalog.allKinds)
             Button {
                 filters.chooseKind(kind)
             } label: {
@@ -45,18 +64,19 @@ struct SearchHubKindSelector: View {
                     Image(systemName: SearchHubKindCatalog.systemImage(for: kind))
                         .foregroundStyle(PrismediaColor.entityAccent(for: kind))
                 }
-                .font(.caption.weight(.semibold))
+                .font(compact ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
                 .lineLimit(1)
                 .frame(maxWidth: usesRegularLayout ? .infinity : nil, alignment: .leading)
                 .padding(.horizontal, PrismediaSpacing.medium)
                 .padding(.vertical, PrismediaSpacing.small)
                 .background(
-                    isSelected
+                    highlight
                         ? PrismediaColor.accent.opacity(PrismediaOpacity.statusFill)
-                        : PrismediaColor.controlFill
+                        : (compact ? PrismediaColor.groupedContentBackground : PrismediaColor.controlFill)
                 )
-                .clipShape(.capsule)
-                .contentShape(.capsule)
+                .clipShape(.rect(cornerRadius: compact ? PrismediaRadius.compact : PrismediaRadius.panel))
+                .frame(minHeight: compact ? PrismediaLayout.minimumHitTarget : nil)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityValue(isSelected ? "Included" : "Excluded")

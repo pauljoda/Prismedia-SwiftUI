@@ -3,13 +3,19 @@ import Foundation
 /// Native app-shell catalog. This mirrors the web app's broad navigation while
 /// allowing the compact iOS rail to adapt to the active section.
 public enum ModeCatalog {
+    #if os(iOS)
+        private static let home = destination("dashboard", "Home", "house", content: .dashboard)
+    #else
+        private static let home = destination("dashboard", "Dashboard", "rectangle.3.group", content: .dashboard)
+    #endif
+
     #if os(iOS) || os(macOS)
         public static let overview = AppMode(
             id: "overview",
             title: "Overview",
             systemImage: "house",
             destinations: [
-                destination("dashboard", "Dashboard", "rectangle.3.group", content: .dashboard),
+                home,
                 entityDestination("overview-collections", "Collections", "square.stack.3d.up", kind: .collection),
                 destination("favorites", "Favorites", "heart", content: .favorites),
                 destination("stats", "Stats", "chart.line.uptrend.xyaxis", content: .playbackStatistics),
@@ -22,7 +28,7 @@ public enum ModeCatalog {
             title: "Overview",
             systemImage: "house",
             destinations: [
-                destination("dashboard", "Dashboard", "rectangle.3.group", content: .dashboard),
+                home,
                 entityDestination("overview-collections", "Collections", "square.stack.3d.up", kind: .collection),
                 destination("favorites", "Favorites", "heart", content: .favorites),
                 destination("stats", "Stats", "chart.line.uptrend.xyaxis", content: .playbackStatistics),
