@@ -45,19 +45,20 @@
         }
 
         private var transportButtons: some View {
-            HStack(spacing: 54) {
+            HStack(spacing: PrismediaSpacing.screen) {
                 previousButton
                 playButton
                 nextButton
             }
-            .font(.system(size: 27, weight: .semibold))
+            .font(.title.weight(.semibold))
             .padding(.top, PrismediaSpacing.extraSmall)
         }
 
         private var previousButton: some View {
             Button("Previous", systemImage: "backward.fill", action: controller.skipToPrevious)
                 .labelStyle(.iconOnly)
-                .foregroundStyle(selectedTint.opacity(0.78))
+                .frame(minWidth: PrismediaLayout.minimumHitTarget, minHeight: PrismediaLayout.minimumHitTarget)
+                .foregroundStyle(PrismediaColor.onMedia.opacity(0.86))
                 .disabled(!controller.canSkipToPrevious)
         }
 
@@ -68,9 +69,9 @@
                 action: togglePlayback
             )
             .labelStyle(.iconOnly)
-            .font(.system(size: 38, weight: .bold))
+            .font(.largeTitle.bold())
             .foregroundStyle(selectedTint)
-            .frame(width: 64, height: 64)
+            .frame(minWidth: PrismediaSpacing.section * 2, minHeight: PrismediaSpacing.section * 2)
             .contentTransition(.identity)
             .animation(nil, value: controller.isPlaying)
         }
@@ -78,7 +79,8 @@
         private var nextButton: some View {
             Button("Next", systemImage: "forward.fill", action: controller.skipToNext)
                 .labelStyle(.iconOnly)
-                .foregroundStyle(selectedTint.opacity(0.78))
+                .frame(minWidth: PrismediaLayout.minimumHitTarget, minHeight: PrismediaLayout.minimumHitTarget)
+                .foregroundStyle(PrismediaColor.onMedia.opacity(0.86))
                 .disabled(!controller.canSkipToNext)
         }
 

@@ -127,13 +127,14 @@ public final class MusicPlayerController {
 
     /// Entries queued after the one playing, in play order: the current file's later chapters first.
     public var upNextEntries: [MusicQueueEntry] {
+        guard playsChapters else { return queue.upcomingEntries }
         var entries: [MusicQueueEntry] = []
         if let currentTrack, let currentChapter {
             entries += currentChapters.dropFirst(currentChapter.index + 1)
                 .map { MusicQueueEntry(track: currentTrack, chapter: $0) }
         }
         for track in queue.upNextTracks {
-            let chapters = playsChapters ? MusicChapterSpan.spans(of: track) : []
+            let chapters = MusicChapterSpan.spans(of: track)
             entries +=
                 chapters.isEmpty
                 ? [MusicQueueEntry(track: track, chapter: nil)]
@@ -395,11 +396,11 @@ public final class MusicPlayerController {
         persistState()
     }
 
-    public func skipToUpcomingTrack(id trackID: UUID, startSeconds: Double = 0) {
+    public func skipToUpcomingTrack(id trackID: UUID, startSeconds: Double = 0, occurrenceID: UUID? = nil) {
         reportOutgoingPosition()
         let skippedTrack = currentTrack
         let skippedPosition = elapsedTime
-        guard queue.moveToUpcomingTrack(id: trackID) != nil else { return }
+        guard queue.moveToUpcomingTrack(id: trackID, occurrenceID: occurrenceID) != nil else { return }
         syncRepeatPreferenceFromQueue()
         reportQuickSkipIfNeeded(track: skippedTrack, positionSeconds: skippedPosition)
         elapsedTime = max(0, startSeconds)
@@ -413,7 +414,11 @@ public final class MusicPlayerController {
             skipWithinFile(to: chapter.startSeconds)
             return
         }
-        skipToUpcomingTrack(id: entry.track.id, startSeconds: entry.chapter?.startSeconds ?? 0)
+        skipToUpcomingTrack(
+            id: entry.track.id,
+            startSeconds: entry.chapter?.startSeconds ?? 0,
+            occurrenceID: entry.occurrenceID
+        )
     }
 
     /// Where Previous lands inside the current file from `fileTime`: the chapter playing restarts once
@@ -452,14 +457,73 @@ public final class MusicPlayerController {
         return chapter.startSeconds
     }
 
+    /// Book progress and chapter navigation depend on immutable source order.
+    public var canEditMusicQueue: Bool {
+        !playsChapters && context?.usesMappedProgress != true
+    }
+
+    /// Insert a playable song after the current occurrence, preserving the playhead.
+    public func playNext(_ track: MusicTrack) {
+        enqueue(track, next: true)
+    }
+
+    /// Append a playable song. The first addition prepares a paused queue.
+    public func addToQueue(_ track: MusicTrack) {
+        enqueue(track, next: false)
+    }
+
+    private func enqueue(_ track: MusicTrack, next: Bool) {
+        guard canEditMusicQueue, track.isPlayable else { return }
+        guard currentTrack != nil else {
+            preparePlayback(tracks: [track])
+            return
+        }
+        queue.enqueue(track, next: next)
+        syncRepeatPreferenceFromQueue()
+        queueChanged()
+    }
+
+    /// Replay history immediately, leaving the rest of Up Next in place.
+    public func replay(_ track: MusicTrack) {
+        guard canEditMusicQueue, track.isPlayable, currentTrack != nil else { return }
+        queue.enqueue(track, next: true)
+        skipToNext()
+    }
+
+    /// Remove pending songs and reject late library batches without interrupting playback.
+    public func clearUpcomingTracks() {
+        guard canEditMusicQueue, currentTrack != nil else { return }
+        // Invalidate any library expansion still arriving in the background.
+        activeQueueID = UUID()
+        queue.clearUpcomingTracks()
+        queueChanged()
+    }
+
+    /// Remove only the selected upcoming occurrence. Stale entries have no effect.
+    public func removeUpcomingEntry(_ entry: MusicQueueEntry) {
+        guard canEditMusicQueue, queue.removeUpcomingEntry(entry) else { return }
+        queueChanged()
+    }
+
+    /// Move an upcoming occurrence by a signed number of rows within Up Next.
+    public func moveUpcomingEntry(_ entry: MusicQueueEntry, by offset: Int) {
+        guard canEditMusicQueue, queue.moveUpcomingEntry(entry, by: offset) else { return }
+        queueChanged()
+    }
+
+    private func queueChanged() {
+        publishNowPlayingState()
+        persistState()
+    }
+
     public func moveUpcomingTrack(id trackID: UUID, before destinationID: UUID) {
-        guard queue.moveUpcomingTrack(id: trackID, before: destinationID) else { return }
+        guard canEditMusicQueue, queue.moveUpcomingTrack(id: trackID, before: destinationID) else { return }
         publishNowPlayingState()
         persistState()
     }
 
     public func moveUpcomingTrack(id trackID: UUID, after destinationID: UUID) {
-        guard queue.moveUpcomingTrack(id: trackID, after: destinationID) else { return }
+        guard canEditMusicQueue, queue.moveUpcomingTrack(id: trackID, after: destinationID) else { return }
         publishNowPlayingState()
         persistState()
     }

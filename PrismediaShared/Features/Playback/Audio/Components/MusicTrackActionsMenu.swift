@@ -2,6 +2,7 @@
     import SwiftUI
 
     struct MusicTrackActionsMenu: View {
+        @Environment(MusicPlayerController.self) private var controller
         let track: MusicTrack
         let onNavigate: (EntityLink) -> Void
         let onAddToCollection: (() -> Void)?
@@ -29,6 +30,12 @@
             Menu {
                 if let onShuffle {
                     Button("Shuffle from Here", systemImage: "shuffle", action: onShuffle)
+                    if controller.canEditMusicQueue, track.isPlayable {
+                        if controller.currentTrack != nil {
+                            Button("Play Next", systemImage: "text.insert") { controller.playNext(track) }
+                        }
+                        Button("Add to Queue", systemImage: "text.append") { controller.addToQueue(track) }
+                    }
                     Button("Track Details", systemImage: "music.note") {
                         onNavigate(EntityLink(entityID: track.id, kind: .audioTrack))
                     }
@@ -76,7 +83,7 @@
             }
             .buttonStyle(.plain)
             .accessibilityLabel("More actions for \(track.title)")
-            .accessibilityHint("Shows collection and library navigation actions")
+            .accessibilityHint("Shows available playback and library actions")
             .accessibilityIdentifier("music.track-actions")
         }
     }
@@ -90,6 +97,7 @@
                 onShowNowPlaying: {},
                 onHidePlayer: {}
             )
+            .environment(MusicPreviewData.controller())
             .padding()
             .background(PrismediaBackdrop())
         }

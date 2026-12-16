@@ -7,6 +7,7 @@
         @Environment(\.videoPlaybackSession) private var videoSession
         @Environment(\.scenePhase) private var scenePhase
         @State private var controller: MusicPlayerController?
+        @State private var showsPlayer = false
         let client: PrismediaAPIClient
 
         func body(content: Content) -> some View {
@@ -19,6 +20,12 @@
                                 transport(controller, track: track)
                             }
                         }
+                        .fullScreenCover(isPresented: $showsPlayer) {
+                            TVMusicNowPlayingView(player: controller)
+                        }
+                        .onChange(of: controller.currentTrack == nil) { _, stopped in
+                            if stopped { showsPlayer = false }
+                        }
                         .onChange(of: videoSession?.activeController != nil) { _, active in
                             if active { controller.clearPlayback() }
                         }
@@ -30,6 +37,7 @@
                 }
             }
             .onChange(of: client.accessToken, initial: true) { _, _ in
+                showsPlayer = false
                 controller?.discardPlaybackState()
                 controller = makeController()
             }
@@ -64,14 +72,29 @@
 
         private func transport(_ player: MusicPlayerController, track: MusicTrack) -> some View {
             HStack(spacing: PrismediaSpacing.extraExtraLarge) {
-                Image(systemName: player.queue.isShuffled ? "shuffle" : "music.note")
-                VStack(alignment: .leading) {
-                    Text(track.title).font(.headline)
-                    if let subtitle = player.errorMessage ?? track.artist ?? track.album {
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                Button {
+                    showsPlayer = true
+                } label: {
+                    HStack(spacing: PrismediaSpacing.large) {
+                        RemotePosterImage(path: track.artworkPath, fallbackSeed: track.title, systemImage: "music.note")
+                            .frame(width: 72, height: 72)
+                            .clipShape(.rect(cornerRadius: PrismediaRadius.control))
+                        VStack(alignment: .leading) {
+                            Text(track.title).font(.headline)
+                            if let subtitle = player.errorMessage ?? track.artist ?? track.album {
+                                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if player.queue.isShuffled { Image(systemName: "shuffle") }
+                        Label("Now Playing", systemImage: "list.bullet")
+                            .labelStyle(.titleAndIcon)
+                            .font(.callout)
                     }
+                    .contentShape(.rect)
                 }
-                Spacer()
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("tv.music.now-playing")
                 Text(MusicPresentation.clockTime(player.elapsedTime))
                     .font(.callout.monospacedDigit())
                 Button("Previous", systemImage: "backward.fill", action: player.skipToPrevious)

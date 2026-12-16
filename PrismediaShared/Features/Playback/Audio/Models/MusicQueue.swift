@@ -10,7 +10,8 @@ public struct MusicQueue: Equatable, Sendable {
     public private(set) var isShuffled = false
     public private(set) var history: [MusicQueueHistoryEntry] = []
 
-    private var order: [Int]
+    private(set) var order: [Int]
+    private var occurrenceIDs: [UUID]
     private var nextHistorySequence: UInt64 = 0
 
     public init(
@@ -20,6 +21,7 @@ public struct MusicQueue: Equatable, Sendable {
     ) {
         let playableTracks = tracks.filter(\.isPlayable)
         self.tracks = playableTracks
+        occurrenceIDs = playableTracks.map { _ in UUID() }
         order = Array(playableTracks.indices)
         position =
             trackID
@@ -32,28 +34,36 @@ public struct MusicQueue: Equatable, Sendable {
 
     public init(restoration: MusicPlaybackRestoration) {
         let restoredTracks = restoration.tracks.filter(\.isPlayable)
-        var indexesByID: [UUID: Int] = [:]
-        for (index, track) in restoredTracks.enumerated() where indexesByID[track.id] == nil {
-            indexesByID[track.id] = index
-        }
-        var seen = Set<Int>()
-        var restoredOrder: [Int]
+        let restoredOrder: [Int]
         if restoration.context?.preservesQueueOrder == true {
             restoredOrder = Array(restoredTracks.indices)
+        } else if let indexes = restoration.playbackOrder,
+            restoredTracks.count == restoration.tracks.count,
+            indexes.count == restoration.orderedTrackIDs.count,
+            Set(indexes).count == indexes.count,
+            zip(indexes, restoration.orderedTrackIDs).allSatisfy({ index, id in
+                restoredTracks.indices.contains(index) && restoredTracks[index].id == id
+            })
+        {
+            restoredOrder = indexes
         } else {
-            restoredOrder = restoration.orderedTrackIDs.compactMap { id in
-                guard let index = indexesByID[id], seen.insert(index).inserted else { return nil }
-                return index
-            }
-            restoredOrder += restoredTracks.indices.filter { seen.insert($0).inserted }
+            // Older snapshots identify songs only by media ID.
+            var indexesByID = Dictionary(grouping: restoredTracks.indices.reversed()) { restoredTracks[$0].id }
+            let matched = restoration.orderedTrackIDs.compactMap { indexesByID[$0]?.popLast() }
+            let seen = Set(matched)
+            restoredOrder = matched + restoredTracks.indices.filter { !seen.contains($0) }
         }
-        let restoredPosition =
-            restoration.currentTrackID
-            .flatMap { currentID in
-                restoredOrder.firstIndex { restoredTracks[$0].id == currentID }
-            }
-            ?? (restoredOrder.isEmpty ? -1 : 0)
+        let restoredPosition: Int
+        if let index = restoration.playbackPosition, restoredOrder.indices.contains(index),
+            restoredTracks[restoredOrder[index]].id == restoration.currentTrackID
+        {
+            restoredPosition = index
+        } else {
+            restoredPosition = restoredOrder.firstIndex { restoredTracks[$0].id == restoration.currentTrackID }
+                ?? (restoredOrder.isEmpty ? -1 : 0)
+        }
         tracks = restoredTracks
+        occurrenceIDs = restoredTracks.map { _ in UUID() }
         order = restoredOrder
         position = restoredPosition
         repeatMode = restoration.repeatMode
@@ -134,7 +144,8 @@ public struct MusicQueue: Equatable, Sendable {
         promoteRepeatOneToAll()
 
         if let previous = history.popLast(),
-            let previousTrackIndex = tracks.firstIndex(where: { $0.id == previous.track.id })
+            let previousTrackIndex = order.prefix(position).last(where: { tracks[$0].id == previous.track.id })
+                ?? tracks.firstIndex(where: { $0.id == previous.track.id })
         {
             if let previousPosition = order.firstIndex(of: previousTrackIndex) {
                 position = previousPosition
@@ -188,13 +199,15 @@ public struct MusicQueue: Equatable, Sendable {
         _ enabled: Bool,
         using generator: inout R
     ) {
-        guard enabled != isShuffled, let currentTrack else { return }
-        guard let currentNaturalIndex = tracks.firstIndex(where: { $0.id == currentTrack.id }) else { return }
+        guard enabled != isShuffled, order.indices.contains(position) else { return }
+        let currentNaturalIndex = order[position]
 
         if enabled {
-            let playedTrackIDs = Set(history.map(\.track.id))
+            // History can contain another copy of a song explicitly queued again.
+            let playedIDs = Set(history.map(\.track.id))
+            let playedIndexes = Set(order.prefix(position).filter { playedIDs.contains(tracks[$0].id) })
             var remaining = tracks.indices.filter {
-                $0 != currentNaturalIndex && !playedTrackIDs.contains(tracks[$0].id)
+                $0 != currentNaturalIndex && !playedIndexes.contains($0)
             }
             remaining.shuffle(using: &generator)
             order = [currentNaturalIndex] + remaining
@@ -215,7 +228,64 @@ public struct MusicQueue: Equatable, Sendable {
 
         let firstNewIndex = tracks.count
         tracks += uniqueTracks
+        occurrenceIDs += uniqueTracks.map { _ in UUID() }
         order += firstNewIndex..<tracks.count
+    }
+
+    var upcomingEntries: [MusicQueueEntry] {
+        order.dropFirst(position + 1).map {
+            MusicQueueEntry(track: tracks[$0], chapter: nil, occurrenceID: occurrenceIDs[$0])
+        }
+    }
+
+    /// Explicit additions allow repeats, unlike background library expansion.
+    mutating func enqueue(_ track: MusicTrack, next: Bool) {
+        guard track.isPlayable, currentTrack != nil else { return }
+        promoteRepeatOneToAll()
+        // Play Next belongs after the current occurrence in both orders. Otherwise
+        // turning shuffle off during the insertion would discard the rest of the album.
+        let slot = next ? order[position] + 1 : tracks.count
+        if slot < tracks.count {
+            for index in order.indices where order[index] >= slot { order[index] += 1 }
+        }
+        order.insert(slot, at: next ? position + 1 : order.count)
+        tracks.insert(track, at: slot)
+        occurrenceIDs.insert(UUID(), at: slot)
+    }
+
+    private func upcomingIndex(of entry: MusicQueueEntry) -> Int? {
+        order.indices.dropFirst(position + 1).first {
+            occurrenceIDs[order[$0]] == entry.occurrenceID
+        }
+    }
+
+    mutating func moveUpcomingEntry(_ entry: MusicQueueEntry, by offset: Int) -> Bool {
+        guard let source = upcomingIndex(of: entry),
+            offset >= position + 1 - source, offset < order.count - source, offset != 0
+        else { return false }
+        let index = order.remove(at: source)
+        order.insert(index, at: source + offset)
+        return true
+    }
+
+    mutating func removeUpcomingEntry(_ entry: MusicQueueEntry) -> Bool {
+        guard let index = upcomingIndex(of: entry) else { return false }
+        removeTracks(at: [order[index]])
+        return true
+    }
+
+    mutating func clearUpcomingTracks() {
+        removeTracks(at: Set(order.dropFirst(position + 1)))
+    }
+
+    /// Also update natural order so a later shuffle change cannot resurrect removed songs.
+    private mutating func removeTracks(at removed: Set<Int>) {
+        guard !removed.isEmpty else { return }
+        let retained = tracks.indices.filter { !removed.contains($0) }
+        let indexes = Dictionary(uniqueKeysWithValues: zip(retained, retained.indices))
+        order = order.compactMap { indexes[$0] }
+        tracks = retained.map { tracks[$0] }
+        occurrenceIDs = retained.map { occurrenceIDs[$0] }
     }
 
     public mutating func recordCurrentTrackInHistory() {
@@ -227,10 +297,11 @@ public struct MusicQueue: Equatable, Sendable {
     }
 
     @discardableResult
-    public mutating func moveToUpcomingTrack(id trackID: UUID) -> MusicTrack? {
+    public mutating func moveToUpcomingTrack(id trackID: UUID, occurrenceID: UUID? = nil) -> MusicTrack? {
         guard
             let destination = order.indices.first(where: { index in
                 index > position && tracks[order[index]].id == trackID
+                    && (occurrenceID == nil || occurrenceIDs[order[index]] == occurrenceID)
             })
         else { return nil }
 

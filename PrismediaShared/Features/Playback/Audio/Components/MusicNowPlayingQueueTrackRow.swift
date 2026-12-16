@@ -2,9 +2,11 @@
     import SwiftUI
 
     struct MusicNowPlayingQueueTrackRow: View {
+        @Environment(\.dynamicTypeSize) private var textSize
         let track: MusicTrack
         /// Title shown for the row: a chapter's, else the file's.
         var title: String?
+        var showsDuration = true
 
         var body: some View {
             HStack(spacing: PrismediaSpacing.medium) {
@@ -12,21 +14,34 @@
                     track: track,
                     cornerRadius: PrismediaRadius.badge
                 )
-                .frame(width: 44, height: 44)
+                .frame(width: PrismediaLayout.minimumHitTarget, height: PrismediaLayout.minimumHitTarget)
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
                     Text(title ?? track.title)
-                        .font(.body)
-                        .lineLimit(1)
+                        .font(.body.weight(.medium))
                     Text(MusicPresentation.artist(track.artist))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    if textSize.isAccessibilitySize { duration }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
+                if !textSize.isAccessibilitySize { duration }
             }
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .padding(.vertical, PrismediaSpacing.extraSmall)
+            .frame(maxWidth: .infinity, minHeight: PrismediaLayout.minimumHitTarget, alignment: .leading)
             .accessibilityElement(children: .combine)
+        }
+
+        @ViewBuilder
+        private var duration: some View {
+            if showsDuration, let seconds = track.duration, seconds.isFinite, seconds > 0 {
+                Text(MusicPresentation.clockTime(seconds))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
         }
     }
 

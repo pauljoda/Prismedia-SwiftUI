@@ -155,9 +155,11 @@
                         artworkNamespace: artworkNamespace
                     )
                     .allowsHitTesting(presentation == .queue)
+                    .accessibilityHidden(presentation != .queue)
 
                     playerView(track, isActive: presentation == .player)
                         .allowsHitTesting(presentation == .player)
+                        .accessibilityHidden(presentation != .player)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .layoutPriority(1)
@@ -217,7 +219,7 @@
                     onToggleQueue: toggleQueue
                 )
                 .padding(.top, PrismediaSpacing.small)
-                .padding(.horizontal, PrismediaSpacing.extraLarge)
+                .padding(.horizontal, PrismediaSpacing.section)
                 .padding(.bottom, PrismediaSpacing.medium)
             }
         }

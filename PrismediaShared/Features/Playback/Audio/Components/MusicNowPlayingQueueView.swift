@@ -3,6 +3,7 @@
 
     struct MusicNowPlayingQueueView: View {
         @Environment(MusicPlayerController.self) private var controller
+        @State private var confirmsClearHistory = false
         @State private var historyPullIsArmed = false
         @State private var currentQueuePullIsArmed = false
 
@@ -68,7 +69,7 @@
         }
 
         private var currentQueuePage: some View {
-            VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
+            VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
                 if !isBesidePlayer {
                     MusicNowPlayingCurrentTrackView(
                         track: currentTrack,
@@ -88,7 +89,7 @@
                 ScrollView {
                     MusicNowPlayingUpNextSection(
                         entries: controller.upNextEntries,
-                        contextTitle: controller.context?.playbackOwnerTitle ?? currentTrack.album,
+                        contextTitle: controller.context?.playbackOwnerTitle,
                         onShowHistory: upNextHistoryAction,
                         onSelect: controller.skipToUpcomingEntry
                     )
@@ -157,17 +158,26 @@
 
                 Spacer()
 
-                Button("Now Playing", action: showCurrent)
+                Button("Up Next", action: showCurrent)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("music.queue.show-current")
 
-                Button("Clear", action: clearHistory)
+                Button("Clear History", systemImage: "trash") { confirmsClearHistory = true }
+                    .labelStyle(.iconOnly)
+                    .frame(width: PrismediaLayout.minimumHitTarget, height: PrismediaLayout.minimumHitTarget)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("music.queue.clear-history")
+                    .confirmationDialog(
+                        "Clear listening history?",
+                        isPresented: $confirmsClearHistory,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Clear History", role: .destructive, action: clearHistory)
+                    }
             }
             .padding(.horizontal, PrismediaSpacing.section)
         }

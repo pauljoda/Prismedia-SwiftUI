@@ -120,6 +120,16 @@
                                         .contentShape(.rect)
                                     }
                                     .contextMenu {
+                                        if player.canEditMusicQueue {
+                                            if player.currentTrack != nil {
+                                                Button("Play Next", systemImage: "text.insert") {
+                                                    player.playNext(track)
+                                                }
+                                            }
+                                            Button("Add to Queue", systemImage: "text.append") {
+                                                player.addToQueue(track)
+                                            }
+                                        }
                                         Button("Shuffle from Here", systemImage: "shuffle") {
                                             player.playMusicDetail(selectedTrackID ?? detail.id, tracks: tracks, startingAt: track.id, queueMode: .shuffled)
                                         }

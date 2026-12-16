@@ -2,6 +2,9 @@
     import SwiftUI
 
     struct MusicNowPlayingPlayerView: View {
+        #if os(iOS)
+            @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+        #endif
         let track: MusicTrack
         /// Title of the entry playing: its chapter, else the file.
         let title: String
@@ -42,37 +45,33 @@
             VStack(spacing: PrismediaSpacing.extraExtraLarge) {
                 // The artwork takes no gestures, so a swipe down from it dismisses Now
                 // Playing. The control bar's queue button shows the queue.
-                GeometryReader { geometry in
-                    let artworkSize = fittedArtworkSize(in: geometry.size)
-
-                    Color.clear
-                        .frame(width: artworkSize.width, height: artworkSize.height)
-                        .overlay {
-                            if isActive {
-                                MusicNowPlayingArtwork(
-                                    track: track,
-                                    aspectRatio: artworkAspectRatio,
-                                    fallbackSeed: artworkFallbackSeed,
-                                    systemImage: artworkSystemImage
-                                )
-                                .matchedGeometryEffect(
-                                    id: "music.now-playing.artwork.\(track.id.uuidString)",
-                                    in: artworkNamespace,
-                                    properties: .frame,
-                                    anchor: .center,
-                                    isSource: artworkIsSource
-                                )
-                                .zIndex(1)
-                                .shadow(color: .black.opacity(0.4), radius: 24, y: 16)
-                            }
+                Color.clear
+                    .aspectRatio(artworkAspectRatio, contentMode: .fit)
+                    .overlay {
+                        if isActive {
+                            MusicNowPlayingArtwork(
+                                track: track,
+                                aspectRatio: artworkAspectRatio,
+                                fallbackSeed: artworkFallbackSeed,
+                                systemImage: artworkSystemImage
+                            )
+                            .matchedGeometryEffect(
+                                id: "music.now-playing.artwork.\(track.id.uuidString)",
+                                in: artworkNamespace,
+                                properties: .frame,
+                                anchor: .center,
+                                isSource: artworkIsSource
+                            )
+                            .zIndex(1)
+                            .shadow(color: .black.opacity(0.4), radius: 24, y: 16)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .layoutPriority(1)
-                .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, PrismediaSpacing.section)
+                    .frame(maxWidth: .infinity, maxHeight: artworkContainerHeight)
+                    .accessibilityHidden(true)
 
                 metadata
+                    .layoutPriority(1)
                     .opacity(isActive ? 1 : 0)
                     .padding(.bottom, PrismediaSpacing.small)
             }
@@ -83,14 +82,15 @@
             HStack(spacing: PrismediaSpacing.medium) {
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                     Text(title)
-                        .font(.title3.bold())
-                        .lineLimit(1)
-                    Text([track.album, track.artist].compactMap { $0 }.joined(separator: " — "))
-                        .font(.body)
-                        .foregroundStyle(PrismediaColor.onMedia.opacity(0.68))
-                        .lineLimit(1)
+                        .font(.title2.bold())
+                    let subtitle = [track.artist, track.album].compactMap { $0 }.joined(separator: " · ")
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.body)
+                            .foregroundStyle(PrismediaColor.onMedia.opacity(0.76))
+                    }
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 MusicTrackActionsMenu(
                     track: track,
                     onNavigate: onNavigate,
@@ -101,12 +101,14 @@
             .padding(.horizontal, PrismediaSpacing.section)
         }
 
-        private func fittedArtworkSize(in availableSize: CGSize) -> CGSize {
-            let horizontalInset = PrismediaSpacing.section * 2
-            let availableWidth = max(1, availableSize.width - horizontalInset)
-            let maximumWidth = artworkAspectRatio < 1 ? min(availableWidth * 0.7, 300) : 520
-            let width = max(1, min(availableWidth, maximumWidth, availableSize.height * artworkAspectRatio))
-            return CGSize(width: width, height: width / artworkAspectRatio)
+        // With a dedicated pane, center the cover and its title as one group.
+        // Compact players keep the title beside the timeline.
+        private var artworkContainerHeight: CGFloat? {
+            #if os(iOS)
+                horizontalSizeClass == .regular ? nil : .infinity
+            #else
+                .infinity
+            #endif
         }
     }
 

@@ -3,6 +3,9 @@ import Foundation
 public struct MusicPlaybackRestoration: Codable, Equatable, Sendable {
     public let tracks: [MusicTrack]
     public let orderedTrackIDs: [UUID]
+    /// Natural indexes preserve repeated songs and intentionally excluded tracks across launches.
+    let playbackOrder: [Int]?
+    let playbackPosition: Int?
     public let currentTrackID: UUID?
     public let repeatMode: MusicRepeatMode
     public let isShuffled: Bool
@@ -20,7 +23,9 @@ public struct MusicPlaybackRestoration: Codable, Equatable, Sendable {
         elapsedTime: Double,
         context: MusicPlaybackContext? = nil,
         mappedProgressCompleted: Bool? = nil,
-        history: [MusicQueueHistoryEntry]? = nil
+        history: [MusicQueueHistoryEntry]? = nil,
+        playbackOrder: [Int]? = nil,
+        playbackPosition: Int? = nil
     ) {
         self.tracks = tracks
         self.orderedTrackIDs = orderedTrackIDs
@@ -31,6 +36,8 @@ public struct MusicPlaybackRestoration: Codable, Equatable, Sendable {
         self.context = context
         self.mappedProgressCompleted = mappedProgressCompleted
         self.history = history
+        self.playbackOrder = playbackOrder
+        self.playbackPosition = playbackPosition
     }
 
     public init(
@@ -48,7 +55,9 @@ public struct MusicPlaybackRestoration: Codable, Equatable, Sendable {
             elapsedTime: elapsedTime,
             context: context,
             mappedProgressCompleted: mappedProgressCompleted,
-            history: queue.history
+            history: queue.history,
+            playbackOrder: queue.order,
+            playbackPosition: queue.position
         )
     }
 
@@ -67,13 +76,15 @@ public struct MusicPlaybackRestoration: Codable, Equatable, Sendable {
             elapsedTime: checkpoint.elapsedTime,
             context: context,
             mappedProgressCompleted: checkpoint.mappedProgressCompleted,
-            history: history
+            history: history,
+            playbackOrder: playbackOrder,
+            playbackPosition: playbackPosition
         )
     }
 
     private enum CodingKeys: String, CodingKey {
         case tracks, orderedTrackIDs, currentTrackID, repeatMode, isShuffled, elapsedTime
-        case context, mappedProgressCompleted, history
+        case context, mappedProgressCompleted, history, playbackOrder, playbackPosition
         case legacyAudiobookCompleted = "audiobookCompleted"
     }
 
@@ -91,6 +102,8 @@ public struct MusicPlaybackRestoration: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .mappedProgressCompleted
         ) ?? container.decodeIfPresent(Bool.self, forKey: .legacyAudiobookCompleted)
+        playbackOrder = try container.decodeIfPresent([Int].self, forKey: .playbackOrder)
+        playbackPosition = try container.decodeIfPresent(Int.self, forKey: .playbackPosition)
         history = try container.decodeIfPresent([MusicQueueHistoryEntry].self, forKey: .history)
     }
 
@@ -104,6 +117,8 @@ public struct MusicPlaybackRestoration: Codable, Equatable, Sendable {
         try container.encode(elapsedTime, forKey: .elapsedTime)
         try container.encodeIfPresent(context, forKey: .context)
         try container.encodeIfPresent(mappedProgressCompleted, forKey: .mappedProgressCompleted)
+        try container.encodeIfPresent(playbackOrder, forKey: .playbackOrder)
+        try container.encodeIfPresent(playbackPosition, forKey: .playbackPosition)
         try container.encodeIfPresent(history, forKey: .history)
     }
 }

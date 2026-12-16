@@ -6,8 +6,11 @@ public struct MusicQueueEntry: Identifiable, Equatable, Sendable {
     /// The chapter this entry plays, or nil when the file plays whole.
     public let chapter: MusicChapterSpan?
 
+    /// A manual repeat of a song is a distinct queue item.
+    let occurrenceID: UUID?
+
     public var id: String {
-        "\(track.id.uuidString):\(chapter?.markerID.uuidString ?? "whole")"
+        "\((occurrenceID ?? track.id).uuidString):\(chapter?.markerID.uuidString ?? "whole")"
     }
 
     /// Title of the entry: its chapter, else its file.
@@ -15,8 +18,9 @@ public struct MusicQueueEntry: Identifiable, Equatable, Sendable {
         chapter?.title ?? track.title
     }
 
-    public init(track: MusicTrack, chapter: MusicChapterSpan?) {
+    public init(track: MusicTrack, chapter: MusicChapterSpan?, occurrenceID: UUID? = nil) {
         self.track = track
         self.chapter = chapter
+        self.occurrenceID = occurrenceID
     }
 }

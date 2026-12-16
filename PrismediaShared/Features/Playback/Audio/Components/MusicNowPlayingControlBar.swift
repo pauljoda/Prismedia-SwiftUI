@@ -96,6 +96,7 @@
             }
             .buttonBorderShape(.circle)
             .buttonStyle(.glass)
+            .accessibilityValue("\(controller.upNextEntries.count) upcoming")
             .accessibilityLabel(presentation == .queue ? "Show Now Playing" : "Show Queue")
             .accessibilityIdentifier("music.queue-button")
         }

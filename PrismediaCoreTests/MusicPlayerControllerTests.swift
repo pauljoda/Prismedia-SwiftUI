@@ -93,6 +93,106 @@ final class MusicPlayerControllerTests: XCTestCase {
         XCTAssertEqual(Set(controller.queue.upNextTracks), Set(tracks).subtracting([tracks[2]]))
     }
 
+    func testQueueEditsPreservePlaybackAndClearingRejectsLateExpansion() throws {
+        let tracks = (1...4).map { makeTrack(idSuffix: $0) }
+        let engine = AudioPlaybackEngineSpy()
+        let controller = MusicPlayerController(engine: engine, service: MusicPlaybackServiceStub())
+        controller.play(tracks: tracks, queueMode: .shuffled)
+        controller.updatePlaybackProgress(elapsedTime: 35, duration: 180, isAdvancing: true)
+        let current = controller.currentTrack
+        let queueID = controller.currentQueueID
+        let original = controller.upNextEntries
+        let song = try XCTUnwrap(original.first?.track)
+
+        controller.playNext(song)
+        controller.addToQueue(song)
+        let first = try XCTUnwrap(controller.upNextEntries.first)
+        let last = try XCTUnwrap(controller.upNextEntries.last)
+        XCTAssertEqual(controller.upNextEntries.map(\.track), [song] + original.map(\.track) + [song])
+        XCTAssertNotEqual(first.id, last.id)
+        controller.moveUpcomingEntry(last, by: -2)
+        XCTAssertEqual(controller.upNextEntries[2], last)
+        controller.removeUpcomingEntry(first)
+        controller.removeUpcomingEntry(first)
+        XCTAssertEqual(controller.upNextEntries, [original[0], last, original[1], original[2]])
+        controller.clearUpcomingTracks()
+
+        XCTAssertFalse(controller.appendUpcomingTracks(tracks, to: queueID))
+        XCTAssertTrue(controller.upNextEntries.isEmpty)
+        XCTAssertTrue(controller.queue.isShuffled)
+        XCTAssertEqual(controller.currentTrack, current)
+        XCTAssertEqual(controller.elapsedTime, 35)
+        XCTAssertTrue(controller.isPlaying)
+        XCTAssertEqual(engine.loadedURLs.count, 1)
+        XCTAssertEqual(engine.playCallCount, 1)
+        XCTAssertEqual(engine.pauseCallCount, 0)
+        XCTAssertTrue(engine.seekPositions.isEmpty)
+    }
+
+    func testBuildingQueueStartsPausedAndPlayNextKeepsTheAlbumAfterUnshuffle() {
+        let tracks = (1...3).map { makeTrack(idSuffix: $0) }
+        let engine = AudioPlaybackEngineSpy()
+        let controller = MusicPlayerController(engine: engine, service: MusicPlaybackServiceStub())
+        controller.addToQueue(tracks[0])
+        XCTAssertEqual(controller.currentTrack, tracks[0])
+        XCTAssertFalse(controller.isPlaying)
+        XCTAssertEqual(engine.playCallCount, 0)
+        controller.addToQueue(tracks[1])
+        controller.setShuffleEnabled(true)
+        controller.playNext(tracks[2])
+        controller.skipToNext()
+        controller.setShuffleEnabled(false)
+        XCTAssertEqual(controller.currentTrack, tracks[2])
+        XCTAssertEqual(controller.queue.upNextTracks, [tracks[1]])
+    }
+
+    func testSelectedDuplicateSurvivesRestorationAndUnshuffle() throws {
+        let tracks = (1...3).map { makeTrack(idSuffix: $0) }
+        let controller = MusicPlayerController(engine: AudioPlaybackEngineSpy(), service: MusicPlaybackServiceStub())
+        controller.play(tracks: tracks)
+        controller.setShuffleEnabled(true)
+        controller.playNext(tracks[0])
+        controller.addToQueue(tracks[0])
+        controller.addToQueue(tracks[1])
+        let selected = controller.upNextEntries[3]
+        controller.skipToUpcomingEntry(selected)
+        XCTAssertEqual(controller.queue.position, 4)
+        XCTAssertEqual(controller.queue.upNextTracks, [tracks[1]])
+
+        let snapshot = MusicPlaybackRestoration(queue: controller.queue, elapsedTime: 17)
+        let data = try JSONEncoder().encode(snapshot)
+        var restored = MusicQueue(restoration: try JSONDecoder().decode(MusicPlaybackRestoration.self, from: data))
+        XCTAssertEqual(restored.position, 4)
+        XCTAssertEqual(restored.orderedTracks, controller.queue.orderedTracks)
+        restored.setShuffled(false)
+        XCTAssertEqual(restored.currentTrack, tracks[0])
+        XCTAssertEqual(restored.upNextTracks, [tracks[1]])
+    }
+
+    func testHistoryReplayPreservesUpcomingAndBookQueuesRejectMusicEdits() throws {
+        let tracks = (1...3).map { makeTrack(idSuffix: $0) }
+        let controller = MusicPlayerController(engine: AudioPlaybackEngineSpy(), service: MusicPlaybackServiceStub())
+        controller.play(tracks: tracks)
+        controller.skipToNext()
+        let historyTrack = try XCTUnwrap(controller.queue.history.last?.track)
+        controller.replay(historyTrack)
+        XCTAssertEqual(controller.currentTrack, tracks[0])
+        XCTAssertEqual(controller.queue.upNextTracks, [tracks[2]])
+        XCTAssertEqual(controller.queue.history.map(\.track), [tracks[0], tracks[1]])
+
+        controller.play(tracks: tracks, context: MusicPlaybackContext(preservesQueueOrder: true))
+        let original = controller.queue
+        let entry = try XCTUnwrap(controller.upNextEntries.first)
+        XCTAssertFalse(controller.canEditMusicQueue)
+        controller.addToQueue(historyTrack)
+        controller.playNext(historyTrack)
+        controller.replay(historyTrack)
+        controller.removeUpcomingEntry(entry)
+        controller.moveUpcomingEntry(entry, by: 1)
+        controller.clearUpcomingTracks()
+        XCTAssertEqual(controller.queue, original)
+    }
+
     func testPreparingShuffledQueueDefersPlaybackUntilResume() {
         let tracks = (1...12).map { makeTrack(idSuffix: $0) }
         let engine = AudioPlaybackEngineSpy()

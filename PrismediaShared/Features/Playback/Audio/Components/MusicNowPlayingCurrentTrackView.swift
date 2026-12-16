@@ -41,7 +41,7 @@
         var body: some View {
             VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
                 HStack {
-                    Text("Currently Playing")
+                    Text("Now Playing")
                         .font(.title3.bold())
                         .accessibilityIdentifier("music.queue.current")
 
@@ -50,7 +50,7 @@
                     if hasHistory {
                         Button("History", action: onShowHistory)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .frame(minHeight: PrismediaLayout.minimumHitTarget)
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("music.queue.show-history")
                     }
@@ -61,7 +61,7 @@
                 HStack(spacing: PrismediaSpacing.medium) {
                     Button(action: onShowPlayer) {
                         Color.clear
-                            .frame(width: 78, height: 78)
+                            .frame(width: PrismediaSpacing.section * 2, height: PrismediaSpacing.section * 2)
                             .overlay {
                                 if showsContent {
                                     MusicNowPlayingArtwork(
@@ -89,11 +89,9 @@
                     VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                         Text(title)
                             .font(.headline)
-                            .lineLimit(2)
                         Text(MusicPresentation.artist(track.artist))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
                     }
                     .opacity(showsContent ? 1 : 0)
                     Spacer(minLength: 0)
