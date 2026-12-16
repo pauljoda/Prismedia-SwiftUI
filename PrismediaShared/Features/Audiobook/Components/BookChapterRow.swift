@@ -8,6 +8,7 @@ struct BookChapterRow: View {
 
     let chapter: BookChapterMapping
     let number: Int
+    var numberDigits = 2
     let progressLabel: String?
     let onRead: () -> Void
     let onListen: () -> Void
@@ -15,42 +16,30 @@ struct BookChapterRow: View {
     let onCombined: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: PrismediaSpacing.small))
-                : AnyLayout(HStackLayout(spacing: PrismediaSpacing.medium))
-            layout {
-                Text(number, format: .number.precision(.integerLength(2)))
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: PrismediaSpacing.small))
+            : AnyLayout(HStackLayout(spacing: PrismediaSpacing.small))
+        layout {
+            HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.medium) {
+                Text(number, format: .number.grouping(.never).precision(.integerLength(numberDigits)))
                     .font(.caption.monospacedDigit().weight(.semibold))
                     .foregroundStyle(artworkSecondaryText)
+                    .fixedSize()
 
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                     Text(chapter.title)
                         .font(.body.weight(.medium))
                         .foregroundStyle(PrismediaColor.textPrimary)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     currentProgress
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                if chapter.readTarget == nil, chapter.audioTrack != nil {
-                    PrismediaButton(
-                        chapter.listeningResume == nil ? "Listen" : "Resume", systemImage: "headphones", action: onListen
-                    )
-                } else if chapter.audioTrack == nil, chapter.readTarget != nil {
-                    PrismediaButton(
-                        chapter.readingResume == nil ? "Read" : "Resume", systemImage: "book.pages", action: onRead
-                    )
-                }
             }
-            if chapter.readTarget != nil, chapter.audioTrack != nil {
-                actionButtons
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            }
+            actionButtons.fixedSize()
         }
-        .padding(.vertical, PrismediaSpacing.medium)
+        .padding(.vertical, PrismediaSpacing.small)
         .padding(.horizontal, PrismediaSpacing.large)
-        .padding(.leading, CGFloat(min(chapter.depth, 3)) * PrismediaSpacing.medium)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             if chapter.isCurrentProgress {
@@ -94,7 +83,7 @@ struct BookChapterRow: View {
             }
             if let onCombined, case .some(.epub) = chapter.readTarget, chapter.audioTrack != nil {
                 actionButton(
-                    title: "Combined",
+                    title: "Read and Listen",
                     systemImage: "square.2.layers.3d",
                     hint: "Opens this chapter and starts its companion audiobook chapter",
                     action: onCombined
@@ -109,18 +98,13 @@ struct BookChapterRow: View {
         hint: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .frame(
-            minWidth: PrismediaLayout.minimumHitTarget,
-            minHeight: PrismediaLayout.minimumHitTarget
-        )
-        .contentShape(.rect)
-        .accessibilityLabel(title)
-        .accessibilityHint(hint)
+        PrismediaButton(title, systemImage: systemImage, form: .compactIcon, action: action)
+            .frame(
+                minWidth: PrismediaLayout.minimumHitTarget,
+                minHeight: PrismediaLayout.minimumHitTarget
+            )
+            .contentShape(.rect)
+            .accessibilityHint(hint)
     }
 }
 

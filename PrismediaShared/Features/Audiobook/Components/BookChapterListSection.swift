@@ -108,10 +108,13 @@ struct BookChapterListSection: View {
                 // Laid out eagerly: a lazy stack nested in the page's scroll view re-estimates
                 // its height as rows load and unload, and every change snaps the page to the top.
                 VStack(spacing: 0) {
+                    // Use the same monospaced column for every row, including nested TOC entries.
+                    let digits = max(2, String((chapters.map(\.order).max() ?? 0) + 1).count)
                     ForEach(chapters) { chapter in
                         BookChapterRow(
                             chapter: chapter,
                             number: chapter.order + 1,
+                            numberDigits: digits,
                             progressLabel: progressLabel,
                             onRead: { onRead(chapter) },
                             onListen: { onListen(chapter) },
