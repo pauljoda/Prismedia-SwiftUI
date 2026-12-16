@@ -148,7 +148,8 @@ extension EntityDetailView {
             return [
                 EntityDetailAction(
                     id: .play,
-                    title: detail.kind == .videoEpisode && detail.capability(EntityConsumptionCapability.self)?.completedAt != nil
+                    title: (detail.kind == .videoEpisode || detail.kind == .movie)
+                        && (resolvedVideoTechnicalDetail ?? detail).capability(EntityConsumptionCapability.self)?.completedAt != nil
                         ? "Play Again" : "Play",
                     systemImage: "play.fill",
                     isSelected: false,
@@ -175,9 +176,15 @@ extension EntityDetailView {
     }
 
     func videoResumeSeconds(for detail: EntityDetail) -> Double {
-        let savedResume = detail.capability(EntityConsumptionCapability.self)?.resumableSeconds ?? 0
-        let resumeSeconds = liveVideoResumeSeconds ?? savedResume
-        return resumeSeconds.isFinite ? max(0, resumeSeconds) : 0
+        if let live = liveVideoResumeSeconds { return live.isFinite ? max(0, live) : 0 }
+        let source = PlayableVideoResolver.movieSource(in: detail, sourceThumbnail: link.sourceThumbnail)
+        let media = source == nil ? detail : resolvedVideoTechnicalDetail
+        if let saved = media?.capability(EntityConsumptionCapability.self) { return saved.resumableSeconds }
+        guard detail.kind == .movie, let thumbnail = source ?? link.sourceThumbnail,
+            thumbnail.id == (source?.id ?? detail.id), !thumbnail.isFinished,
+            let seconds = thumbnail.resumeSeconds, seconds.isFinite
+        else { return 0 }
+        return max(0, seconds)
     }
 
     func loadResolvedVideoTechnicalDetail(for detail: EntityDetail) async {

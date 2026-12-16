@@ -36,7 +36,27 @@ struct EntityDetailPresentation {
 
     var isTelevisionContainer: Bool { detail.kind == .videoSeries || detail.kind == .videoSeason }
 
-    var usesCompactCover: Bool { usesReadingHeader || isTelevisionContainer }
+    var usesCompactCover: Bool { usesReadingHeader || isTelevisionContainer || detail.kind == .movie }
+
+    var movieDuration: Double? {
+        let technical = (mediaDetail ?? detail).capability(EntityTechnicalCapability.self)
+        guard let seconds = AudiobookDurationParser.seconds(from: technical?.duration) ?? mediaThumbnail?.durationSeconds,
+            seconds.isFinite, seconds > 0
+        else { return nil }
+        return seconds
+    }
+
+    var movieMetadata: String {
+        let dates = detail.capability(EntityItemsCapability<EntityDate>.self)?.items ?? []
+        let release = dates.first { $0.type == .release }
+            ?? dates.first { $0.type == .theatricalRelease || $0.type == .premiere }
+        let year = release.flatMap { date -> String? in
+            let prefix = (date.sortableValue ?? date.value).prefix(4)
+            return prefix.count == 4 && Int(prefix) != nil ? String(prefix) : nil
+        }
+        return [year, movieDuration.map(VideoPlaybackPresentation.clockTime)]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
 
     /// Compact reading pages move the primary action from the cover into the progress section.
     var usesReadingHeader: Bool {

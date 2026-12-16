@@ -21,6 +21,30 @@ final class PlayableVideoResolverTests: XCTestCase {
         XCTAssertNil(PlayableVideoResolver.videoID(in: detail))
     }
 
+    func testFilelessMovieUsesOnlyOwnedPlayableChildrenAndHonorsExplicitSelection() throws {
+        let movie = try decodeDetail(kind: "movie", playable: false)
+        func source(parent: UUID, available: Bool = true, seconds: Double = 0) -> EntityThumbnail {
+            EntityThumbnail(
+                id: UUID(), kind: .video, title: "Feature", parentEntityID: parent,
+                parentKind: .movie, hasSourceMedia: available, resumeSeconds: seconds
+            )
+        }
+        let fresh = source(parent: movie.id)
+        let partial = source(parent: movie.id, seconds: 0.5)
+        let unrelated = source(parent: UUID(), seconds: 90)
+        let offline = source(parent: movie.id, available: false, seconds: 20)
+        let owner = EntityDetail(
+            id: movie.id, kind: .movie, title: movie.title, parentEntityID: nil, sortOrder: nil,
+            hasSourceMedia: false, capabilities: [],
+            childrenByKind: [EntityGroup(kind: .video, label: "Videos", entities: [unrelated, offline, fresh, partial], code: nil)],
+            relationships: []
+        )
+        XCTAssertEqual(PlayableVideoResolver.videoID(in: owner), partial.id)
+        XCTAssertEqual(PlayableVideoResolver.videoID(in: owner, sourceThumbnail: fresh), fresh.id)
+        XCTAssertEqual(PlayableVideoResolver.videoID(in: owner, sourceThumbnail: unrelated), partial.id)
+        XCTAssertNil(PlayableVideoResolver.videoID(in: movie, sourceThumbnail: offline))
+    }
+
     func testEpisodeResolvesItselfThroughPlayableVideoCapability() throws {
         let detail = try decodeDetail(kind: "video-episode", playable: true)
 

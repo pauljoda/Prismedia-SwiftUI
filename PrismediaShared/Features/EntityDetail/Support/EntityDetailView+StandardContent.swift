@@ -38,7 +38,7 @@ extension EntityDetailView {
                     await loadBookAlignment(for: detail)
                     await loadResolvedVideoTechnicalDetail(for: detail)
                     if presentation.isTelevisionContainer, videoProgressEpisode != nil {
-                        await refreshContainerProgressIfNeeded(detail)
+                        await refreshVideoProgressIfNeeded(detail)
                     } else {
                         await loadVideoProgress(for: detail)
                     }
@@ -81,10 +81,14 @@ extension EntityDetailView {
                 .accessibilityIdentifier("entity-detail.content")
             }
 
-            fullscreenVideoPlaybackView(
-                detail,
-                ownerLink: playbackOwnerLink
-            )
+            #if os(tvOS)
+                // The movie hero hosts both detail actions and automatic fullscreen playback.
+                if detail.kind != .movie {
+                    fullscreenVideoPlaybackView(detail, ownerLink: playbackOwnerLink)
+                }
+            #else
+                fullscreenVideoPlaybackView(detail, ownerLink: playbackOwnerLink)
+            #endif
         }
         .background {
             if showsPageAtmosphere {
@@ -197,7 +201,11 @@ extension EntityDetailView {
 
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
                     if compactCover(presentation) {
-                        progressCards(detail)
+                        if detail.kind == .movie {
+                            movieActions(detail, presentation: presentation)
+                        } else {
+                            progressCards(detail)
+                        }
                         mainSupplementView(for: detail)
                         EntityDetailIdentityView(
                             presentation: presentation,
@@ -230,6 +238,31 @@ extension EntityDetailView {
                 .padding(.bottom, PrismediaSpacing.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func movieActions(_ detail: EntityDetail, presentation: EntityDetailPresentation) -> some View {
+        let actions = videoPrimaryActions(for: detail)
+        if !actions.isEmpty {
+            VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
+                let resume = videoResumeSeconds(for: detail)
+                if let duration = presentation.movieDuration, resume > 0 {
+                    ProgressView(value: min(resume / duration, 1))
+                        .tint(artworkPalette?.primary.color ?? PrismediaColor.accent)
+                        .accessibilityLabel("Movie progress")
+                }
+                EntityDetailPrimaryActionsView(
+                    actions: actions,
+                    horizontalPadding: 0,
+                    loadingActionID: pendingVideoPlaybackActionID,
+                    isEnabled: isEnabled,
+                    accessibilityHint: accessibilityHint,
+                    onAction: perform,
+                    fillsRow: compactCover(presentation)
+                )
+            }
+            .padding(.horizontal, detailHorizontalPadding)
         }
     }
 
@@ -267,6 +300,11 @@ extension EntityDetailView {
                         previewPath: link.thumbnailPreview?.artworkPath,
                         showsArtwork: showsHeroArtwork
                     ) {
+                        #if os(tvOS)
+                        if detail.kind == .movie {
+                            televisionVideoPlaybackActions(detail, ownerLink: playbackOwnerLink)
+                        }
+                        #else
                         EntityDetailHeroInformationView(
                             presentation: presentation,
                             previewPath: link.thumbnailPreview?.artworkPath,
@@ -283,7 +321,24 @@ extension EntityDetailView {
                             onRatingChange: ratingDidChange,
                             onAction: perform
                         )
+                        #endif
                     }
+                    #if os(iOS)
+                        if horizontalSizeClass == .regular, detail.kind == .movie {
+                            VStack(alignment: .leading, spacing: PrismediaSpacing.extraLarge) {
+                                movieActions(detail, presentation: presentation)
+                                EntityDetailIdentityView(
+                                    presentation: presentation,
+                                    isMutating: state.isMutating,
+                                    canMutate: service.canMutate,
+                                    horizontalPadding: detailHorizontalPadding,
+                                    onRatingChange: ratingDidChange,
+                                    showsTitle: false
+                                )
+                            }
+                            .padding(.top, PrismediaSpacing.extraLarge)
+                        }
+                    #endif
                 },
                 playback: {
                     #if os(macOS)
@@ -292,10 +347,9 @@ extension EntityDetailView {
                             ownerLink: playbackOwnerLink
                         )
                     #else
-                        televisionVideoPlaybackActions(
-                            detail,
-                            ownerLink: playbackOwnerLink
-                        )
+                        if detail.kind != .movie {
+                            televisionVideoPlaybackActions(detail, ownerLink: playbackOwnerLink)
+                        }
                     #endif
                 }
             )

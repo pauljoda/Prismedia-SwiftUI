@@ -54,6 +54,7 @@ struct VideoEntityPlaybackView: View {
     @State private var loadFailed = false
     #if os(tvOS)
         @State private var tvFullscreenPresentation: TVFullscreenPlaybackPresentation?
+        @State private var automaticMovieLaunchID: UUID?
     #endif
     @State private var isAdvancingPlayback = false
     @State private var isFullscreenPresented = false
@@ -123,6 +124,9 @@ struct VideoEntityPlaybackView: View {
                     isFullscreenPresented = true
                     preparation.isFullscreenPresented = true
                     playbackSession?.isFullscreenPresented = true
+                    // UIKit reattaches the presenting view during dismissal. Repeating the
+                    // launch seek here would overwrite the final position with the opening bookmark.
+                    guard !preparation.playRequested else { return }
                 }
                 #if DEBUG
                     if PrismediaUITestBootstrap.startsVideoAutomatically() {
@@ -182,7 +186,12 @@ struct VideoEntityPlaybackView: View {
             }
             .task(id: detail.id) {
                 await resolveVideo()
-                guard presentsFullscreenOnTV, let videoDetail else { return }
+                guard !Task.isCancelled, presentsFullscreenOnTV, let videoDetail else { return }
+                // Dismissing a full-screen cover can make the same hero appear again.
+                if detail.kind == .movie {
+                    guard automaticMovieLaunchID != detail.id else { return }
+                    automaticMovieLaunchID = detail.id
+                }
                 let action = TVPlaybackOptions(
                     resumeSeconds: initialResumeSeconds(in: videoDetail)
                 ).automaticAction
@@ -262,7 +271,8 @@ struct VideoEntityPlaybackView: View {
         private func label(for action: TVPlaybackAction, resumeSeconds: Double) -> String {
             switch action {
             case .resume: "Resume \(playbackTimestamp(resumeSeconds))"
-            case .play: detail.kind == .videoEpisode && videoDetail?.capability(EntityConsumptionCapability.self)?.completedAt != nil
+            case .play: (detail.kind == .videoEpisode || detail.kind == .movie)
+                && videoDetail?.capability(EntityConsumptionCapability.self)?.completedAt != nil
                 ? "Play Again" : "Play"
             case .playFromBeginning: "Start Over"
             }

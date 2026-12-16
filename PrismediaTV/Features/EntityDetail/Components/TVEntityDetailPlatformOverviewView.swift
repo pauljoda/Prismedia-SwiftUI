@@ -36,6 +36,12 @@
                         .foregroundStyle(PrismediaColor.textPrimary)
                         .lineLimit(2)
 
+                    if presentation.detail.kind == .movie, !presentation.movieMetadata.isEmpty {
+                        Text(presentation.movieMetadata)
+                            .font(.body.monospacedDigit())
+                            .foregroundStyle(PrismediaColor.textSecondary)
+                    }
+
                     if !presentation.mediaBadges.isEmpty {
                         EntityDetailMediaChipsView(badges: presentation.mediaBadges)
                     }
@@ -45,9 +51,12 @@
                             .font(.title3)
                             .foregroundStyle(PrismediaColor.onMedia.opacity(0.88))
                             .lineSpacing(6)
-                            .lineLimit(6)
+                            .lineLimit(presentation.detail.kind == .movie ? 3 : 6)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("entity-detail.summary")
+                    }
+                    if presentation.detail.kind == .movie {
+                        defaultOverview()
                     }
                 }
                 .frame(maxWidth: 960, alignment: .topLeading)

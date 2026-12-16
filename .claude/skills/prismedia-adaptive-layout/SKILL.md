@@ -277,10 +277,16 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
    The display UUIDs change on every `simctl io <udid> enumerate`, so look
    them up each time: the 2007 × 2853 port is the inner display and
    1398 × 2034 the outer. A tiny all-black capture means that display is off.
-4. Poses (closed, book-fold, flat, rotate) are buttons under the device in
-   Xcode 27.1's Device Hub. Clicks from outside don't land there, so ask the
-   user to switch poses. Taps don't land reliably on the inner display either;
-   use the launch environment to reach a screen.
+4. In Device Hub, select the test Duo and use Computer Use to click the
+   buttons below the device by their visible positions. The right-hand group
+   has Rotate, Closed, Partially Open and Open. Capture a fresh screenshot
+   after each change. The accessibility action can succeed without moving
+   the hinge. Click the visible control on the simulator screen if a tap on
+   an accessibility target misses the inner display.
+5. Check that playback stays visible above the synopsis on the open display.
+   Rotate a partially open Duo to check tabletop contrast with the system in
+   light mode. The separate fullscreen host needs the app's dark appearance.
+   Compare the time shown before exiting with the bookmark on return.
 
 Check every changed screen closed, open flat, open in portrait and
 book-folded.

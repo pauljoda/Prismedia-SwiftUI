@@ -299,6 +299,7 @@ public struct EntityDetailView: View {
         #if os(iOS)
             if horizontalSizeClass == .compact, let presentation = currentPresentation, presentation.usesCompactCover {
                 if presentation.isTelevisionContainer { return EntityKind.videoSeries.groupLabel }
+                if presentation.detail.kind == .movie { return EntityKind.movie.groupLabel }
                 return presentation.isComic ? EntityKind.comicSeries.groupLabel : EntityKind.book.groupLabel
             }
         #endif

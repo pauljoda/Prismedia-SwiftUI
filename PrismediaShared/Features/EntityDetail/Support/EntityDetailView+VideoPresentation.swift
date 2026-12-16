@@ -26,7 +26,7 @@ extension EntityDetailView {
                     onPlaybackPositionChanged: receiveVideoPlaybackProgress,
                     onPlaybackProgressCommitted: { _ in
                         dependencies.onEntityMutated()
-                        Task { await refreshContainerProgressIfNeeded(detail) }
+                        Task { await refreshVideoProgressIfNeeded(detail) }
                     },
                     onAdvance: { destination in
                         guard ownerLink.kind != .videoSeason else { return }
@@ -61,10 +61,12 @@ extension EntityDetailView {
                     trickplayFrameLoader: dependencies.trickplayFrameLoader,
                     preparation: videoPlaybackPreparation,
                     presentationMode: .inline,
+                    tvLayout: detail.kind == .movie ? .compact : .standard,
+                    presentsFullscreenOnTV: detail.kind == .movie && ownerLink.intent == .playback,
                     onPlaybackPositionChanged: receiveVideoPlaybackProgress,
                     onPlaybackProgressCommitted: { _ in
                         dependencies.onEntityMutated()
-                        Task { await refreshContainerProgressIfNeeded(detail) }
+                        Task { await refreshVideoProgressIfNeeded(detail) }
                     },
                     onAdvance: { destination in
                         guard ownerLink.kind != .videoSeason else { return }
@@ -120,7 +122,7 @@ extension EntityDetailView {
                     },
                     onPlaybackProgressCommitted: { _ in
                         dependencies.onEntityMutated()
-                        Task { await refreshContainerProgressIfNeeded(detail) }
+                        Task { await refreshVideoProgressIfNeeded(detail) }
                     },
                     onAdvance: { _ in }
                 )
@@ -141,7 +143,18 @@ extension EntityDetailView {
         }
     }
 
-    func refreshContainerProgressIfNeeded(_ detail: EntityDetail) async {
+    func refreshVideoProgressIfNeeded(_ detail: EntityDetail) async {
+        #if os(iOS)
+            // The fullscreen presenter may already be gone when the final bookmark is saved.
+            if detail.kind == .movie {
+                guard currentDetail?.id == detail.id, !isVideoFullscreenLaunchActive,
+                    await loadDetail(), let refreshed = currentDetail, refreshed.id == detail.id
+                else { return }
+                await loadResolvedVideoTechnicalDetail(for: refreshed)
+                if !isVideoFullscreenLaunchActive { liveVideoResumeSeconds = nil }
+                return
+            }
+        #endif
         guard detail.kind == .videoSeries || detail.kind == .videoSeason else { return }
         await loadDetail()
         guard let refreshed = currentDetail, refreshed.id == detail.id else { return }

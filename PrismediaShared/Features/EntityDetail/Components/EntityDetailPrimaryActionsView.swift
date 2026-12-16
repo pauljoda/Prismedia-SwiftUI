@@ -11,6 +11,7 @@ struct EntityDetailPrimaryActionsView: View {
     let isEnabled: (EntityDetailAction) -> Bool
     let accessibilityHint: (EntityDetailAction) -> String
     let onAction: (EntityDetailAction) -> Void
+    var fillsRow = false
 
     var body: some View {
         if !actions.isEmpty {
@@ -28,11 +29,20 @@ struct EntityDetailPrimaryActionsView: View {
                     focusedActionID = defaultActionID
                 }
             #else
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: PrismediaSpacing.medium) {
-                        actionButtons
+                if fillsRow {
+                    GlassEffectContainer(spacing: PrismediaSpacing.small) {
+                        HStack(spacing: PrismediaSpacing.small) {
+                            actionButtons
+                        }
                     }
                     .padding(.horizontal, horizontalPadding)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: PrismediaSpacing.medium) {
+                            actionButtons
+                        }
+                        .padding(.horizontal, horizontalPadding)
+                    }
                 }
             #endif
         }
@@ -46,7 +56,7 @@ struct EntityDetailPrimaryActionsView: View {
                 action.title,
                 systemImage: action.systemImage,
                 variant: isTinted ? .prominent : .standard,
-                form: actionForm,
+                form: fillsRow ? (isTinted ? .fill : .compactIcon) : actionForm,
                 primaryTint: isTinted ? primaryTint : nil,
                 isLoading: action.id == loadingActionID
             ) {

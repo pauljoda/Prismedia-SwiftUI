@@ -71,6 +71,8 @@
 
                 deliveredDismissal = false
                 let hostingController = VideoFullscreenHostingController(rootView: content)
+                // Match the app shell behind the white playback controls, including the Duo tabletop panel.
+                hostingController.overrideUserInterfaceStyle = .dark
                 hostingController.modalPresentationStyle = .fullScreen
                 hostingController.modalTransitionStyle = .coverVertical
                 hostingController.modalPresentationCapturesStatusBarAppearance = true

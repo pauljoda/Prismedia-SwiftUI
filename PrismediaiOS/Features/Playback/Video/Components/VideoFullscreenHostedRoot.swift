@@ -21,6 +21,7 @@ struct VideoFullscreenHostedRoot: View {
     let onResume: () -> Void
     let onRestart: () -> Void
     let onRequestDismiss: () -> Void
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var usesRotatedLandscapeFallback = false
 
     private var liveController: VideoPlaybackController? {
@@ -88,7 +89,8 @@ struct VideoFullscreenHostedRoot: View {
     private var playerGeometry: some View {
         GeometryReader { geometry in
             let rotatesContent = VideoFullscreenLayout.shouldRotateFallback(
-                enabled: usesRotatedLandscapeFallback,
+                // Opening the Duo can change the available width without recreating the host.
+                enabled: horizontalSizeClass == .compact && usesRotatedLandscapeFallback,
                 width: geometry.size.width,
                 height: geometry.size.height
             )
@@ -100,6 +102,12 @@ struct VideoFullscreenHostedRoot: View {
                 .rotationEffect(.degrees(rotatesContent ? 90 : 0))
                 .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
         }
+    }
+
+    private func dismissPlayer() {
+        // Capture short sessions before UIKit dismantles the player, even before its first heartbeat.
+        liveController?.flushPlaybackProgress()
+        onRequestDismiss()
     }
 
     private var playerContent: some View {
@@ -124,8 +132,8 @@ struct VideoFullscreenHostedRoot: View {
                     badges: controller.badges,
                     trickplayPlaylistPath: liveTrickplayPlaylistPath,
                     trickplayFrameLoader: trickplayFrameLoader,
-                    onFullscreen: onRequestDismiss,
-                    onDismiss: onRequestDismiss
+                    onFullscreen: dismissPlayer,
+                    onDismiss: dismissPlayer
                 )
             } else {
                 VideoFullscreenPreparationView(
