@@ -92,7 +92,11 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
 - **Folded like a book, the sidebar docks to the fold.** `NavigationSplitView`
   doesn't rebalance on its own; the shell reads `onBookFoldChange` and gives
   the sidebar the fold's `midX` as its width, so every detail-column page sits
-  on the right-hand side. Unfolding restores the 240 pt sidebar.
+  on the right-hand side. Unfolding restores the preferred sidebar width.
+- **Let sidebar width scale with Dynamic Type.** Start at 240 pt at the
+  default text size. Let native title-and-icon labels grow vertically if
+  space is limited. Check longer names like Collections near the bottom
+  of the list at the largest text size, including with the sidebar docked.
 - **Regular-width detail headers put the poster beside the title**, and fall
   back to the stacked header through `ViewThatFits` when the column can't fit
   the title column (the five-star row) beside the poster, as on one side of a

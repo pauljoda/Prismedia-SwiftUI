@@ -6,6 +6,10 @@ struct PrismediaSidebarView: View {
     /// While iPhone Duo is folded like a book, the width that ends the sidebar at
     /// the fold, so the sidebar and the page each keep to one side.
     var foldedWidth: CGFloat?
+    #if os(iOS)
+        @ScaledMetric(relativeTo: .title) private var preferredWidth: CGFloat = 240
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #endif
 
     @ViewBuilder
     var body: some View {
@@ -22,8 +26,8 @@ struct PrismediaSidebarView: View {
                 .toolbar(removing: .sidebarToggle)
                 .navigationSplitViewColumnWidth(
                     min: foldedWidth ?? 200,
-                    ideal: foldedWidth ?? 240,
-                    max: foldedWidth ?? 320
+                    ideal: foldedWidth ?? preferredWidth,
+                    max: foldedWidth
                 )
         #endif
     }
@@ -88,17 +92,24 @@ struct PrismediaSidebarView: View {
                 selection = item.selection
             } label: {
                 sidebarLabel(item, accent: accent)
+                    .labelStyle(.titleAndIcon)
+                    .imageScale(dynamicTypeSize.isAccessibilitySize ? .small : .medium)
+                    .fixedSize(horizontal: false, vertical: true)
                     .fontWeight(isSelected ? .semibold : .regular)
+                    .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? PrismediaSpacing.small : 0)
                     .frame(
                         maxWidth: .infinity,
                         minHeight: PrismediaLayout.minimumHitTarget,
                         alignment: .leading
                     )
-                    .padding(.horizontal, PrismediaSpacing.medium)
+                    .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? PrismediaSpacing.small : PrismediaSpacing.medium)
                     .background {
                         if isSelected {
-                            Capsule()
-                                .fill(PrismediaColor.controlFill)
+                            RoundedRectangle(
+                                cornerRadius: dynamicTypeSize.isAccessibilitySize
+                                    ? PrismediaRadius.panel : PrismediaLayout.minimumHitTarget / 2
+                            )
+                            .fill(PrismediaColor.controlFill)
                         }
                     }
                     .contentShape(.rect)
