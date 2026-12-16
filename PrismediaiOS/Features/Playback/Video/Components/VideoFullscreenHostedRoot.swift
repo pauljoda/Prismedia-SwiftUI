@@ -23,6 +23,7 @@ struct VideoFullscreenHostedRoot: View {
     let onRequestDismiss: () -> Void
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var usesRotatedLandscapeFallback = false
+    @State private var isDismissing = false
 
     private var liveController: VideoPlaybackController? {
         preparation?.controller ?? fallbackController
@@ -105,9 +106,26 @@ struct VideoFullscreenHostedRoot: View {
     }
 
     private func dismissPlayer() {
-        // Capture short sessions before UIKit dismantles the player, even before its first heartbeat.
-        liveController?.flushPlaybackProgress()
-        onRequestDismiss()
+        guard !isDismissing else { return }
+        isDismissing = true
+        guard let controller = liveController else {
+            onRequestDismiss()
+            return
+        }
+        controller.pause()
+        controller.flushPlaybackProgress()
+        // Unfolding can replace the launching detail view. Let the replacement
+        // fetch the final bookmark on appearance, even for sessions under ten seconds.
+        // A slow or unreachable server must never trap the viewer in fullscreen.
+        let dismissal = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            onRequestDismiss()
+        }
+        Task {
+            await controller.waitForPendingPlaybackReports()
+            // Wake the dismissal immediately once the server has responded.
+            dismissal.cancel()
+        }
     }
 
     private var playerContent: some View {
