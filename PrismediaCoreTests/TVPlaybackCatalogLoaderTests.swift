@@ -46,6 +46,19 @@ final class TVPlaybackCatalogLoaderTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, 4)
     }
 
+    func testMusicCanBeBrowsedAndSearchedWithoutEnteringVideoShelves() throws {
+        let kinds: Set<EntityKind> = [.audioLibrary, .audioTrack, .musicArtist]
+        let search = try XCTUnwrap(TVAppCatalog.tabs.first { $0.id == "search" }?.query)
+        XCTAssertEqual(Set(TVAppCatalog.musicSections.compactMap { $0.query?.kind }), kinds)
+        XCTAssertTrue(kinds.isSubset(of: search.kinds))
+        for kind in kinds {
+            let item = EntityThumbnail(id: UUID(), kind: kind, title: "Available", hasSourceMedia: true)
+            XCTAssertTrue(TVPlaybackCatalogPolicy.accepts(item))
+            XCTAssertFalse(TVPlaybackCatalogPolicy.accepts(EntityThumbnail(id: UUID(), kind: kind, title: "Missing")))
+            XCTAssertFalse(TVAppCatalog.homeShelves.contains { $0.accepts(item) })
+        }
+    }
+
     func testTVShelvesRejectPendingAndNonVideoEntries() {
         let shelf = TVAppCatalog.homeShelves[0]
         XCTAssertTrue(TVAppCatalog.homeShelves.allSatisfy { $0.query.hasFile == true })

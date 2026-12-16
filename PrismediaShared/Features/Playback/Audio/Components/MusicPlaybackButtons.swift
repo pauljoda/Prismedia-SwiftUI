@@ -1,4 +1,4 @@
-#if os(iOS) || os(macOS)
+#if os(iOS) || os(macOS) || os(tvOS)
     import SwiftUI
 
     struct MusicPlaybackButtons: View {
@@ -9,6 +9,9 @@
 
         let loadingMode: MusicQueueStartMode?
         let isDisabled: Bool
+        var identifier = "music.library"
+        var primaryTint: Color?
+        var activePlayer: MusicPlayerController?
         let action: (MusicQueueStartMode) -> Void
 
         var body: some View {
@@ -19,24 +22,28 @@
                         shuffleButton
                     }
                 } else {
-                    HStack(spacing: PrismediaSpacing.medium) {
-                        playButton
-                        shuffleButton
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: PrismediaSpacing.medium) {
+                            playButton
+                            shuffleButton
+                        }
+                        .fixedSize(horizontal: hugsLabels, vertical: false)
+                        VStack(spacing: PrismediaSpacing.medium) {
+                            playButton
+                            shuffleButton
+                        }
                     }
-                    .fixedSize(horizontal: hugsLabels, vertical: false)
                 }
             }
             .font(.subheadline.weight(.semibold))
             .controlSize(.large)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .disabled(loadingMode != nil || isDisabled)
         }
 
-        /// Regular width centres the pair at their labels' width instead of
-        /// stretching phone-width capsules across a wide page or an open iPhone Duo.
         private var hugsLabels: Bool {
             #if os(iOS)
-                horizontalSizeClass == .regular
+                horizontalSizeClass == .regular && identifier == "music.library"
             #else
                 false
             #endif
@@ -44,15 +51,21 @@
 
         private var playButton: some View {
             PrismediaButton(
-                "Play",
-                systemImage: "play.fill",
+                activePlayer.map { $0.isPlaying ? "Pause" : "Resume" } ?? "Play",
+                systemImage: activePlayer?.isPlaying == true ? "pause.fill" : "play.fill",
                 variant: .prominent,
                 form: .fill,
+                primaryTint: primaryTint,
                 isLoading: loadingMode == .ordered
             ) {
-                action(.ordered)
+                if let activePlayer {
+                    if activePlayer.isPlaying { activePlayer.pause() }
+                    else { activePlayer.resume() }
+                } else {
+                    action(.ordered)
+                }
             }
-            .accessibilityIdentifier("music.library.play")
+            .accessibilityIdentifier("\(identifier).play")
         }
 
         private var shuffleButton: some View {
@@ -64,7 +77,7 @@
             ) {
                 action(.shuffled)
             }
-            .accessibilityIdentifier("music.library.shuffle")
+            .accessibilityIdentifier("\(identifier).shuffle")
         }
     }
 

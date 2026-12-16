@@ -1,0 +1,97 @@
+#if os(tvOS)
+    import SwiftUI
+
+    /// One audio queue for the signed-in television shell, including searches
+    /// and navigation between artists, albums and individual tracks.
+    struct TVMusicPlaybackHost: ViewModifier {
+        @Environment(\.videoPlaybackSession) private var videoSession
+        @Environment(\.scenePhase) private var scenePhase
+        @State private var controller: MusicPlayerController?
+        let client: PrismediaAPIClient
+
+        func body(content: Content) -> some View {
+            Group {
+                if let controller {
+                    content
+                        .environment(controller)
+                        .safeAreaInset(edge: .bottom) {
+                            if let track = controller.currentTrack {
+                                transport(controller, track: track)
+                            }
+                        }
+                        .onChange(of: videoSession?.activeController != nil) { _, active in
+                            if active { controller.clearPlayback() }
+                        }
+                        .onChange(of: scenePhase) { _, phase in
+                            if phase == .background { controller.pause() }
+                        }
+                } else {
+                    ProgressView()
+                }
+            }
+            .onChange(of: client.accessToken, initial: true) { _, _ in
+                controller?.discardPlaybackState()
+                controller = makeController()
+            }
+            .onDisappear { controller?.discardPlaybackState() }
+        }
+
+        private func makeController() -> MusicPlayerController {
+            let engine = AVPlayerAudioPlaybackEngine()
+            let player = MusicPlayerController(engine: engine, service: client)
+            engine.onPlaybackEnded = { [weak player] in
+                Task { @MainActor in await player?.handlePlaybackEnded() }
+            }
+            engine.onPlaybackFailed = { [weak player] in player?.handlePlaybackFailed() }
+            engine.onNowPlayingProgressChanged = { [weak player, weak engine] in
+                guard let engine else { return }
+                player?.updatePlaybackProgress(
+                    elapsedTime: engine.elapsedTime,
+                    duration: engine.duration,
+                    isAdvancing: engine.isPlaybackAdvancing
+                )
+            }
+            return player
+        }
+
+        private func togglePlayback(_ player: MusicPlayerController) {
+            if player.isPlaying {
+                player.pause()
+            } else {
+                player.resume()
+            }
+        }
+
+        private func transport(_ player: MusicPlayerController, track: MusicTrack) -> some View {
+            HStack(spacing: PrismediaSpacing.extraExtraLarge) {
+                Image(systemName: player.queue.isShuffled ? "shuffle" : "music.note")
+                VStack(alignment: .leading) {
+                    Text(track.title).font(.headline)
+                    if let subtitle = player.errorMessage ?? track.artist ?? track.album {
+                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Text(MusicPresentation.clockTime(player.elapsedTime))
+                    .font(.callout.monospacedDigit())
+                Button("Previous", systemImage: "backward.fill", action: player.skipToPrevious)
+                    .disabled(!player.queue.canGoPrevious)
+                Button(
+                    player.isPlaying ? "Pause" : "Play",
+                    systemImage: player.isPlaying ? "pause.fill" : "play.fill",
+                    action: { togglePlayback(player) }
+                )
+                Button("Next", systemImage: "forward.fill", action: player.skipToNext)
+                    .disabled(!player.queue.canGoNext)
+                Button("Stop", systemImage: "xmark", action: player.clearPlayback)
+            }
+            .labelStyle(.iconOnly)
+            .padding(PrismediaSpacing.extraLarge)
+            .background(.regularMaterial, in: .rect(cornerRadius: PrismediaRadius.panel))
+            .padding(.horizontal, PrismediaLayout.televisionContentInset)
+            .focusSection()
+            .onPlayPauseCommand { togglePlayback(player) }
+            .accessibilityIdentifier("tv.music.transport")
+        }
+    }
+#endif

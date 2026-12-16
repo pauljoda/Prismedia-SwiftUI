@@ -6,6 +6,7 @@
         let onNavigate: (EntityLink) -> Void
         let onAddToCollection: (() -> Void)?
         let onShowNowPlaying: (() -> Void)?
+        let onShuffle: (() -> Void)?
         let onHidePlayer: (() -> Void)?
 
         init(
@@ -13,6 +14,7 @@
             onNavigate: @escaping (EntityLink) -> Void,
             onAddToCollection: (() -> Void)? = nil,
             onShowNowPlaying: (() -> Void)? = nil,
+            onShuffle: (() -> Void)? = nil,
             onHidePlayer: (() -> Void)? = nil
         ) {
             self.track = track
@@ -20,10 +22,17 @@
             self.onAddToCollection = onAddToCollection
             self.onShowNowPlaying = onShowNowPlaying
             self.onHidePlayer = onHidePlayer
+            self.onShuffle = onShuffle
         }
 
         var body: some View {
             Menu {
+                if let onShuffle {
+                    Button("Shuffle from Here", systemImage: "shuffle", action: onShuffle)
+                    Button("Track Details", systemImage: "music.note") {
+                        onNavigate(EntityLink(entityID: track.id, kind: .audioTrack))
+                    }
+                }
                 if let onShowNowPlaying {
                     Button("Show Now Playing", systemImage: "music.note.list", action: onShowNowPlaying)
                 }

@@ -7,6 +7,12 @@ struct MusicLibraryQueueLoader: Sendable {
         self.client = client
     }
 
+    func tracks(forArtist artist: EntityDetail) async throws -> [MusicTrack] {
+        let albums = MusicEntityProjection.artistAlbums(artist)
+        let songs = try await tracks(in: albums, artist: artist.title)
+        return MusicEntityProjection.uniqueTracks(songs + MusicEntityProjection.artistTracks(artist))
+    }
+
     func allTracks() async throws -> [MusicTrack] {
         try await tracks(
             matching: EntityListQuery(kind: .audioTrack, sort: PrismediaContractCodes.EntityListSort.title, sortDescending: false),
@@ -19,10 +25,13 @@ struct MusicLibraryQueueLoader: Sendable {
         search: String?
     ) async throws -> [MusicTrack] {
         let thumbnails = try await client.listAllEntities(query, search: search)
+        if query.kind == .musicArtist {
+            return try await artistLibraryTracks(thumbnails)
+        }
         if query.kind == .audioLibrary {
             return try await tracks(in: thumbnails, artist: nil)
         }
-        return thumbnails.filter { !$0.isWanted }.map { MusicTrack(thumbnail: $0) }
+        return thumbnails.filter(MusicEntityProjection.canQueue).map { MusicTrack(thumbnail: $0) }
     }
 
     func shuffledTrackBatches(
@@ -52,7 +61,7 @@ struct MusicLibraryQueueLoader: Sendable {
     }
 
     func hydrate(_ tracks: [EntityThumbnail]) async throws -> [MusicTrack] {
-        let tracks = tracks.filter { !$0.isWanted }
+        let tracks = tracks.filter(MusicEntityProjection.canQueue)
         var albumsByID: [UUID: EntityThumbnail] = [:]
         var artistsByID: [UUID: EntityThumbnail] = [:]
         return try await hydrate(
@@ -77,6 +86,29 @@ struct MusicLibraryQueueLoader: Sendable {
         }
     }
 
+    /// Resolve the visible artists in two batched requests. The server can
+    /// return the groups out of order or expose a song both directly and on an album.
+    private func artistLibraryTracks(_ artists: [EntityThumbnail]) async throws -> [MusicTrack] {
+        let groups = try await client.fetchEntityChildren(parentIDs: artists.map(\.id))
+        let byArtist = Dictionary(uniqueKeysWithValues: groups.map { ($0.parentId, $0.items) })
+        let albumIDs = groups.flatMap(\.items).filter { $0.kind == .audioLibrary }.map(\.id)
+        let albums = try await client.fetchEntityChildren(parentIDs: albumIDs)
+        let byAlbum = Dictionary(uniqueKeysWithValues: albums.map { ($0.parentId, $0.items) })
+        var songs: [MusicTrack] = []
+        for artist in artists {
+            let children = byArtist[artist.id] ?? []
+            for album in children where album.kind == .audioLibrary {
+                songs += MusicEntityProjection.tracks(
+                    in: album, children: byAlbum[album.id] ?? [], artist: artist.title
+                )
+            }
+            for track in children where MusicEntityProjection.canQueue(track) {
+                songs.append(MusicTrack(thumbnail: track, artist: artist.title, artistID: artist.id))
+            }
+        }
+        return MusicEntityProjection.uniqueTracks(songs)
+    }
+
     private func loadShuffledTrackBatches(
         matching query: EntityListQuery,
         search: String?,
@@ -99,7 +131,11 @@ struct MusicLibraryQueueLoader: Sendable {
             try Task.checkCancellation()
             query.cursor = cursor
             let response = try await client.listEntities(query, limit: pageSize, search: search)
-            if query.kind == .audioLibrary {
+            if query.kind == .musicArtist {
+                let songs = try await artistLibraryTracks(response.items)
+                let batch = uniqueTracks(songs, seenTrackIDs: &seenTrackIDs)
+                if !batch.isEmpty { continuation.yield(batch) }
+            } else if query.kind == .audioLibrary {
                 try await yieldAlbumTrackBatches(
                     response.items,
                     artistsByID: &artistsByID,

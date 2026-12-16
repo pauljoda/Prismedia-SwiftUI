@@ -59,6 +59,40 @@ final class MusicPlayerControllerTests: XCTestCase {
         XCTAssertNil(update.completed)
     }
 
+    func testMusicDetailOwnsTransportUntilQueueIsReplaced() {
+        let tracks = [makeTrack(idSuffix: 1), makeTrack(idSuffix: 2)]
+        let detailID = UUID()
+        let controller = MusicPlayerController(engine: AudioPlaybackEngineSpy(), service: MusicPlaybackServiceStub())
+        controller.playMusicDetail(detailID, tracks: tracks, queueMode: .ordered)
+        controller.skipToNext()
+        controller.pause()
+        XCTAssertEqual(controller.musicDetailID, detailID)
+        controller.resume()
+        XCTAssertEqual(controller.currentTrack, tracks[1])
+
+        controller.play(tracks: tracks, startingAt: tracks[1].id)
+        XCTAssertNil(controller.musicDetailID)
+        controller.playMusicDetail(detailID, tracks: tracks, queueMode: .shuffled)
+        controller.clearPlayback()
+        XCTAssertNil(controller.musicDetailID)
+    }
+
+    func testExplicitTrackShuffleKeepsSelectionAndAllPlayableSiblings() {
+        let tracks = (1...4).map { makeTrack(idSuffix: $0) }
+        let engine = AudioPlaybackEngineSpy()
+        let service = MusicPlaybackServiceStub()
+        let controller = MusicPlayerController(engine: engine, service: service)
+        controller.play(tracks: tracks)
+        let wanted = MusicTrack(id: UUID(), title: "Missing", isWanted: true)
+        controller.play(tracks: tracks + [wanted], startingAt: tracks[2].id, queueMode: .shuffled)
+
+        XCTAssertTrue(controller.queue.isShuffled)
+        XCTAssertEqual(controller.currentTrack, tracks[2])
+        XCTAssertEqual(engine.loadedURLs.last, service.audioStreamURL(for: tracks[2].id))
+        XCTAssertEqual(controller.queue.upNextTracks.count, 3)
+        XCTAssertEqual(Set(controller.queue.upNextTracks), Set(tracks).subtracting([tracks[2]]))
+    }
+
     func testPreparingShuffledQueueDefersPlaybackUntilResume() {
         let tracks = (1...12).map { makeTrack(idSuffix: $0) }
         let engine = AudioPlaybackEngineSpy()

@@ -14,17 +14,20 @@
         #endif
         let detail: EntityDetail
         let preview: EntityLinkPreview?
+        let selectedTrackID: UUID?
         let collectionLoader: MusicCollectionQueueLoader?
         let sectionSupport: EntityDetailSectionSupport
 
         init(
             detail: EntityDetail,
             preview: EntityLinkPreview? = nil,
+            selectedTrackID: UUID? = nil,
             collectionLoader: MusicCollectionQueueLoader? = nil,
             sectionSupport: EntityDetailSectionSupport = EntityDetailSectionSupport()
         ) {
             self.detail = detail
             self.preview = preview
+            self.selectedTrackID = selectedTrackID
             self.collectionLoader = collectionLoader
             self.sectionSupport = sectionSupport
         }
@@ -128,7 +131,7 @@
                     }
                 #endif
             }
-            .navigationTitle(detail.title)
+            .navigationTitle(selectedTrack?.title ?? detail.title)
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 .sheet(item: $trackForCollection) { track in
@@ -144,7 +147,8 @@
 
         private var compactContent: some View {
             List {
-                compactAlbumHeader
+                musicHeader
+                    .padding(PrismediaSpacing.large)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -171,7 +175,7 @@
         private var wideContent: some View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: PrismediaSpacing.large) {
-                    wideAlbumHeader
+                    musicHeader
                         .padding(.horizontal, PrismediaSpacing.extraExtraLarge)
                         .padding(.top, PrismediaSpacing.extraLarge)
 
@@ -198,8 +202,14 @@
         private var trackList: some View {
             MusicTrackSectionsView(
                 sections: trackSections,
+                selectedTrackID: selectedTrackID,
+                player: controller,
+                showsAlbum: collectionLoader != nil,
                 onPlay: { track in
-                    controller.play(tracks: tracks, startingAt: track.id)
+                    controller.playMusicDetail(selectedTrackID ?? detail.id, tracks: tracks, startingAt: track.id, queueMode: .ordered)
+                },
+                onShuffle: { track in
+                    controller.playMusicDetail(selectedTrackID ?? detail.id, tracks: tracks, startingAt: track.id, queueMode: .shuffled)
                 },
                 onAddToCollection: addTrackToCollection
             )
@@ -208,7 +218,12 @@
         @ViewBuilder
         private var trackContent: some View {
             if collectionLoader == nil {
-                trackList
+                if tracks.isEmpty {
+                    ContentUnavailableView("No Playable Tracks", systemImage: "music.note")
+                        .listRowBackground(Color.clear)
+                } else {
+                    trackList
+                }
             } else {
                 switch collectionPhase {
                 case .loading:
@@ -237,132 +252,28 @@
             }
         }
 
-        private var compactAlbumHeader: some View {
-            VStack(spacing: PrismediaSpacing.medium) {
-                albumArtwork
-                    .containerRelativeFrame(.horizontal, count: 5, span: 4, spacing: 0)
-
-                Text(detail.title)
-                    .font(.title2.bold())
-                    .multilineTextAlignment(.center)
-                Text(artist)
-                    .font(.headline)
-                    .foregroundStyle(artworkPalette?.primary.color ?? PrismediaColor.accent)
-                if !facts.primary.isEmpty {
-                    Text(facts.primary)
-                        .font(.subheadline)
-                        .foregroundStyle(artworkPalette?.secondary.color ?? PrismediaColor.textSecondary)
-                }
-                Text(secondaryFacts)
-                    .font(.caption)
-                    .foregroundStyle(artworkPalette?.secondary.color ?? PrismediaColor.textSecondary)
-
-                HStack(spacing: PrismediaSpacing.medium) {
-                    PrismediaButton(
-                        "Shuffle album",
-                        systemImage: "shuffle",
-                        form: .compactIcon,
-                        action: shuffleAlbum
-                    )
-                    .disabled(tracks.isEmpty)
-                    .accessibilityIdentifier("music.album.shuffle")
-
-                    PrismediaButton(
-                        "Play",
-                        systemImage: "play.fill",
-                        variant: .prominent,
-                        action: playAlbum
-                    )
-                    .disabled(tracks.isEmpty)
-                    .accessibilityIdentifier("music.album.play")
-
-                }
-                .padding(.vertical, PrismediaSpacing.small)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, PrismediaSpacing.large)
-            .padding(.bottom, PrismediaSpacing.large)
+        private var selectedTrack: MusicTrack? {
+            guard let selectedTrackID else { return nil }
+            return tracks.first { $0.id == selectedTrackID }
         }
 
-        private var wideAlbumHeader: some View {
-            ViewThatFits(in: .horizontal) {
-                // The details ask for room by their buttons and facts rather than by
-                // the title's one-line width, so a long title still sits beside the art.
-                HStack(alignment: .bottom, spacing: PrismediaSpacing.extraExtraLarge) {
-                    albumArtwork
-                        .frame(width: 240, height: 240)
-                    wideAlbumInformation(alignment: .leading)
-                        .frame(minWidth: 240, idealWidth: 280, maxWidth: 560, alignment: .leading)
-                    Spacer(minLength: 0)
-                }
-
-                VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
-                    albumArtwork
-                        .frame(width: 200, height: 200)
-                        .frame(maxWidth: .infinity)
-                    wideAlbumInformation(alignment: .center)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-        }
-
-        private var albumArtwork: some View {
-            EntityThumbnailArtworkFrame(aspectRatio: 1) {
-                RemotePosterImage(
-                    path: artworkPath,
-                    previewPath: preview?.artworkPath,
-                    fallbackSeed: detail.title,
-                    systemImage: "music.note"
-                )
-            }
-            .clipShape(.rect(cornerRadius: PrismediaRadius.control))
-            .shadow(color: .black.opacity(0.38), radius: 22, y: 12)
-        }
-
-        private func wideAlbumInformation(alignment: HorizontalAlignment) -> some View {
-            VStack(alignment: alignment, spacing: PrismediaSpacing.small) {
-                Text(collectionLoader == nil ? "ALBUM" : "COLLECTION")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(PrismediaColor.textMuted)
-
-                Text(detail.title)
-                    .font(.largeTitle.bold())
-                    .multilineTextAlignment(alignment == .center ? .center : .leading)
-                    .lineLimit(3)
-
-                Text(artist)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(artworkPalette?.primary.color ?? PrismediaColor.accent)
-
-                if !facts.primary.isEmpty {
-                    Text(facts.primary)
-                        .font(.subheadline)
-                        .foregroundStyle(PrismediaColor.textSecondary)
-                }
-
-                Text(secondaryFacts)
-                    .font(.caption)
-                    .foregroundStyle(PrismediaColor.textMuted)
-
-                HStack(spacing: PrismediaSpacing.medium) {
-                    PrismediaButton(
-                        "Play",
-                        systemImage: "play.fill",
-                        variant: .prominent,
-                        action: playAlbum
-                    )
-                    .disabled(tracks.isEmpty)
-                    .accessibilityIdentifier("music.album.play")
-
-                    PrismediaButton(
-                        "Shuffle",
-                        systemImage: "shuffle",
-                        action: shuffleAlbum
-                    )
-                    .disabled(tracks.isEmpty)
-                    .accessibilityIdentifier("music.album.shuffle")
-                }
-                .padding(.top, PrismediaSpacing.small)
+        private var musicHeader: some View {
+            let song = selectedTrack
+            let albumFacts = [facts.primary, secondaryFacts].filter { !$0.isEmpty }.joined(separator: " · ")
+            let trackFacts = [song?.album, song?.duration.map(MusicPresentation.clockTime)]
+                .compactMap { $0 }.joined(separator: " · ")
+            return MusicDetailHeader(
+                kind: selectedTrackID != nil ? "Track" : collectionLoader == nil ? "Album" : "Collection",
+                title: song?.title ?? detail.title,
+                subtitle: song?.artist ?? artist,
+                facts: song == nil ? albumFacts : trackFacts,
+                artworkPath: song?.artworkPath ?? artworkPath,
+                previewPath: preview?.artworkPath,
+                disabled: tracks.isEmpty || (selectedTrackID != nil && song == nil),
+                identifier: selectedTrackID == nil ? "music.album" : "music.track",
+                activePlayer: controller.musicDetailID == (selectedTrackID ?? detail.id) ? controller : nil
+            ) { mode in
+                controller.playMusicDetail(selectedTrackID ?? detail.id, tracks: tracks, startingAt: selectedTrackID, queueMode: mode)
             }
         }
 
@@ -372,14 +283,6 @@
             #else
                 nil
             #endif
-        }
-
-        private func playAlbum() {
-            controller.play(tracks: tracks, queueMode: .ordered)
-        }
-
-        private func shuffleAlbum() {
-            controller.play(tracks: tracks, queueMode: .shuffled)
         }
 
         private func loadCollectionIfNeeded() async {

@@ -53,7 +53,7 @@
                             spacing: PrismediaSpacing.large,
                             pinnedViews: [.sectionHeaders]
                         ) {
-                            if layout != .artists { playbackHeader }
+                            playbackHeader
                             stateContent
                         }
                         .padding(.horizontal, PrismediaSpacing.large)
@@ -133,7 +133,7 @@
 
         private var playableLibraryItems: [EntityThumbnail] {
             guard layout == .tracks else { return snapshot.items }
-            return snapshot.items.filter { !$0.isWanted }
+            return snapshot.items.filter(MusicEntityProjection.canQueue)
         }
 
         private var librarySections: some View {
@@ -159,40 +159,15 @@
             LazyVStack(spacing: 0) {
                 ForEach(trackThumbnails) { thumbnail in
                     let track = visibleTracksByID[thumbnail.id] ?? MusicTrack(thumbnail: thumbnail)
-                    Button {
-                        playVisibleTracks(startingAt: track.id)
-                    } label: {
-                        HStack(spacing: PrismediaSpacing.medium) {
-                            EntityThumbnailCardView(
-                                item: thumbnail,
-                                layout: .compact,
-                                preferredWidth: PrismediaLayout.minimumHitTarget,
-                                artworkPathOverride: track.artworkPath,
-                            )
-
-                            VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-                                Text(track.title)
-                                    .font(.body.weight(.medium))
-                                    .foregroundStyle(PrismediaColor.textPrimary)
-                                    .lineLimit(1)
-                                Text([track.artist, track.album].compactMap { $0 }.joined(separator: " — "))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            if let duration = track.duration {
-                                Text(MusicPresentation.clockTime(duration))
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.vertical, PrismediaSpacing.small)
-                        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("music.track.row.\(track.id.uuidString)")
+                    MusicTrackRowView(
+                        track: track,
+                        fallbackNumber: 0,
+                        thumbnail: thumbnail,
+                        isSelected: controller.currentTrack?.id == track.id,
+                        onPlay: { playVisibleTracks(startingAt: track.id) },
+                        onShuffle: { Task { await shuffleFromTrack(track) } },
+                        onAddToCollection: nil
+                    )
                     .onAppear {
                         prewarmArtwork(after: thumbnail.id)
                     }
@@ -465,11 +440,24 @@
             Task(priority: .utility) { await RemoteArtworkPipeline.shared.prewarm(urls) }
         }
 
+        private func shuffleFromTrack(_ track: MusicTrack) async {
+            let queueID = controller.currentQueueID
+            var tracks = [track]
+            if let albumID = track.albumID, let client = environment.client,
+                let album = try? await client.fetchEntity(id: albumID), album.kind == .audioLibrary
+            {
+                let siblings = MusicEntityProjection.tracks(in: album, artist: track.artist)
+                if siblings.contains(where: { $0.id == track.id }) { tracks = siblings }
+            }
+            guard !Task.isCancelled, controller.currentQueueID == queueID else { return }
+            controller.play(tracks: tracks, startingAt: track.id, queueMode: .shuffled)
+        }
+
         private func playVisibleTracks(startingAt trackID: UUID) {
             let tracks = orderedLibraryItems.map {
                 visibleTracksByID[$0.id] ?? MusicTrack(thumbnail: $0)
             }
-            controller.play(tracks: tracks, startingAt: trackID)
+            controller.play(tracks: tracks, startingAt: trackID, queueMode: .ordered)
         }
 
     }

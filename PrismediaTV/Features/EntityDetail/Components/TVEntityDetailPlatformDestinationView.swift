@@ -16,6 +16,15 @@
                 on: .current,
                 intent: link.intent
             ) {
+            case .standard where detail.kind == .audioTrack:
+                MusicTrackDestination(detail: detail, loader: dependencies.detailLoader) { album, trackID in
+                    TVMusicDetailView(detail: album, selectedTrackID: trackID)
+                }
+            case .standard where detail.kind == .musicArtist || detail.kind == .audioLibrary:
+                TVMusicDetailView(
+                    detail: detail,
+                    selectedTrackID: link.sourceThumbnail.flatMap { $0.kind == .audioTrack ? $0.id : nil }
+                )
             case .televisionSeasons:
                 TVSeasonsDetailView(
                     rootDetail: detail,

@@ -43,8 +43,16 @@ struct ArtworkPaletteSurface<Content: View>: View {
                 palette?.secondary.color ?? PrismediaColor.textSecondary
             )
             .background {
-                backdrop
-                    .ignoresSafeArea()
+                // Keep the enlarged cover and its contrast gradients inside the
+                // same bounds when a fold or sidebar narrows the detail pane.
+                GeometryReader { bounds in
+                    backdrop
+                        .frame(width: bounds.size.width, height: bounds.size.height)
+                        .clipped()
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
             .animation(.easeInOut(duration: 0.18), value: palette)
             .task(id: requestID) {

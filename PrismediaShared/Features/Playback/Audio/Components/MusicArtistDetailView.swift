@@ -20,9 +20,11 @@
         }
 
         private var albums: [EntityThumbnail] {
-            (detail.childrenByKind + detail.relationships)
-                .filter { $0.kind == .audioLibrary }
-                .flatMap(\.entities)
+            MusicEntityProjection.artistAlbums(detail)
+        }
+
+        private var directTracks: [MusicTrack] {
+            MusicEntityProjection.uniqueTracks(MusicEntityProjection.artistTracks(detail))
         }
 
         private var portraitPath: String? {
@@ -53,7 +55,7 @@
 
         var body: some View {
             MusicBrowseBackdrop(
-                artworkPath: portraitPath,
+                artworkPath: portraitPath ?? albums.first?.bestCoverPath,
                 previewPath: nil,
                 fallbackSeed: detail.title,
                 systemImage: "music.mic",
@@ -62,7 +64,6 @@
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: PrismediaSpacing.extraLarge) {
                         artistHeader
-                        playbackButtons
                         EntityDetailSectionPicker(
                             sections: sections,
                             selection: $selectedSection,
@@ -75,11 +76,20 @@
                             support: sectionSupport
                         ) {
                             if !albums.isEmpty {
-                                VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
-                                    Text("Albums")
-                                        .font(.title3.bold())
-                                    albumGrid
-                                }
+                                albumGrid
+                            }
+                            if !directTracks.isEmpty {
+                                Text("Tracks").font(.title3.bold())
+                                MusicTrackSectionsView(
+                                    sections: MusicTrackSection.sections(for: directTracks),
+                                    player: controller,
+                                    onPlay: { controller.playMusicDetail(detail.id, tracks: directTracks, startingAt: $0.id, queueMode: .ordered) },
+                                    onShuffle: { controller.playMusicDetail(detail.id, tracks: directTracks, startingAt: $0.id, queueMode: .shuffled) },
+                                    onAddToCollection: nil
+                                )
+                            } else if albums.isEmpty {
+                                ContentUnavailableView("No Music Available", systemImage: "music.note")
+
                             }
                         }
                     }
@@ -99,28 +109,19 @@
         }
 
         private var artistHeader: some View {
-            VStack(spacing: PrismediaSpacing.small) {
-                RemotePosterImage(
-                    path: portraitPath,
-                    fallbackSeed: detail.title,
-                    systemImage: "music.mic"
-                )
-                .frame(width: 58, height: 58)
-                .clipShape(Circle())
-                Text(detail.title)
-                    .font(.title2.bold())
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, PrismediaSpacing.small)
-        }
-
-        private var playbackButtons: some View {
-            MusicPlaybackButtons(
+            MusicDetailHeader(
+                kind: "Artist",
+                title: detail.title,
+                subtitle: nil,
+                facts: albums.count == 1 ? "1 album" : "\(albums.count) albums",
+                artworkPath: portraitPath ?? albums.first?.bestCoverPath,
+                portrait: true,
                 loadingMode: loadingQueueMode,
-                isDisabled: albums.isEmpty
-            ) { queueMode in
-                Task { await playArtist(queueMode: queueMode) }
+                disabled: albums.isEmpty && directTracks.isEmpty,
+                identifier: "music.artist",
+                activePlayer: controller.musicDetailID == detail.id ? controller : nil
+            ) { mode in
+                Task { await playArtist(queueMode: mode) }
             }
         }
 
@@ -150,12 +151,15 @@
             loadingQueueMode = queueMode
             defer { loadingQueueMode = nil }
             do {
-                let tracks = try await MusicLibraryQueueLoader(client: client).tracks(
-                    in: albums,
-                    artist: detail.title
-                )
-                guard !tracks.isEmpty else { return }
-                controller.play(
+                let queueID = controller.currentQueueID
+                let tracks = try await MusicLibraryQueueLoader(client: client).tracks(forArtist: detail)
+                guard !Task.isCancelled, queueID == controller.currentQueueID else { return }
+                guard !tracks.isEmpty else {
+                    playbackError = "No playable tracks are available for this artist."
+                    return
+                }
+                controller.playMusicDetail(
+                    detail.id,
                     tracks: tracks,
                     queueMode: queueMode
                 )

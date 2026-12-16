@@ -21,7 +21,10 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
     public var isNsfw: Bool
     public let isOrganized: Bool
     public let isWanted: Bool
-    public let hasSourceMedia: Bool
+    /// Older library responses omit availability. Keep that distinct from a
+    /// confirmed missing source when deciding whether to queue a song.
+    let sourceMediaAvailability: Bool?
+    public var hasSourceMedia: Bool { sourceMediaAvailability ?? false }
     public let latestAcquisitionStatus: AcquisitionStatus?
     public let acquisitionStatuses: [AcquisitionStatus]
     public let wantedStatus: AcquisitionStatus?
@@ -140,7 +143,7 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
         isNsfw: Bool = false,
         isOrganized: Bool = false,
         isWanted: Bool = false,
-        hasSourceMedia: Bool = false,
+        hasSourceMedia: Bool? = nil,
         latestAcquisitionStatus: AcquisitionStatus? = nil,
         acquisitionStatuses: [AcquisitionStatus] = [],
         wantedStatus: AcquisitionStatus? = nil,
@@ -175,7 +178,7 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
         self.isNsfw = isNsfw
         self.isOrganized = isOrganized
         self.isWanted = isWanted
-        self.hasSourceMedia = hasSourceMedia
+        sourceMediaAvailability = hasSourceMedia
         self.latestAcquisitionStatus = latestAcquisitionStatus
         self.acquisitionStatuses = acquisitionStatuses
         self.wantedStatus = wantedStatus
@@ -219,7 +222,7 @@ public struct EntityThumbnail: Identifiable, Decodable, Hashable, Sendable {
         isNsfw = try container.decodeIfPresent(Bool.self, forKey: .isNsfw) ?? false
         isOrganized = try container.decodeIfPresent(Bool.self, forKey: .isOrganized) ?? false
         isWanted = try container.decodeIfPresent(Bool.self, forKey: .isWanted) ?? false
-        hasSourceMedia = try container.decodeIfPresent(Bool.self, forKey: .hasSourceMedia) ?? false
+        sourceMediaAvailability = try container.decodeIfPresent(Bool.self, forKey: .hasSourceMedia)
         latestAcquisitionStatus = try container.decodeIfPresent(
             AcquisitionStatus.self, forKey: .latestAcquisitionStatus)
         acquisitionStatuses =

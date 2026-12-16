@@ -115,7 +115,7 @@ extension MusicTrack {
             album: album ?? thumbnail.musicMetadataValue(matching: ["album", "library"]),
             albumID: albumID ?? thumbnail.parentEntityID,
             artworkPath: thumbnail.bestCoverPath ?? artworkPath,
-            duration: Self.seconds(from: durationLabel),
+            duration: Self.seconds(from: durationLabel) ?? thumbnail.durationSeconds,
             discNumber: discTitle.flatMap(Self.trailingInteger),
             discTitle: discTitle,
             trackNumber: trackNumber,

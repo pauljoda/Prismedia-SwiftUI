@@ -21,6 +21,7 @@ struct EntityDetailPlatformDestinationView<StandardContent: View>: View {
             MusicAlbumDetailView(
                 detail: detail,
                 preview: link.thumbnailPreview,
+                selectedTrackID: link.sourceThumbnail.flatMap { $0.kind == .audioTrack ? $0.id : nil },
                 sectionSupport: sectionSupport
             )
         case .nativeArtist:
@@ -51,6 +52,15 @@ struct EntityDetailPlatformDestinationView<StandardContent: View>: View {
                 )
             } else {
                 standardContent(detail)
+            }
+        case .standard where detail.kind == .audioTrack:
+            MusicTrackDestination(detail: detail, loader: dependencies.detailLoader) { album, trackID in
+                MusicAlbumDetailView(
+                    detail: album,
+                    preview: link.thumbnailPreview,
+                    selectedTrackID: trackID,
+                    sectionSupport: sectionSupport
+                )
             }
         default:
             standardContent(detail)

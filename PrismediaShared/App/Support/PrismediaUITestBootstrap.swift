@@ -88,6 +88,9 @@
             case .musicArtist:
                 mode = ModeCatalog.audio
                 destinationID = "artists"
+            case .audioTrack:
+                mode = ModeCatalog.audio
+                destinationID = "tracks"
             default:
                 return nil
             }

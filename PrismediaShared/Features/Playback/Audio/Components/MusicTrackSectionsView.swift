@@ -4,7 +4,11 @@
     struct MusicTrackSectionsView: View {
         @Environment(\.artworkSecondaryText) private var artworkSecondaryText
         let sections: [MusicTrackSection]
+        var selectedTrackID: UUID?
+        var player: MusicPlayerController?
+        var showsAlbum = true
         let onPlay: (MusicTrack) -> Void
+        var onShuffle: ((MusicTrack) -> Void)?
         let onAddToCollection: ((MusicTrack) -> Void)?
 
         var body: some View {
@@ -14,7 +18,11 @@
                         MusicTrackRowView(
                             track: track,
                             fallbackNumber: index + 1,
+                            isSelected: track.id == selectedTrackID,
+                            playbackActive: player?.currentTrack?.id == track.id ? player?.isPlaying : nil,
+                            showsAlbum: showsAlbum,
                             onPlay: { onPlay(track) },
+                            onShuffle: onShuffle.map { action in { action(track) } },
                             onAddToCollection: onAddToCollection.map { action in
                                 { action(track) }
                             }

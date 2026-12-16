@@ -89,6 +89,25 @@ final class MusicLibraryQueueLoaderTests: XCTestCase {
         XCTAssertEqual(tracks.map(\.id), [playableID])
     }
 
+    func testArtistLibraryExpandsOnlyPlayableSongsOnce() async throws {
+        let artist = UUID(), album = UUID(), song = UUID()
+        let loader = MockHTTPDataLoader(responses: [
+            .json(#"{"items":[{"id":"\#(artist)","kind":"music-artist","title":"Artist"}]}"#),
+            .json(#"{"groups":[{"parentId":"\#(artist)","items":[{"id":"\#(album)","kind":"audio-library","title":"Album"},{"id":"\#(song)","kind":"audio-track","title":"Also direct"}]}]}"#),
+            .json(#"{"groups":[{"parentId":"\#(album)","items":[{"id":"\#(song)","kind":"audio-track","title":"Song","hasSourceMedia":true},{"id":"\#(UUID())","kind":"audio-track","title":"Offline","hasSourceMedia":false}]}]}"#)
+        ])
+        let client = PrismediaAPIClient(
+            serverURL: URL(string: "https://media.example.test")!, accessToken: "token", loader: loader
+        )
+
+        let tracks = try await MusicLibraryQueueLoader(client: client).tracks(
+            matching: EntityListQuery(kind: .musicArtist), search: nil
+        )
+        XCTAssertEqual(tracks.map(\.id), [song])
+        XCTAssertEqual(tracks.first?.artist, "Artist")
+        XCTAssertEqual(tracks.first?.album, "Album")
+    }
+
     func testArtistAlbumExpansionExcludesWantedTrackChildren() async throws {
         let albumID = UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")!
         let playableID = UUID(uuidString: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1")!

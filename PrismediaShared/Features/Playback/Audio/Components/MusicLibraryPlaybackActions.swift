@@ -1,4 +1,4 @@
-#if os(iOS) || os(macOS)
+#if os(iOS) || os(macOS) || os(tvOS)
     import SwiftUI
 
     struct MusicLibraryPlaybackActions: View {
@@ -66,6 +66,9 @@
                             loadingQueueMode = nil
                         }
                     }
+                    if expandingQueueID == nil, playbackRequestID == requestID {
+                        playbackError = "No playable tracks match this selection."
+                    }
                     return
                 }
 
@@ -73,7 +76,11 @@
                     matching: context.query,
                     search: context.search
                 )
-                guard !tracks.isEmpty else { return }
+                guard !Task.isCancelled, controller.currentQueueID == queueIDAtRequestStart else { return }
+                guard !tracks.isEmpty else {
+                    playbackError = "No playable tracks match this selection."
+                    return
+                }
                 controller.play(tracks: tracks, queueMode: queueMode)
             } catch is CancellationError {
                 return

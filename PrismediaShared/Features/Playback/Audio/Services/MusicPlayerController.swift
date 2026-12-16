@@ -7,6 +7,8 @@ import Observation
 public final class MusicPlayerController {
     public private(set) var queue: MusicQueue
     public private(set) var isPlaying = false
+    /// Only the music detail that started this queue owns its transport action.
+    private(set) var musicDetailID: UUID?
     public private(set) var errorMessage: String?
     public private(set) var context: MusicPlaybackContext?
     public private(set) var elapsedTime = 0.0
@@ -156,6 +158,18 @@ public final class MusicPlayerController {
         return currentChapter.index + 1 < chapters.count ? chapters[currentChapter.index + 1] : nil
     }
 
+    func playMusicDetail(
+        _ detailID: UUID,
+        tracks: [MusicTrack],
+        startingAt trackID: UUID? = nil,
+        queueMode: MusicQueueStartMode
+    ) {
+        guard tracks.contains(where: { $0.isPlayable && (trackID == nil || trackID == $0.id) }) else { return }
+        preparePlayback(tracks: tracks, startingAt: trackID, queueMode: queueMode)
+        musicDetailID = detailID
+        resume()
+    }
+
     public func play(
         tracks: [MusicTrack],
         startingAt trackID: UUID? = nil,
@@ -196,6 +210,7 @@ public final class MusicPlayerController {
             history: previousQueue.history
         )
         activeQueueID = UUID()
+        musicDetailID = nil
         let preservesPlaybackRate =
             context?.supportsPlaybackRate == true
             && context?.playbackOwnerEntityID == self.context?.playbackOwnerEntityID
@@ -213,7 +228,11 @@ public final class MusicPlayerController {
         queue.setRepeatMode(preferences.repeatMode)
         let shouldShuffle = shuffleEnabled(for: queueMode, context: context)
         if queueMode == .shuffled, shouldShuffle {
-            queue.shuffleAll()
+            if let trackID, queue.currentTrack?.id == trackID {
+                queue.shuffleStartingWithCurrentTrack()
+            } else {
+                queue.shuffleAll()
+            }
         } else {
             queue.setShuffled(shouldShuffle)
         }
@@ -302,6 +321,7 @@ public final class MusicPlayerController {
         engine.pause()
         queue = MusicQueue(tracks: [])
         activeQueueID = UUID()
+        musicDetailID = nil
         isPlaying = false
         errorMessage = nil
         context = nil
@@ -511,6 +531,7 @@ public final class MusicPlayerController {
             elapsedTime = repeatsFile ? currentChapters.last?.startSeconds ?? 0 : 0
             startCurrentTrack()
         } else {
+            musicDetailID = nil
             isPlaying = false
             isPlaybackAdvancing = false
             publishNowPlayingState()
@@ -533,6 +554,7 @@ public final class MusicPlayerController {
         mappedProgressCompleted = restoration.mappedProgressCompleted ?? false
         queue = restoredQueue
         activeQueueID = UUID()
+        musicDetailID = nil
         let restoredElapsedTime = restoredTrack.id == restoration.currentTrackID ? restoration.elapsedTime : 0
         elapsedTime = restoredElapsedTime
         resolvedTrackDuration = 0

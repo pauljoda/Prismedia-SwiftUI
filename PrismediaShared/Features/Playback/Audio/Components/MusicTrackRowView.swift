@@ -4,41 +4,67 @@
     struct MusicTrackRowView: View {
         @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
         @Environment(\.artworkSecondaryText) private var artworkSecondaryText
+        @Environment(PrismediaAppRouter.self) private var router
+        @Environment(\.dynamicTypeSize) private var textSize
         let track: MusicTrack
         let fallbackNumber: Int
+        var thumbnail: EntityThumbnail?
+        var isSelected = false
+        var playbackActive: Bool?
+        var showsAlbum = true
         let onPlay: () -> Void
+        var onShuffle: (() -> Void)?
         let onAddToCollection: (() -> Void)?
 
         var body: some View {
-            Button(action: onPlay) {
-                HStack(spacing: PrismediaSpacing.medium) {
-                    Text(String(track.trackNumber ?? fallbackNumber))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(artworkSecondaryText)
-                        .frame(width: 24, alignment: .trailing)
-
-                    VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-                        Text(track.title)
-                            .font(.body)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                        trackMetadata
+            HStack(spacing: PrismediaSpacing.small) {
+                Button(action: onPlay) {
+                    HStack(spacing: PrismediaSpacing.medium) {
+                        if let thumbnail {
+                            EntityThumbnailCardView(
+                                item: thumbnail,
+                                layout: .compact,
+                                preferredWidth: PrismediaLayout.minimumHitTarget,
+                                artworkPathOverride: track.artworkPath
+                            )
+                        } else if let playbackActive {
+                            Image(systemName: playbackActive ? "waveform" : "pause.fill")
+                                .foregroundStyle(artworkPrimaryAccent)
+                                .frame(minWidth: PrismediaSpacing.extraExtraLarge, alignment: .trailing)
+                                .accessibilityLabel(playbackActive ? "Now playing" : "Paused")
+                        } else {
+                            Text(String(track.trackNumber ?? fallbackNumber))
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(isSelected ? artworkPrimaryAccent : artworkSecondaryText)
+                                .frame(minWidth: PrismediaSpacing.extraExtraLarge, alignment: .trailing)
+                        }
+                        VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
+                            Text(track.title)
+                                .font(.body.weight(playbackActive != nil || isSelected ? .bold : .medium))
+                                .foregroundStyle(.primary)
+                            trackMetadata
+                            if textSize.isAccessibilitySize { duration }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        if !textSize.isAccessibilitySize { duration }
                     }
-
-                    Spacer()
-
-                    if let duration = track.duration {
-                        Text(MusicPresentation.clockTime(duration))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(artworkSecondaryText)
-                    }
+                    .padding(.vertical, PrismediaSpacing.small)
+                    .frame(maxWidth: .infinity, minHeight: PrismediaLayout.minimumHitTarget, alignment: .leading)
+                    .contentShape(.rect)
                 }
-                .padding(.vertical, PrismediaSpacing.extraSmall)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityHint("Plays this song")
+                .accessibilityIdentifier("music.track.row.\(track.id.uuidString)")
+                if let onShuffle {
+                    MusicTrackActionsMenu(
+                        track: track,
+                        onNavigate: { router.open(link: $0) },
+                        onAddToCollection: onAddToCollection,
+                        onShuffle: onShuffle
+                    )
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Plays this song")
-            .accessibilityIdentifier("music.track.row.\(track.id.uuidString)")
             #if os(iOS)
                 .swipeActions(edge: .trailing) {
                     if let onAddToCollection {
@@ -52,15 +78,24 @@
         }
 
         @ViewBuilder
+        private var duration: some View {
+            if let duration = track.duration {
+                Text(MusicPresentation.clockTime(duration))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(artworkSecondaryText)
+                    .fixedSize()
+            }
+        }
+
+        @ViewBuilder
         private var trackMetadata: some View {
-            let value = [track.artist, track.album]
+            let value = [track.artist, showsAlbum ? track.album : nil]
                 .compactMap { $0 }
-                .joined(separator: " — ")
+                .joined(separator: " · ")
             if !value.isEmpty {
                 Text(value)
                     .font(.caption)
                     .foregroundStyle(artworkSecondaryText)
-                    .lineLimit(1)
             }
         }
     }

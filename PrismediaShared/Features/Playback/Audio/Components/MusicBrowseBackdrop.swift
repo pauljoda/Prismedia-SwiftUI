@@ -34,6 +34,8 @@ struct MusicBrowseBackdrop<Content: View>: View {
             palette: $palette
         ) {
             content
+                // Artwork can place its secondary swatch directly behind the song details.
+                .environment(\.artworkSecondaryText, PrismediaColor.onMedia.opacity(0.82))
         }
     }
 }

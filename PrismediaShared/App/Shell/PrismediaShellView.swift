@@ -482,7 +482,7 @@ public struct PrismediaShellView: View {
             mutationService: client,
             topContent: { context in
                 #if os(iOS) || os(macOS)
-                    if destination.id == "albums" {
+                    if entityList.query.kind == .audioLibrary || entityList.query.kind == .musicArtist {
                         MusicLibraryPlaybackActions(context: context)
                     }
                 #endif

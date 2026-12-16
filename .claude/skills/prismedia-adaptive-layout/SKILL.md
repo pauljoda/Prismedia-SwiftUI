@@ -245,6 +245,15 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   router works out from its path whether the sidebar steps aside.
 - **Don't store a choice made from a passing width.** Widths change several
   times during a fold. Keep what the person chose and derive the rest.
+- **Fit playback actions to the detail pane.** In `MusicDetailHeader`,
+  `ViewThatFits` moves both buttons below the artwork when the sidebar
+  leaves too little room. Give the text column an ideal width and let it
+  grow. Check the title and the longer Resume label on the outer display
+  and with the sidebar docked at the hinge.
+- **Measure the background in its own pane.** On a book-folded Duo the
+  enlarged album cover can bleed past the contrast gradient. Keep the
+  artwork and gradients in one measured, clipped background so the fold
+  never leaves a vertical seam across text or controls.
 - **Sheets and covers of a page close with its shell.** Present them above the
   shell, inside both playback hosts, so a photo opened there can still play.
 - **An empty section never runs its `.task`.** Attach loading to a view that is

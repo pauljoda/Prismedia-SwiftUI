@@ -160,6 +160,16 @@ public struct MusicQueue: Equatable, Sendable {
         setShuffled(enabled, using: &generator)
     }
 
+    /// A fresh shuffle may start with an explicitly chosen song. Include the
+    /// rest of this selection even if it was heard in an earlier queue.
+    mutating func shuffleStartingWithCurrentTrack() {
+        guard order.indices.contains(position) else { return }
+        let first = order[position]
+        order = [first] + tracks.indices.filter { $0 != first }.shuffled()
+        position = 0
+        isShuffled = true
+    }
+
     public mutating func shuffleAll() {
         var generator = SystemRandomNumberGenerator()
         shuffleAll(using: &generator)

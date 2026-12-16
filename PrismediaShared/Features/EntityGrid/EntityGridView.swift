@@ -478,6 +478,9 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                     visibleItemCount: snapshot.items.count
                 )
             )
+            #if os(tvOS)
+                .focused($tvGridFocus, equals: .playback)
+            #endif
             .padding(.horizontal, horizontalContentPadding)
 
             if presentation == .screen {
@@ -599,12 +602,17 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
             switch direction {
             case .down:
                 guard let firstID = snapshot.items.first?.id else { return }
-                tvGridFocus = .item(firstID)
+                tvGridFocus = hasTVPlaybackActions ? .playback : .item(firstID)
             case .up:
                 tabFocusCoordinator.requestFocus()
             default:
                 break
             }
+        }
+
+        private var hasTVPlaybackActions: Bool {
+            configuration.query.kind.map(TVPlaybackCatalogPolicy.musicKinds.contains) == true
+                && TopContent.self != EmptyView.self
         }
     #endif
 

@@ -1,6 +1,17 @@
 import Foundation
 
 public enum TVAppCatalog {
+    static let music = TVAppTab(id: "music", title: "Music", systemImage: "music.note")
+    static let musicSections: [TVAppTab] = ModeCatalog.audio.destinations.compactMap { destination in
+        guard case .entityList(let list) = destination.content,
+            let kind = list.query.kind, TVPlaybackCatalogPolicy.musicKinds.contains(kind)
+        else { return nil }
+        return TVAppTab(
+            id: destination.id, title: destination.title, systemImage: destination.systemImage,
+            query: list.query
+        )
+    }
+
     public static let tabs = [
         TVAppTab(id: "home", title: "Home", systemImage: "house"),
         TVAppTab(
@@ -15,6 +26,7 @@ public enum TVAppCatalog {
             systemImage: "rectangle.stack",
             query: EntityListQuery(kind: .videoSeries, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
         ),
+        music,
         TVAppTab(
             id: "collections",
             title: "Collections",
@@ -26,7 +38,7 @@ public enum TVAppCatalog {
             title: "Search",
             systemImage: "magnifyingglass",
             query: EntityListQuery(
-                kinds: [.movie, .videoSeries, .collection],
+                kinds: [.movie, .videoSeries, .collection] + TVPlaybackCatalogPolicy.musicKinds,
                 sort: PrismediaContractCodes.EntityListSort.dateAdded,
                 sortDescending: true
             )
