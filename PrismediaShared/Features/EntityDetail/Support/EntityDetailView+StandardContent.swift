@@ -144,6 +144,9 @@ extension EntityDetailView {
                 } secondary: {
                     ScrollView {
                         VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
+                            if presentation.usesBookCover {
+                                coverMetadata(presentation)
+                            }
                             sections(detail, presentation: presentation)
                             if selectedSection == .details {
                                 mainSupplementView(for: detail)
@@ -200,21 +203,14 @@ extension EntityDetailView {
                 )
 
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
-                    if compactCover(presentation) {
+                    if usesCoverLayout(presentation) {
                         if detail.kind == .movie {
                             movieActions(detail, presentation: presentation)
                         } else {
                             progressCards(detail)
                         }
                         mainSupplementView(for: detail)
-                        EntityDetailIdentityView(
-                            presentation: presentation,
-                            isMutating: state.isMutating,
-                            canMutate: service.canMutate,
-                            horizontalPadding: detailHorizontalPadding,
-                            onRatingChange: ratingDidChange,
-                            showsTitle: false
-                        )
+                        coverMetadata(presentation)
                         sections(detail, presentation: presentation)
                     } else {
                         EntityDetailPlatformContentLayout(
@@ -234,7 +230,7 @@ extension EntityDetailView {
 
                     bottomMarker
                 }
-                .padding(.top, compactCover(presentation) ? PrismediaSpacing.extraLarge : PrismediaSpacing.section)
+                .padding(.top, usesCoverLayout(presentation) ? PrismediaSpacing.extraLarge : PrismediaSpacing.section)
                 .padding(.bottom, PrismediaSpacing.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -259,16 +255,27 @@ extension EntityDetailView {
                     isEnabled: isEnabled,
                     accessibilityHint: accessibilityHint,
                     onAction: perform,
-                    fillsRow: compactCover(presentation)
+                    fillsRow: usesCoverLayout(presentation)
                 )
             }
             .padding(.horizontal, detailHorizontalPadding)
         }
     }
 
-    private func compactCover(_ presentation: EntityDetailPresentation) -> Bool {
+    private func coverMetadata(_ presentation: EntityDetailPresentation) -> some View {
+        EntityDetailIdentityView(
+            presentation: presentation,
+            isMutating: state.isMutating,
+            canMutate: service.canMutate,
+            horizontalPadding: detailHorizontalPadding,
+            onRatingChange: ratingDidChange,
+            showsTitle: false
+        )
+    }
+
+    private func usesCoverLayout(_ presentation: EntityDetailPresentation) -> Bool {
         #if os(iOS)
-            horizontalSizeClass == .compact && presentation.usesCompactCover
+            presentation.usesBookCover || (horizontalSizeClass == .compact && presentation.usesCompactCover)
         #else
             false
         #endif
@@ -327,14 +334,7 @@ extension EntityDetailView {
                         if horizontalSizeClass == .regular, detail.kind == .movie {
                             VStack(alignment: .leading, spacing: PrismediaSpacing.extraLarge) {
                                 movieActions(detail, presentation: presentation)
-                                EntityDetailIdentityView(
-                                    presentation: presentation,
-                                    isMutating: state.isMutating,
-                                    canMutate: service.canMutate,
-                                    horizontalPadding: detailHorizontalPadding,
-                                    onRatingChange: ratingDidChange,
-                                    showsTitle: false
-                                )
+                                coverMetadata(presentation)
                             }
                             .padding(.top, PrismediaSpacing.extraLarge)
                         }

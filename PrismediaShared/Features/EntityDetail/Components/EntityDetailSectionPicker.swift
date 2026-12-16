@@ -16,10 +16,13 @@ struct EntityDetailSectionPicker: View {
         #endif
     }
 
-    private var picker: some View {
+    private func sectionControl(shortTitles: Bool = false) -> some View {
         Picker("Detail section", selection: $selection) {
             ForEach(sections) { section in
-                Label(sectionTitle(section), systemImage: section.systemImage)
+                let title = sectionTitle(section)
+                let caption = shortTitles && section.id == .chapterMapping ? String(localized: "Mapping") : title
+                Label(caption, systemImage: section.systemImage)
+                    .accessibilityLabel(title)
                     .tag(section.id)
                     .accessibilityIdentifier("entity-detail.tab.\(section.id.rawValue)")
             }
@@ -28,6 +31,25 @@ struct EntityDetailSectionPicker: View {
         #if os(macOS)
             .labelsHidden()
         #endif
+    }
+
+    private var picker: some View {
+        Group {
+            #if os(iOS)
+                ViewThatFits(in: .horizontal) {
+                    sectionControl()
+                    if sections.contains(where: { $0.id == .chapterMapping }) {
+                        sectionControl(shortTitles: true)
+                    }
+                    ScrollView(.horizontal) {
+                        sectionControl().fixedSize(horizontal: true, vertical: false)
+                    }
+                    .scrollIndicators(.hidden)
+                }
+            #else
+                sectionControl()
+            #endif
+        }
         .padding(.horizontal, horizontalPadding)
         .prismediaFocusSection()
         .accessibilityIdentifier("entity-detail.section-picker")

@@ -18,7 +18,9 @@ struct MediaProgressCard: View {
 
     var body: some View {
         #if os(iOS)
-            if horizontalSizeClass == .compact, isComic || isSingleFile || presentation.kind == .listen || presentation.kind == .watch {
+            if isSingleFile || presentation.kind == .listen
+                || (horizontalSizeClass == .compact && (isComic || presentation.kind == .watch))
+            {
                 compactProgress
             } else {
                 standardProgress
@@ -28,7 +30,7 @@ struct MediaProgressCard: View {
         #endif
     }
 
-    /// The compact cover does not repeat the controls, so this action stays available even
+    /// The cover does not repeat the controls, so this action stays available even
     /// when a title is new, completed, or currently playing.
     private var compactActionTitle: String {
         if presentation.kind == .watch { return presentation.resumeTitle }

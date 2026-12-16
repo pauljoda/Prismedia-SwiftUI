@@ -11,7 +11,9 @@
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         var body: some View {
-            if presentation.detail.kind == .movie || (horizontalSizeClass == .compact && presentation.usesCompactCover) {
+            if presentation.detail.kind == .movie || presentation.usesBookCover
+                || (horizontalSizeClass == .compact && presentation.usesCompactCover)
+            {
                 ZStack(alignment: .bottomLeading) {
                     if horizontalSizeClass == .regular, showsArtwork, let path = presentation.heroPath {
                         EntityDetailHeroView(
@@ -47,6 +49,8 @@
                 VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
                     Label(formatLabel, systemImage: formatSymbol)
                         .font(.subheadline.weight(.medium))
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(PrismediaColor.textSecondary)
                     Text(presentation.detail.title)
                         .font(.title.bold())

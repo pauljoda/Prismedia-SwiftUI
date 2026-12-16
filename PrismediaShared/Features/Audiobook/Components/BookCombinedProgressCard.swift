@@ -4,18 +4,6 @@ struct BookCombinedProgressCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
 
-    #if os(iOS)
-        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    #endif
-
-    private var compact: Bool {
-        #if os(iOS)
-            horizontalSizeClass == .compact
-        #else
-            false
-        #endif
-    }
-
     let presentation: BookCombinedProgressPresentation
     var isPlaying = false
     let onContinueReading: () -> Void
@@ -26,11 +14,11 @@ struct BookCombinedProgressCard: View {
 
     var body: some View {
         Group {
-            if compact {
+            #if os(iOS)
                 compactContent
-            } else {
+            #else
                 standardContent
-            }
+            #endif
         }
         .disabled(presentation.isBusy || presentation.isLoading)
         .accessibilityElement(children: .contain)
@@ -215,30 +203,43 @@ struct BookCombinedProgressCard: View {
         return presentation.chapterLabel.map { String(localized: "\(amount), current chapter \($0)") } ?? amount
     }
 
-    private var actions: some View {
-        PrismediaGlassButtonStack(spacing: PrismediaSpacing.small) {
-            let splitLabels = compact && !dynamicTypeSize.isAccessibilitySize
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: PrismediaSpacing.small))
-                : AnyLayout(HStackLayout(spacing: PrismediaSpacing.small))
-            layout {
-                PrismediaButton(
-                    presentation.actions.readingTitle,
-                    systemImage: compact ? nil : "book.fill",
-                    form: splitLabels ? .splitLabel : .fill,
-                    action: onContinueReading
-                )
-                .accessibilityHint(presentation.actions.readingHint ?? "")
-                .accessibilityIdentifier("combined-book-progress.continue-reading")
+    @ViewBuilder
+    private func formatButtons(splitLabels: Bool = false) -> some View {
+        PrismediaButton(
+            presentation.actions.readingTitle,
+            systemImage: splitLabels ? nil : "book.fill",
+            form: splitLabels ? .splitLabel : .fill,
+            action: onContinueReading
+        )
+        .accessibilityHint(presentation.actions.readingHint ?? "")
+        .accessibilityIdentifier("combined-book-progress.continue-reading")
 
-                PrismediaButton(
-                    isPlaying ? String(localized: "Pause") : presentation.actions.listeningTitle,
-                    systemImage: compact ? nil : (isPlaying ? "pause.fill" : "headphones"),
-                    form: splitLabels ? .splitLabel : .fill,
-                    action: onContinueListening
-                )
-                .accessibilityHint(isPlaying ? "Pauses this audiobook" : presentation.actions.listeningHint ?? "")
-                .accessibilityIdentifier("combined-book-progress.continue-listening")
+        PrismediaButton(
+            isPlaying ? String(localized: "Pause") : presentation.actions.listeningTitle,
+            systemImage: splitLabels ? nil : (isPlaying ? "pause.fill" : "headphones"),
+            form: splitLabels ? .splitLabel : .fill,
+            action: onContinueListening
+        )
+        .accessibilityHint(isPlaying ? "Pauses this audiobook" : presentation.actions.listeningHint ?? "")
+        .accessibilityIdentifier("combined-book-progress.continue-listening")
+    }
+
+    private var actions: some View {
+        // Keep the buttons' glass independent when a fold changes their layout.
+        VStack(spacing: PrismediaSpacing.small) {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: PrismediaSpacing.small) { formatButtons() }
+            } else {
+                #if os(iOS)
+                    // A regular-width window can still put this card in a narrow pane.
+                    ViewThatFits(in: .horizontal) {
+                        BookFormatButtonRow { formatButtons() }
+                        BookFormatButtonRow { formatButtons(splitLabels: true) }
+                        VStack(spacing: PrismediaSpacing.small) { formatButtons() }
+                    }
+                #else
+                    HStack(spacing: PrismediaSpacing.small) { formatButtons() }
+                #endif
             }
 
             // A Separate Book resumes each format on its own; only a Linked Book starts both.
@@ -280,6 +281,33 @@ struct BookCombinedProgressCard: View {
         .accessibilityLabel("Progress Options")
     }
 }
+
+#if os(iOS)
+    /// Measure both halves using the wider action. Changing Listen to Pause must
+    /// not persuade ViewThatFits to squeeze a long reading label into half a row.
+    private struct BookFormatButtonRow: Layout {
+        private let spacing = PrismediaSpacing.small
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+            let buttonWidth = ideal.map(\.width).max() ?? 0
+            let width = proposal.width ?? (2 * buttonWidth + spacing)
+            return CGSize(width: width, height: ideal.map(\.height).max() ?? 0)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            let width = max(0, (bounds.width - spacing) / 2)
+            for (index, button) in subviews.enumerated() {
+                let x = bounds.minX + CGFloat(index) * (width + spacing)
+                button.place(
+                    at: CGPoint(x: x, y: bounds.midY),
+                    anchor: .leading,
+                    proposal: ProposedViewSize(width: width, height: bounds.height)
+                )
+            }
+        }
+    }
+#endif
 
 #if DEBUG
     #Preview("Combined Book Progress") {

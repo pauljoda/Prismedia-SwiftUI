@@ -5,9 +5,6 @@ import SwiftUI
 struct EntityDetailReadingSection: View {
     @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
     @Environment(\.artworkSecondaryText) private var artworkSecondaryText
-    #if os(iOS)
-        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    #endif
     let state: EntityDetailReadingState
     let horizontalPadding: CGFloat
     let onResume: () -> Void
@@ -64,7 +61,7 @@ struct EntityDetailReadingSection: View {
     @ViewBuilder
     private func progressContent(_ progress: ReadingProgressPresentation?, isSingleFile: Bool = false) -> some View {
         #if os(iOS)
-            if isSingleFile, progress == nil, horizontalSizeClass == .compact {
+            if isSingleFile, progress == nil {
                 PrismediaButton(
                     "Read",
                     systemImage: "book.fill",

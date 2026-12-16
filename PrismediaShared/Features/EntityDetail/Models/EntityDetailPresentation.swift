@@ -58,10 +58,12 @@ struct EntityDetailPresentation {
             .compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Compact reading pages move the primary action from the cover into the progress section.
-    var usesReadingHeader: Bool {
-        isComic || (detail.kind == .book && (EntityReadingPolicy.isSingleFileDocument(detail) || detail.bookFormat == .audio))
+    /// A book's progress section owns its reading and listening actions at every iOS width.
+    var usesBookCover: Bool {
+        detail.kind == .book && (EntityReadingPolicy.isSingleFileDocument(detail) || detail.bookFormat == .audio)
     }
+
+    var usesReadingHeader: Bool { isComic || usesBookCover }
 
     var sections: [EntityDetailSection] {
         sections(mainTitle: "Main", mainSystemImage: "square.text.square")

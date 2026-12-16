@@ -106,6 +106,10 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   (a rating row, a pair of buttons) or long titles always lose the wide
   candidate. Never use `ViewThatFits` to choose a whole page; size class does
   that (the album page once flipped at 680 pt as the open Duo turned).
+- **Size paired Book actions within their pane.** A regular-width window
+  can hold a narrow chapter list. Use `ViewThatFits` to try icons and titles,
+  then titles alone, then stacked rows. Test by unfolding with the book
+  already open as well as by launching directly on the inner display.
 - **Phone-width fill buttons hug on regular width.** `MusicPlaybackButtons`
   sizes Play and Shuffle to their labels there instead of stretching them.
 - **Custom-view toolbar items switch to a symbol where bars run down the
