@@ -30,6 +30,7 @@ struct BookCombinedProgressPresentation: Equatable, Sendable {
         progress: EntityProgressCapability?,
         reading: ReadingProgressPresentation?,
         chapterLabel: String? = nil,
+        positionPercent: Int? = nil,
         activitySeconds: Double?,
         isLoading: Bool,
         isBusy: Bool,
@@ -43,6 +44,8 @@ struct BookCombinedProgressPresentation: Equatable, Sendable {
             rawPercent = 100
         } else if let meters {
             rawPercent = meters.readingPercent
+        } else if let positionPercent {
+            rawPercent = positionPercent
         } else if let progress {
             rawPercent = Int((progress.consumedPercent * 100).rounded())
         } else if let reading {

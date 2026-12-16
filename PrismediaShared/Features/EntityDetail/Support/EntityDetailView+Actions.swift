@@ -140,7 +140,7 @@ extension EntityDetailView {
             #if os(iOS) || os(macOS)
                 guard case .content(let detail) = state.phase else { return }
                 let presentation = audiobookPresentation(for: detail)
-                if presentation?.actionTitle == "Pause" {
+                if presentation?.isPlayingThisBook == true {
                     musicPlayer.pause()
                 } else {
                     Task { await continueListening(to: detail) }

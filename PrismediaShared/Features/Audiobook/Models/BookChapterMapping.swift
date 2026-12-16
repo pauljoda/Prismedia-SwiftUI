@@ -14,6 +14,8 @@ struct BookChapterMapping: Equatable, Identifiable, Sendable {
     let audioStartSeconds: Double?
     let audioEndSeconds: Double?
     var isCurrentProgress: Bool
+    private(set) var readingResume: BookAlignedTarget?
+    private(set) var listeningResume: AudiobookResumePoint?
 
     init(
         id: String,
@@ -47,10 +49,23 @@ struct BookChapterMapping: Equatable, Identifiable, Sendable {
 }
 
 extension BookChapterMapping {
+    /// A playable physical part when the server supplies no chapter windows for that track.
+    init(part: MusicTrack, order: Int, resume: AudiobookResumePoint?) {
+        let current = resume?.trackID == part.id
+        self.init(
+            id: part.id.uuidString, title: part.title, order: order, depth: 0, readTarget: nil,
+            audioTrack: part, isCurrentProgress: current
+        )
+        if current { listeningResume = resume }
+    }
+
     /// A chapter row presenting one server alignment row. The row's audio side resolves to a
     /// playable part of `tracksByID`; an audio window whose part is not playable shows no Listen
     /// action.
-    init(row: BookAlignmentRow, tracksByID: [UUID: MusicTrack], isCurrentProgress: Bool) {
+    init(
+        row: BookAlignmentRow, tracksByID: [UUID: MusicTrack], isCurrentProgress: Bool,
+        reading: BookAlignedTarget? = nil, listening: BookAlignedTarget? = nil
+    ) {
         self.init(
             id: row.id,
             title: row.readable?.title ?? row.audio?.title ?? "",
@@ -66,5 +81,14 @@ extension BookChapterMapping {
             audioEndSeconds: row.audio?.endSeconds,
             isCurrentProgress: isCurrentProgress
         )
+        // Each format can have a different saved row, even on the same physical audio track.
+        if let reading, reading.rowID == row.id, reading.reading != nil, readTarget != nil {
+            readingResume = reading
+        }
+        if let listening, listening.rowID == row.id, let target = listening.listening,
+            target.trackEntityID == audioTrack?.id
+        {
+            listeningResume = target.resumePoint
+        }
     }
 }

@@ -27,7 +27,8 @@ struct AudiobookDetailPlaybackSection: View {
                         presentation: presentation.progress,
                         onResume: onResume,
                         onStartOver: onStartOver,
-                        onToggleCompletion: onToggleCompletion
+                        onToggleCompletion: onToggleCompletion,
+                        isPlayingThisBook: presentation.isPlayingThisBook
                     )
                 }
             }

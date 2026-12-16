@@ -4,6 +4,8 @@ struct BookChapterRow: View {
     @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
     @Environment(\.artworkSecondaryText) private var artworkSecondaryText
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let chapter: BookChapterMapping
     let number: Int
     let progressLabel: String?
@@ -14,25 +16,36 @@ struct BookChapterRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-            HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.medium) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: PrismediaSpacing.small))
+                : AnyLayout(HStackLayout(spacing: PrismediaSpacing.medium))
+            layout {
                 Text(number, format: .number.precision(.integerLength(2)))
                     .font(.caption.monospacedDigit().weight(.semibold))
                     .foregroundStyle(artworkSecondaryText)
 
-                Text(chapter.title)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(PrismediaColor.textPrimary)
-                    .multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
+                    Text(chapter.title)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(PrismediaColor.textPrimary)
+                        .multilineTextAlignment(.leading)
+                    currentProgress
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                Spacer(minLength: 0)
+                if chapter.readTarget == nil, chapter.audioTrack != nil {
+                    PrismediaButton(
+                        chapter.listeningResume == nil ? "Listen" : "Resume", systemImage: "headphones", action: onListen
+                    )
+                } else if chapter.audioTrack == nil, chapter.readTarget != nil {
+                    PrismediaButton(
+                        chapter.readingResume == nil ? "Read" : "Resume", systemImage: "book.pages", action: onRead
+                    )
+                }
             }
-
-            HStack(alignment: .center, spacing: PrismediaSpacing.medium) {
-                currentProgress
-
-                Spacer(minLength: PrismediaSpacing.small)
-
+            if chapter.readTarget != nil, chapter.audioTrack != nil {
                 actionButtons
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .padding(.vertical, PrismediaSpacing.medium)
@@ -52,12 +65,12 @@ struct BookChapterRow: View {
     private var currentProgress: some View {
         if chapter.isCurrentProgress {
             Label(
-                progressLabel.map { "Progress · \($0)" } ?? "Current position",
+                progressLabel ?? "Current position",
                 systemImage: "bookmark.fill"
             )
             .font(.caption.weight(.semibold))
             .foregroundStyle(artworkPrimaryAccent)
-            .lineLimit(1)
+            .lineLimit(2)
         }
     }
 
@@ -65,7 +78,7 @@ struct BookChapterRow: View {
         HStack(spacing: PrismediaSpacing.extraSmall) {
             if chapter.readTarget != nil {
                 actionButton(
-                    title: "Read",
+                    title: chapter.readingResume == nil ? "Read" : "Resume Reading",
                     systemImage: "book.pages",
                     hint: "Opens this chapter in the native reader",
                     action: onRead
@@ -73,7 +86,7 @@ struct BookChapterRow: View {
             }
             if chapter.audioTrack != nil {
                 actionButton(
-                    title: "Listen",
+                    title: chapter.listeningResume == nil ? "Listen" : "Resume Listening",
                     systemImage: "headphones",
                     hint: "Plays this audiobook chapter",
                     action: onListen

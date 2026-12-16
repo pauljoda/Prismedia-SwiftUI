@@ -3,6 +3,8 @@ import SwiftUI
 enum PrismediaButtonForm: Hashable, Sendable {
     case automatic
     case fill
+    /// A single-line label sharing a row with a peer of equal width.
+    case splitLabel
     case fillIcon
     case compactIcon
 
@@ -10,7 +12,7 @@ enum PrismediaButtonForm: Hashable, Sendable {
         switch self {
         case .automatic:
             .automatic
-        case .fill, .fillIcon:
+        case .fill, .splitLabel, .fillIcon:
             .capsule
         case .compactIcon:
             .circle
@@ -21,7 +23,7 @@ enum PrismediaButtonForm: Hashable, Sendable {
         switch self {
         case .fillIcon, .compactIcon:
             true
-        case .automatic, .fill:
+        case .automatic, .fill, .splitLabel:
             false
         }
     }

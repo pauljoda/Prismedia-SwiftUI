@@ -10,14 +10,16 @@ struct MediaProgressCard: View {
     let onToggleCompletion: () -> Void
 
     var isComic = false
+    var isSingleFile = false
+    var isPlayingThisBook = false
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
 
     var body: some View {
         #if os(iOS)
-            if isComic, horizontalSizeClass == .compact {
-                comicProgress
+            if horizontalSizeClass == .compact, isComic || isSingleFile || presentation.kind == .listen {
+                compactProgress
             } else {
                 standardProgress
             }
@@ -26,8 +28,18 @@ struct MediaProgressCard: View {
         #endif
     }
 
-    /// A single action for the exact chapter and page, with the meter scoped to this detail.
-    private var comicProgress: some View {
+    /// The compact cover does not repeat the controls, so this action stays available even
+    /// when a title is new, completed, or currently playing.
+    private var compactActionTitle: String {
+        if isPlayingThisBook { return "Pause" }
+        if presentation.status == .inProgress { return "Resume" }
+        if presentation.kind == .listen {
+            return presentation.status == .completed ? "Listen Again" : "Listen"
+        }
+        return presentation.resumeTitle
+    }
+
+    private var compactProgress: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
             if let context = presentation.contextLabel {
                 Text(context)
@@ -46,7 +58,20 @@ struct MediaProgressCard: View {
             progressBar
             GlassEffectContainer(spacing: PrismediaSpacing.small) {
                 HStack(spacing: PrismediaSpacing.small) {
-                    resumeButton
+                    PrismediaButton(
+                        compactActionTitle,
+                        systemImage: isPlayingThisBook ? "pause.fill" : presentation.resumeSystemImage,
+                        variant: .prominent,
+                        form: .fill,
+                        primaryTint: artworkPrimaryAccent,
+                        action: onResume
+                    )
+                    .accessibilityHint(isPlayingThisBook ? "Pauses this audiobook" : presentation.resumeAccessibilityHint)
+                    .accessibilityIdentifier(
+                        isSingleFile
+                            ? (presentation.status == .inProgress ? "entity-detail.action.resume" : "entity-detail.action.read")
+                            : "media-progress.resume"
+                    )
                     progressOptions
                 }
             }

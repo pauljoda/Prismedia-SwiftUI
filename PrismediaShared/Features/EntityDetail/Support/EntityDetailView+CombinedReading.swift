@@ -24,12 +24,28 @@
                 uniquingKeysWith: { first, _ in first }
             )
             let currentRowID = alignment.resume?.continueTarget?.rowID
-            mappedBookChapters = alignment.rows.map { row in
-                BookChapterMapping(row: row, tracksByID: tracksByID, isCurrentProgress: row.id == currentRowID)
+            let reading = alignment.resume?.readingResume(isLinked: alignment.isLinked)
+            let listening = alignment.resume?.listeningResume(isLinked: alignment.isLinked)
+            var chapters = alignment.rows.map { row in
+                BookChapterMapping(
+                    row: row, tracksByID: tracksByID, isCurrentProgress: row.id == currentRowID,
+                    reading: reading, listening: listening
+                )
             }
+            // Unmarked audiobook parts remain directly playable even without an alignment row.
+            let mapped = Set(chapters.compactMap { $0.audioTrack?.id })
+            for part in audiobookProjection?.tracks ?? [] where !mapped.contains(part.id) {
+                chapters.append(
+                    BookChapterMapping(part: part, order: chapters.count, resume: listening?.listening?.resumePoint)
+                )
+            }
+            mappedBookChapters = chapters
         }
 
         func bookChapterProgressLabel(for detail: EntityDetail) -> String? {
+            if bookAlignmentState.alignment?.resume?.lastModality == .listening {
+                return audiobookPresentation(for: detail)?.progress.positionLabel
+            }
             if let progress = readingState.progressPresentation {
                 if let positionLabel = progress.positionLabel { return positionLabel }
                 if progress.status == .completed { return "Complete" }
@@ -65,10 +81,22 @@
                     separate: progress?.separate
                 )
             }
+            // The consumed high-water mark may be ahead of a bookmark moved backwards.
+            let positionPercent: Int?
+            if alignment.resume?.lastModality == .listening {
+                positionPercent = audiobookPresentation(for: detail)?.progress.percent
+            } else if let target = alignment.resume?.exactReading, target.positionEntityID == detail.id,
+                target.total > 0, target.pageIndex == nil
+            {
+                positionPercent = Int((100 * Double(min(target.total, max(0, target.index))) / Double(target.total)).rounded())
+            } else {
+                positionPercent = nil
+            }
             return BookCombinedProgressPresentation(
                 progress: progress,
                 reading: readingState.progressPresentation,
                 chapterLabel: mappedBookChapters.first(where: \.isCurrentProgress)?.title,
+                positionPercent: positionPercent,
                 activitySeconds: detail.capability(EntityConsumptionCapability.self)?.activeSeconds,
                 isLoading: bookProgressLoadingState.isLoading,
                 isBusy: readingState.isMutating || isListeningMutating || isAudiobookLoading
@@ -154,6 +182,17 @@
                 case nil:
                     break
                 }
+                return
+            }
+
+            pauseCompanionAudiobook(of: detail)
+            if let resume = chapter.readingResume,
+                let destination = resume.reading?.destination(inWork: detail.id)
+            {
+                presentBookReader(
+                    detail: detail, destination: destination,
+                    command: resume.basis == .exact ? .resume : .read
+                )
                 return
             }
 

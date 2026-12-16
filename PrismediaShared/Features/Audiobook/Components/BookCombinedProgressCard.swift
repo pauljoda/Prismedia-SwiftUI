@@ -1,9 +1,23 @@
 import SwiftUI
 
 struct BookCombinedProgressCard: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
 
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    private var compact: Bool {
+        #if os(iOS)
+            horizontalSizeClass == .compact
+        #else
+            false
+        #endif
+    }
+
     let presentation: BookCombinedProgressPresentation
+    var isPlaying = false
     let onContinueReading: () -> Void
     let onContinueListening: () -> Void
     let onContinueCombined: () -> Void
@@ -11,6 +25,19 @@ struct BookCombinedProgressCard: View {
     let onToggleCompletion: () -> Void
 
     var body: some View {
+        Group {
+            if compact {
+                compactContent
+            } else {
+                standardContent
+            }
+        }
+        .disabled(presentation.isBusy || presentation.isLoading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("combined-book-progress")
+    }
+
+    private var standardContent: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
             header
             if let explanation = presentation.separateExplanation ?? presentation.actions.combinedExplanation {
@@ -24,9 +51,54 @@ struct BookCombinedProgressCard: View {
         .padding(PrismediaSpacing.extraLarge)
         .frame(maxWidth: .infinity, alignment: .leading)
         .prismediaPanel()
-        .disabled(presentation.isBusy || presentation.isLoading)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("combined-book-progress")
+    }
+
+    private var compactContent: some View {
+        VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
+            HStack(spacing: PrismediaSpacing.small) {
+                if let meters = presentation.separateMeters {
+                    HStack(spacing: PrismediaSpacing.large) {
+                        BookFormatProgressMeter(
+                            title: "Reading", systemImage: "book.fill",
+                            percent: meters.readingPercent, tint: artworkPrimaryAccent
+                        )
+                        BookFormatProgressMeter(
+                            title: "Listening", systemImage: "headphones",
+                            percent: meters.listeningPercent, tint: artworkPrimaryAccent
+                        )
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
+                        HStack {
+                            Text(presentation.chapterLabel ?? presentation.positionLabel ?? String(localized: "Read & Listen"))
+                                .font(.headline)
+                            Spacer(minLength: PrismediaSpacing.small)
+                            if presentation.percent > 0 {
+                                Text("\(presentation.percent)%")
+                                    .font(.subheadline.monospacedDigit())
+                                    .foregroundStyle(PrismediaColor.textSecondary)
+                            }
+                        }
+                        if presentation.percent > 0 {
+                            ProgressView(value: Double(presentation.percent), total: 100)
+                                .tint(artworkPrimaryAccent)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Book progress")
+                    .accessibilityValue(progressAccessibilityValue)
+                }
+                progressOptions
+            }
+            actions
+            if let explanation = presentation.separateExplanation ?? presentation.actions.combinedExplanation {
+                Text(explanation)
+                    .font(.caption)
+                    .foregroundStyle(PrismediaColor.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .redacted(reason: presentation.isLoading ? .placeholder : [])
     }
 
     private var header: some View {
@@ -144,24 +216,28 @@ struct BookCombinedProgressCard: View {
     }
 
     private var actions: some View {
-        PrismediaGlassButtonStack(spacing: PrismediaSpacing.medium) {
-            HStack(spacing: PrismediaSpacing.medium) {
+        PrismediaGlassButtonStack(spacing: PrismediaSpacing.small) {
+            let splitLabels = compact && !dynamicTypeSize.isAccessibilitySize
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: PrismediaSpacing.small))
+                : AnyLayout(HStackLayout(spacing: PrismediaSpacing.small))
+            layout {
                 PrismediaButton(
                     presentation.actions.readingTitle,
-                    systemImage: "book.fill",
-                    form: .fillIcon,
+                    systemImage: compact ? nil : "book.fill",
+                    form: splitLabels ? .splitLabel : .fill,
                     action: onContinueReading
                 )
                 .accessibilityHint(presentation.actions.readingHint ?? "")
                 .accessibilityIdentifier("combined-book-progress.continue-reading")
 
                 PrismediaButton(
-                    presentation.actions.listeningTitle,
-                    systemImage: "headphones",
-                    form: .fillIcon,
+                    isPlaying ? String(localized: "Pause") : presentation.actions.listeningTitle,
+                    systemImage: compact ? nil : (isPlaying ? "pause.fill" : "headphones"),
+                    form: splitLabels ? .splitLabel : .fill,
                     action: onContinueListening
                 )
-                .accessibilityHint(presentation.actions.listeningHint ?? "")
+                .accessibilityHint(isPlaying ? "Pauses this audiobook" : presentation.actions.listeningHint ?? "")
                 .accessibilityIdentifier("combined-book-progress.continue-listening")
             }
 

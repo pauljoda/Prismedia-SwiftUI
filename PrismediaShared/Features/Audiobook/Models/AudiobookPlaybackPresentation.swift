@@ -2,6 +2,7 @@ import Foundation
 
 public struct AudiobookPlaybackPresentation: Equatable, Sendable {
     public let actionTitle: String
+    public let isPlayingThisBook: Bool
     public let progress: MediaProgressCardPresentation
 
     public init(
@@ -21,7 +22,8 @@ public struct AudiobookPlaybackPresentation: Equatable, Sendable {
             ? 100
             : (duration > 0 ? Int(((resume / duration) * 100).rounded()) : 0)
 
-        if isCurrentAudiobook && isPlaying {
+        isPlayingThisBook = isCurrentAudiobook && isPlaying
+        if isPlayingThisBook {
             actionTitle = "Pause"
         } else if isCompleted {
             actionTitle = "Listen Again"
@@ -39,7 +41,7 @@ public struct AudiobookPlaybackPresentation: Equatable, Sendable {
                 ? "\(DurationPresentation.progress(resume)) of \(DurationPresentation.progress(duration))"
                 : nil,
             contextLabel: "\(partCount) \(partCount == 1 ? "part" : "parts")",
-            showsResume: status == .inProgress && !(isCurrentAudiobook && isPlaying),
+            showsResume: status == .inProgress && !isPlayingThisBook,
             showsStartOver: isCompleted || resume > 0,
             showsCompletionToggle: true,
             isBusy: isBusy

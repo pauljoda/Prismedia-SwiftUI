@@ -59,15 +59,16 @@ struct BookChapterListSection: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-            Text("Read & Listen")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(artworkSecondaryText)
-                .textCase(.uppercase)
+        HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.small) {
             Text("Chapters")
                 .font(.title3.bold())
                 .foregroundStyle(PrismediaColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
+            if !chapters.isEmpty {
+                Text(chapters.count, format: .number)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(artworkSecondaryText)
+            }
         }
     }
 
@@ -76,7 +77,7 @@ struct BookChapterListSection: View {
         if isLoading, chapters.isEmpty {
             HStack(spacing: PrismediaSpacing.medium) {
                 ProgressView()
-                Text("Reading the EPUB contents…")
+                Text("Loading chapters…")
                     .font(.subheadline)
                     .foregroundStyle(artworkSecondaryText)
             }

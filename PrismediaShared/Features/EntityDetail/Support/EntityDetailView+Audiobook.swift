@@ -10,12 +10,8 @@ extension EntityDetailView {
                 projection.bookID == detail.id,
                 let track = chapter.audioTrack
             else { return }
-            if let alignment = bookAlignmentState.alignment,
-                let resume = alignment.resume,
-                resume.listeningRowID == chapter.id,
-                let saved = resume.listeningResume(isLinked: alignment.isLinked)?.listening
-            {
-                play(projection, startingAt: saved.trackEntityID, startSeconds: saved.resumePoint.trackOffsetSeconds)
+            if let saved = chapter.listeningResume {
+                play(projection, startingAt: saved.trackID, startSeconds: saved.trackOffsetSeconds)
                 return
             }
             play(projection, startingAt: track.id, startSeconds: chapter.audioStartSeconds ?? 0)

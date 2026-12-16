@@ -17,12 +17,18 @@ extension EntityDetailView {
 
     func visibleChildGroups(in detail: EntityDetail) -> [EntityGroup] {
         switch detail.kind {
-        case .book where detail.bookFormat == .epub && AudiobookPlaybackProjection(detail: detail) != nil:
-            detail.childrenByKind.filter { $0.kind != .audioTrack }
+        case .book:
+            // Do not repeat playable parts as a grid of links back to the same book.
+            let parts = Set(mappedBookChapters.compactMap { $0.audioTrack?.id })
+            let paired = detail.bookFormat == .epub && AudiobookPlaybackProjection(detail: detail) != nil
+            return detail.childrenByKind.filter { group in
+                guard group.kind == .audioTrack else { return true }
+                return !paired && !group.entities.allSatisfy { parts.contains($0.id) }
+            }
         case .movie:
-            detail.childrenByKind.filter { $0.kind != .video }
+            return detail.childrenByKind.filter { $0.kind != .video }
         default:
-            detail.childrenByKind
+            return detail.childrenByKind
         }
     }
 

@@ -11,7 +11,7 @@
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         var body: some View {
-            if horizontalSizeClass == .compact, presentation.isComic {
+            if horizontalSizeClass == .compact, presentation.usesReadingHeader {
                 // Reading owns the primary action directly below this cover and title.
                 let layout = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: PrismediaSpacing.large))
@@ -28,7 +28,7 @@
                         .fixedSize(horizontal: true, vertical: false)
                     }
                     VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-                        Label(comicLabel, systemImage: "book.pages")
+                        Label(formatLabel, systemImage: presentation.detail.bookFormat == .audio ? "headphones" : "book.pages")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(PrismediaColor.textSecondary)
                         Text(presentation.detail.title)
@@ -36,6 +36,11 @@
                             .foregroundStyle(PrismediaColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                             .prismediaTextSelection()
+                        if let author = presentation.detail.relationships.first(where: { $0.kind == .bookAuthor })?.entities.first {
+                            Text(author.title)
+                                .font(.subheadline)
+                                .foregroundStyle(PrismediaColor.textSecondary)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -46,8 +51,12 @@
             }
         }
 
-        private var comicLabel: String {
+        private var formatLabel: String {
             switch presentation.detail.kind {
+            case .book:
+                if presentation.detail.bookFormat == .audio { return "Audiobook" }
+                let format = presentation.detail.bookFormat == .pdf ? "PDF" : "EPUB"
+                return AudiobookPlaybackProjection(detail: presentation.detail) == nil ? format : "\(format) + Audio"
             case .comicSeries: return "Series"
             case .comicVolume: return "Volume"
             default:

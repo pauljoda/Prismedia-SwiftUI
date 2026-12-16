@@ -6,8 +6,8 @@ struct BookCombinedProgressActions: Equatable, Sendable {
 
     /// Plain continue actions, used when no server resume projection describes them.
     static let continueEach = Self(
-        readingTitle: String(localized: "Continue Reading"),
-        listeningTitle: String(localized: "Continue Listening"),
+        readingTitle: String(localized: "Resume Reading"),
+        listeningTitle: String(localized: "Resume Listening"),
         combinedTitle: String(localized: "Continue Combined")
     )
 
@@ -55,37 +55,37 @@ struct BookCombinedProgressActions: Equatable, Sendable {
         let combined = isLinked ? resume?.combined : nil
 
         if let reading, reading.basis == .exact {
-            readingTitle = String(localized: "Continue Reading")
+            readingTitle = String(localized: "Resume Reading")
             readingHint = nil
         } else if let reading {
             readingTitle =
-                reading.approximate ? String(localized: "Continue Reading ≈") : String(localized: "Continue Reading")
+                reading.approximate ? String(localized: "Resume Reading ≈") : String(localized: "Resume Reading")
             readingHint = String(localized: "Reading estimated from where you stopped listening.")
         } else {
-            readingTitle = isCompleted ? String(localized: "Read Again") : String(localized: "Start Reading")
+            readingTitle = isCompleted ? String(localized: "Read Again") : String(localized: "Read")
             readingHint = nil
         }
 
         if let listening, listening.basis == .exact {
-            listeningTitle = String(localized: "Continue Listening")
+            listeningTitle = String(localized: "Resume Listening")
             listeningHint = nil
         } else if let listening {
             listeningTitle =
                 listening.approximate
-                ? String(localized: "Continue Listening ≈") : String(localized: "Continue Listening")
+                ? String(localized: "Resume Listening ≈") : String(localized: "Resume Listening")
             listeningHint = String(localized: "Listening estimated from where you stopped reading.")
         } else {
-            listeningTitle = isCompleted ? String(localized: "Listen Again") : String(localized: "Start Listening")
+            listeningTitle = isCompleted ? String(localized: "Listen Again") : String(localized: "Listen")
             listeningHint = nil
         }
 
         if let combined, combined.gap == nil {
             if combined.basis == .freshStart {
-                combinedTitle = String(localized: "Start Both")
+                combinedTitle = String(localized: "Read & Listen")
             } else {
                 combinedTitle =
                     combined.approximate
-                    ? String(localized: "Continue Both ≈") : String(localized: "Continue Both")
+                    ? String(localized: "Resume Both ≈") : String(localized: "Resume Both")
             }
             combinedExplanation = nil
             isCombinedAvailable = true

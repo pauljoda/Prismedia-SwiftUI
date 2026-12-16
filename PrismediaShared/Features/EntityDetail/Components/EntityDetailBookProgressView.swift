@@ -44,6 +44,7 @@ struct EntityDetailBookProgressView: Equatable, View {
             if let combinedProgress {
                 BookCombinedProgressSection(
                     presentation: combinedProgress,
+                    isPlaying: audiobookPresentation?.isPlayingThisBook == true,
                     readingErrorMessage: readingState.errorMessage,
                     listeningErrorMessage: listeningErrorMessage,
                     horizontalPadding: horizontalPadding,

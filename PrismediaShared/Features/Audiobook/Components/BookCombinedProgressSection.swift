@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BookCombinedProgressSection: View {
     let presentation: BookCombinedProgressPresentation
+    let isPlaying: Bool
     let readingErrorMessage: String?
     let listeningErrorMessage: String?
     let horizontalPadding: CGFloat
@@ -17,6 +18,7 @@ struct BookCombinedProgressSection: View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
             BookCombinedProgressCard(
                 presentation: presentation,
+                isPlaying: isPlaying,
                 onContinueReading: onContinueReading,
                 onContinueListening: onContinueListening,
                 onContinueCombined: onContinueCombined,
@@ -59,6 +61,7 @@ struct BookCombinedProgressSection: View {
                     isLoading: false,
                     isBusy: false
                 ),
+                isPlaying: false,
                 readingErrorMessage: "Reading progress could not be updated.",
                 listeningErrorMessage: nil,
                 horizontalPadding: PrismediaSpacing.extraLarge,

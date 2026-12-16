@@ -296,8 +296,8 @@ public struct EntityDetailView: View {
 
     var navigationTitle: String {
         #if os(iOS)
-            if horizontalSizeClass == .compact, currentPresentation?.isComic == true {
-                return EntityKind.comicSeries.groupLabel
+            if horizontalSizeClass == .compact, let presentation = currentPresentation, presentation.usesReadingHeader {
+                return presentation.isComic ? EntityKind.comicSeries.groupLabel : EntityKind.book.groupLabel
             }
         #endif
         return currentDetail?.title ?? link.thumbnailPreview?.title ?? ""

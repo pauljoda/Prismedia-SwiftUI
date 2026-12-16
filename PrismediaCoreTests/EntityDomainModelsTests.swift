@@ -451,6 +451,17 @@ final class EntityDomainModelsTests: XCTestCase {
         XCTAssertEqual(Set([firstLink, secondLink]).count, 2)
     }
 
+    func testAudiobookPartOpensItsOwningBookAndRetainsThePart() {
+        let bookID = UUID()
+        let track = EntityThumbnail(
+            id: UUID(), kind: .audioTrack, title: "Part Two", parentEntityID: bookID, parentKind: .book
+        )
+        let link = EntityLink(thumbnail: track)
+        XCTAssertEqual(link.entityID, bookID)
+        XCTAssertEqual(link.kind, .book)
+        XCTAssertEqual(link.sourceThumbnail?.id, track.id)
+    }
+
     func testAlbumOwnedTrackLinksToTheNativeAlbumDetail() {
         let albumID = UUID(uuidString: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")!
         let trackID = UUID(uuidString: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")!

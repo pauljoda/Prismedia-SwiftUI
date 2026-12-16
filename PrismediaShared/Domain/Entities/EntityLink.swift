@@ -39,7 +39,7 @@ public struct EntityLink: Hashable, Sendable {
     ) {
         let canonicalParentKind: EntityKind?
         if thumbnail.kind == .audioTrack, thumbnail.parentEntityID != nil {
-            canonicalParentKind = .audioLibrary
+            canonicalParentKind = thumbnail.parentKind == .book ? .book : .audioLibrary
         } else {
             canonicalParentKind = nil
         }

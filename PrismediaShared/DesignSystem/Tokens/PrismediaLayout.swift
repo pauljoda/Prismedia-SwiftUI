@@ -1,6 +1,8 @@
 import CoreGraphics
 
 public enum PrismediaLayout {
+    /// Keep side-by-side text controls level with an icon and headline primary action.
+    public static let splitLabelHeight: CGFloat = 24
     public static let hairline: CGFloat = 1
     public static let focusRing: CGFloat = 3
     public static let selectionBorder: CGFloat = 2

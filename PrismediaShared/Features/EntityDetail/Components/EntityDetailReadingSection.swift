@@ -5,6 +5,9 @@ import SwiftUI
 struct EntityDetailReadingSection: View {
     @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
     @Environment(\.artworkSecondaryText) private var artworkSecondaryText
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
     let state: EntityDetailReadingState
     let horizontalPadding: CGFloat
     let onResume: () -> Void
@@ -22,8 +25,10 @@ struct EntityDetailReadingSection: View {
             loadingContent
         case .failure(let message):
             failureContent(message)
-        case .content, .comicContainer, .singleFile:
+        case .content, .comicContainer:
             progressContent(state.progressPresentation)
+        case .singleFile:
+            progressContent(state.progressPresentation, isSingleFile: true)
         }
     }
 
@@ -57,7 +62,22 @@ struct EntityDetailReadingSection: View {
     }
 
     @ViewBuilder
-    private func progressContent(_ progress: ReadingProgressPresentation?) -> some View {
+    private func progressContent(_ progress: ReadingProgressPresentation?, isSingleFile: Bool = false) -> some View {
+        #if os(iOS)
+            if isSingleFile, progress == nil, horizontalSizeClass == .compact {
+                PrismediaButton(
+                    "Read",
+                    systemImage: "book.fill",
+                    variant: .prominent,
+                    form: .fill,
+                    primaryTint: artworkPrimaryAccent,
+                    action: onResume
+                )
+                .disabled(state.isMutating)
+                .padding(.horizontal, horizontalPadding)
+                .accessibilityIdentifier("entity-detail.action.read")
+            }
+        #endif
         if progress != nil || state.errorMessage != nil {
             VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
                 if let errorMessage = state.errorMessage {
@@ -78,7 +98,8 @@ struct EntityDetailReadingSection: View {
                         onResume: onResume,
                         onStartOver: onStartOver,
                         onToggleCompletion: { onToggleCompletion(progress.status) },
-                        isComic: state.isComic
+                        isComic: state.isComic,
+                        isSingleFile: isSingleFile
                     )
                 }
             }

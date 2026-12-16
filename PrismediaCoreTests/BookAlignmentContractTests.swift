@@ -58,6 +58,27 @@ final class BookAlignmentContractTests: XCTestCase {
         XCTAssertEqual(resume.listeningResume(isLinked: true)?.listening?.offsetSeconds, 412.5)
     }
 
+    func testChapterActionsOnlyResumeTheRowAndFormatThatOwnThePosition() throws {
+        let alignment = try PrismediaJSON.decoder().decode(
+            BookAlignmentResponse.self, from: Data(Self.alignmentJSON.utf8)
+        )
+        let resume = try XCTUnwrap(alignment.resume)
+        let listening = try XCTUnwrap(resume.listeningResume(isLinked: alignment.isLinked))
+        let trackID = try XCTUnwrap(listening.listening?.trackEntityID)
+        let tracks = [trackID: MusicTrack(id: trackID, title: "Book")]
+        let chapters = alignment.rows.map {
+            BookChapterMapping(
+                row: $0, tracksByID: tracks, isCurrentProgress: $0.id == resume.continueTarget?.rowID,
+                reading: resume.readingResume(isLinked: alignment.isLinked), listening: listening
+            )
+        }
+        XCTAssertEqual(chapters[0].readingResume?.reading?.destination(inWork: Self.bookID), .epubLocator(Self.readiumLocator))
+        XCTAssertNil(chapters[0].listeningResume)
+        XCTAssertNil(chapters[1].readingResume)
+        XCTAssertNil(chapters[2].readingResume)
+        XCTAssertEqual(chapters[2].listeningResume?.trackOffsetSeconds, 412.5)
+    }
+
     func testReadingTargetsOpenTheirLocatorChapterOrPage() throws {
         let alignment = try PrismediaJSON.decoder().decode(
             BookAlignmentResponse.self,
@@ -315,9 +336,9 @@ final class BookAlignmentContractTests: XCTestCase {
         XCTAssertEqual(presentation.status, .inProgress)
         XCTAssertFalse(presentation.actions.isCombinedAvailable)
         XCTAssertNil(presentation.actions.combinedExplanation)
-        XCTAssertEqual(presentation.actions.readingTitle, "Start Reading")
+        XCTAssertEqual(presentation.actions.readingTitle, "Read")
         XCTAssertNil(presentation.actions.readingHint)
-        XCTAssertEqual(presentation.actions.listeningTitle, "Continue Listening")
+        XCTAssertEqual(presentation.actions.listeningTitle, "Resume Listening")
 
         // A finished Separate Book stays unlinked but shows its single completed progress.
         let completed = BookCombinedProgressPresentation(
@@ -347,7 +368,7 @@ final class BookAlignmentContractTests: XCTestCase {
         XCTAssertTrue(linked.isLinked)
         XCTAssertNil(linked.separateMeters)
         XCTAssertTrue(linked.actions.isCombinedAvailable)
-        XCTAssertEqual(linked.actions.readingTitle, "Continue Reading ≈")
+        XCTAssertEqual(linked.actions.readingTitle, "Resume Reading ≈")
     }
 
     func testChapterMappingSavesSendOnlyManualOrOrderedPairs() async throws {

@@ -192,7 +192,7 @@ extension EntityDetailView {
                 )
 
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
-                    if compactComic(presentation) {
+                    if compactReading(presentation) {
                         progressCards(detail)
                         mainSupplementView(for: detail)
                         EntityDetailIdentityView(
@@ -222,16 +222,16 @@ extension EntityDetailView {
 
                     bottomMarker
                 }
-                .padding(.top, compactComic(presentation) ? PrismediaSpacing.extraLarge : PrismediaSpacing.section)
+                .padding(.top, compactReading(presentation) ? PrismediaSpacing.extraLarge : PrismediaSpacing.section)
                 .padding(.bottom, PrismediaSpacing.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    private func compactComic(_ presentation: EntityDetailPresentation) -> Bool {
+    private func compactReading(_ presentation: EntityDetailPresentation) -> Bool {
         #if os(iOS)
-            horizontalSizeClass == .compact && presentation.isComic
+            horizontalSizeClass == .compact && presentation.usesReadingHeader
         #else
             false
         #endif
@@ -329,7 +329,13 @@ extension EntityDetailView {
                 horizontalPadding: detailHorizontalPadding,
                 onContinueReading: { readFromCard(detail) },
                 onResumeReading: { readFromCard(detail) },
-                onContinueListening: { Task { await continueListening(to: detail) } },
+                onContinueListening: {
+                    if audiobookPresentation(for: detail)?.isPlayingThisBook == true {
+                        musicPlayer.pause()
+                    } else {
+                        Task { await continueListening(to: detail) }
+                    }
+                },
                 onContinueCombined: { Task { await openCombinedReader(for: detail) } },
                 onStartReadingOver: { Task { await startReadingOver() } },
                 onStartListeningOver: { Task { await startListeningOver(detail) } },
