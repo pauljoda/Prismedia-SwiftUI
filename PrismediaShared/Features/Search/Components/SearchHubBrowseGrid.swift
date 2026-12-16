@@ -57,10 +57,7 @@ struct SearchHubBrowseGrid: View {
 
         return [
             GridItem(
-                .adaptive(
-                    minimum: SearchHubLayout.minimumModeCardWidth,
-                    maximum: SearchHubLayout.maximumModeCardWidth
-                ),
+                .adaptive(minimum: SearchHubLayout.minimumModeCardWidth),
                 spacing: PrismediaSpacing.medium
             )
         ]

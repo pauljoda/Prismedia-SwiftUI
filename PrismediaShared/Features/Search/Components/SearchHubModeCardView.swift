@@ -88,7 +88,7 @@ struct SearchHubModeCardView: View {
             artwork: PrismediaPreviewData.videos.first,
             onSelect: {}
         )
-        .frame(width: SearchHubLayout.maximumModeCardWidth)
+        .frame(width: 280)
         .padding(PrismediaSpacing.extraLarge)
         .background(PrismediaBackdrop())
     }
@@ -110,7 +110,7 @@ struct SearchHubModeCardView: View {
             artwork: PrismediaPreviewData.allEntities.first,
             onSelect: {}
         )
-        .frame(width: SearchHubLayout.maximumModeCardWidth)
+        .frame(width: 280)
         .padding(PrismediaSpacing.extraLarge)
         .background(PrismediaBackdrop())
         .environment(\.dynamicTypeSize, .accessibility3)

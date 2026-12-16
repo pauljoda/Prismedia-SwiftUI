@@ -130,7 +130,7 @@ struct SearchHubView: View {
                     .padding(.horizontal, horizontalContentPadding)
                     .padding(.top, verticalContentPadding)
                     .padding(.bottom, PrismediaSpacing.section)
-                    .searchHubContentWidth()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .background(usesCompactBrowse ? PrismediaColor.background : Color.clear)

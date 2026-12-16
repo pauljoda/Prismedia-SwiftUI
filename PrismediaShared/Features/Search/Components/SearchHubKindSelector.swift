@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct SearchHubKindSelector: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     @Binding private var filters: SearchHubFilterState
     private let usesRegularLayout: Bool
 
@@ -23,11 +21,10 @@ struct SearchHubKindSelector: View {
     }
 
     var body: some View {
-        if usesRegularLayout && !dynamicTypeSize.isAccessibilitySize {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 116), spacing: PrismediaSpacing.small)],
-                alignment: .leading,
-                spacing: PrismediaSpacing.small
+        if usesRegularLayout {
+            EntityTagsFlowLayout(
+                horizontalSpacing: PrismediaSpacing.small,
+                verticalSpacing: PrismediaSpacing.small
             ) {
                 kindButtons
             }
@@ -65,8 +62,8 @@ struct SearchHubKindSelector: View {
                         .foregroundStyle(PrismediaColor.entityAccent(for: kind))
                 }
                 .font(compact ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
-                .lineLimit(1)
-                .frame(maxWidth: usesRegularLayout ? .infinity : nil, alignment: .leading)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, PrismediaSpacing.medium)
                 .padding(.vertical, PrismediaSpacing.small)
                 .background(

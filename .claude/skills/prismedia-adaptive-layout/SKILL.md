@@ -116,6 +116,11 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   column, which is why regular-width Search once carried a second, hand-made
   field. iOS Search now uses the system field above the Browse grid at every
   width; only the Mac keeps a search landing.
+- **Let chip rows use their whole column.** Size utility buttons such as Pin
+  to their content and align them at the top of a wrapping group. Use
+  `EntityTagsFlowLayout` to fit the actual labels and icons, including at
+  larger text sizes. Avoid fixed column counts, maximum content widths and
+  truncated labels. Check with the sidebar visible and hidden.
 - **The mock server serves `/api/entities/shelf`**, so the dashboard has
   Continue and Recent rails to look at. The iOS dashboard has no hero
   (`showsHero` is off).

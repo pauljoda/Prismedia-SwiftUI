@@ -43,7 +43,7 @@ struct SearchHubDedicatedLandingView: View {
                 .font(.title3)
                 .focused($searchFieldFocused)
                 .submitLabel(.search)
-                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("shell.search.primary-field")
         }
         .frame(maxWidth: .infinity)

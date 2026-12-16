@@ -13,8 +13,9 @@ struct SearchHubSearchControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-            HStack(spacing: PrismediaSpacing.medium) {
+            HStack(alignment: usesRegularLayout ? .top : .center, spacing: PrismediaSpacing.medium) {
                 controls
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let pinService {
                     PrismediaButton(
                         savedName == nil ? "Pin to Home" : "Pinned to Home",
@@ -23,6 +24,7 @@ struct SearchHubSearchControls: View {
                     ) {
                         namingPin = true
                     }
+                    .fixedSize()
                     .disabled(pinRestriction != nil || savedName != nil)
                     .accessibilityIdentifier("shell.search.pin")
                     .sheet(isPresented: $namingPin) {
