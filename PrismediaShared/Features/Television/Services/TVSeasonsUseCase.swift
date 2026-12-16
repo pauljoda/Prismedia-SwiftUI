@@ -36,19 +36,17 @@ struct TVSeasonsUseCase: Sendable {
 
     func loadProgressTarget() async throws -> (episodeID: UUID, seasonID: UUID)? {
         guard let progress: EntityProgressCapability = rootDetail.capability(),
+            progress.completedAt == nil,
             let episodeID = progress.currentEntityID
         else { return nil }
 
-        if rootDetail.kind == .videoSeason {
-            guard TVSeasonsPresentation.episodes(in: rootDetail).contains(where: { $0.id == episodeID }) else {
-                return nil
-            }
-            return (episodeID, rootDetail.id)
+        if let row = TVSeasonsPresentation.episodes(in: rootDetail).first(where: { !$0.isFinished && $0.representsEpisode(id: episodeID) }) {
+            return (row.id, rootDetail.id)
         }
 
         guard rootDetail.kind == .videoSeries,
             let episode = try await loadEpisode(id: episodeID),
-            episode.hasSourceMedia,
+            episode.hasSourceMedia, episode.capability(EntityConsumptionCapability.self)?.completedAt == nil,
             let seasonID = episode.parentEntityID,
             TVSeasonsPresentation.seasons(in: rootDetail).contains(where: { $0.id == seasonID })
         else { return nil }

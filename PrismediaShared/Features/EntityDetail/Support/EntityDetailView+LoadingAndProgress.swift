@@ -93,6 +93,7 @@ extension EntityDetailView {
 
         do {
             let nextEpisode = try await videoProgressService.loadProgressEpisode(for: detail)
+            guard !Task.isCancelled, currentDetail?.id == detail.id else { return }
             if videoProgressEpisode != nextEpisode {
                 videoProgressEpisode = nextEpisode
             }
@@ -115,32 +116,54 @@ extension EntityDetailView {
     func videoProgressCardPresentation(
         for detail: EntityDetail
     ) -> MediaProgressCardPresentation? {
-        guard let progress: EntityProgressCapability = detail.capability(),
-            let videoProgress = VideoContainerProgressPresentation(
-                progress: progress,
-                episode: videoProgressEpisode.map(VideoProgressEpisode.init(detail:))
-            )
+        guard let episode = videoProgressEpisode, dependencies.videoPlaybackService != nil,
+            detail.kind == .videoSeries || detail.kind == .videoSeason
         else { return nil }
+        let progress = detail.capability(EntityProgressCapability.self)
+        let completed = progress?.completedAt != nil
+        let seconds = completed ? 0 : episode.capability(EntityConsumptionCapability.self)?.resumableSeconds ?? 0
+        let seasonNumber = detail.kind == .videoSeason
+            ? detail.sortOrder
+            : TVSeasonsPresentation.seasons(in: detail).first { $0.id == episode.parentEntityID }?.sortOrder
+        let row = TVSeasonsPresentation.episodes(in: detail).first { $0.representsEpisode(id: episode.id) }
+        let position = [
+            seasonNumber.map { "S\($0)" },
+            row?.sharedEpisodePositionLabel ?? episode.sortOrder.map { "E\($0)" }
+        ].compactMap { $0 }.joined()
+        let subtitle = [
+            position.isEmpty ? nil : position,
+            seconds > 0 ? VideoPlaybackPresentation.clockTime(seconds) : nil
+        ].compactMap { $0 }.joined(separator: " · ")
+        let started = (progress?.consumedPercent ?? 0) > 0 || seconds > 0
+        let action = completed ? "Play Again" : seconds > 0 ? "Resume" : started ? "Play Next" : "Play"
+        let canChange = videoProgressService.canMutate && (progress?.total ?? 0) > 0
         return MediaProgressCardPresentation(
-            videoProgress: videoProgress,
+            kind: .watch,
+            status: completed ? .completed : started ? .inProgress : .notStarted,
+            percent: completed ? 100 : Int(((progress?.consumedPercent ?? 0) * 100).rounded()),
+            positionLabel: subtitle.isEmpty ? nil : subtitle,
+            contextLabel: row?.displayTitle ?? episode.title,
+            showsResume: true,
+            showsStartOver: canChange && started && !completed,
+            showsCompletionToggle: canChange && progress?.currentEntityID == episode.id,
             isBusy: isVideoProgressMutating,
-            canMutate: videoProgressService.canMutate
+            watchAction: action
         )
     }
 
     func continueVideoProgress() {
-        guard let episode = videoProgressEpisode,
-            let playbackLink = VideoProgressPlaybackRoute.link(for: episode)
-        else { return }
-        if playbackLink.entityID == state.detail?.id {
-            beginPlayback(playbackLink)
-        } else {
-            #if os(iOS)
-                router.open(link: playbackLink)
-            #else
-                advancedEntityLink = playbackLink
-            #endif
-        }
+        guard let detail = currentDetail, let episode = videoProgressEpisode else { return }
+        let direct = episode.parentEntityID == detail.id
+        guard let playbackLink = VideoProgressPlaybackRoute.link(
+            for: episode, parentKind: direct ? detail.kind : .videoSeason
+        ) else { return }
+        #if os(iOS)
+            playingContainerEpisode = episode
+            let completed = detail.capability(EntityProgressCapability.self)?.completedAt != nil
+            beginPlayback(playbackLink, startAt: completed ? 0 : playbackLink.sourceThumbnail?.resumeSeconds ?? 0)
+        #else
+            advancedEntityLink = playbackLink
+        #endif
     }
 
     func toggleVideoProgressCompletion() async {

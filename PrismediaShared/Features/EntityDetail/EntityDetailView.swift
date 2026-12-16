@@ -38,6 +38,7 @@ public struct EntityDetailView: View {
     @State var bookAlignmentState = BookAlignmentState()
     @State var bookProgressLoadingState = BookProgressLoadingState()
     @State var videoProgressEpisode: EntityDetail?
+    @State var playingContainerEpisode: EntityDetail?
     @State var liveVideoResumeSeconds: Double?
     @State var resolvedVideoTechnicalDetail: EntityDetail?
     @State var isVideoProgressMutating = false
@@ -296,7 +297,8 @@ public struct EntityDetailView: View {
 
     var navigationTitle: String {
         #if os(iOS)
-            if horizontalSizeClass == .compact, let presentation = currentPresentation, presentation.usesReadingHeader {
+            if horizontalSizeClass == .compact, let presentation = currentPresentation, presentation.usesCompactCover {
+                if presentation.isTelevisionContainer { return EntityKind.videoSeries.groupLabel }
                 return presentation.isComic ? EntityKind.comicSeries.groupLabel : EntityKind.book.groupLabel
             }
         #endif

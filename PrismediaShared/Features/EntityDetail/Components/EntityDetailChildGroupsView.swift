@@ -37,16 +37,25 @@ struct EntityDetailChildGroupsView: View {
             presentation: .embedded,
             horizontalContentPadding: horizontalPadding
         ) { item, layout in
-            EntityThumbnailNavigationSurface(
-                item: item,
-                layout: layout,
-                onPrimaryAction: onPrimaryAction
-            )
-            .accessibilityIdentifier("entity-detail.child.\(item.id.uuidString)")
+            child(item, layout: layout)
+                .accessibilityIdentifier("entity-detail.child.\(item.id.uuidString)")
         }
         .padding(.bottom, PrismediaSpacing.medium)
         .accessibilityIdentifier("entity-detail.children.\(group.kind.rawValue)")
         .prismediaFocusSection()
+    }
+
+    @ViewBuilder
+    private func child(_ item: EntityThumbnail, layout: EntityThumbnailLayout) -> some View {
+        #if os(iOS)
+            if item.kind == .videoEpisode, layout == .list, let onPrimaryAction {
+                IOSEpisodeRow(item: item, onPlay: { onPrimaryAction(item) })
+            } else {
+                EntityThumbnailNavigationSurface(item: item, layout: layout, onPrimaryAction: onPrimaryAction)
+            }
+        #else
+            EntityThumbnailNavigationSurface(item: item, layout: layout, onPrimaryAction: onPrimaryAction)
+        #endif
     }
 
     private func gridConfiguration(for group: EntityGroup) -> EntityGridConfiguration {
@@ -74,6 +83,8 @@ struct EntityDetailChildGroupsView: View {
         for kind: EntityKind
     ) -> (defaultMode: EntityGridDisplayMode, availableModes: [EntityGridDisplayMode]) {
         switch kind {
+        case .videoEpisode:
+            return (.list, [.list, .grid])
         case .video:
             #if os(tvOS)
                 return (.list, [.list])

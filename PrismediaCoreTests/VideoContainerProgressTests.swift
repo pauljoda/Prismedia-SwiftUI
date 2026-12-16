@@ -125,6 +125,61 @@ final class VideoContainerProgressPresentationTests: XCTestCase {
 
 @MainActor
 final class VideoContainerProgressServiceTests: XCTestCase {
+    func testFreshSeasonSkipsUnavailableEpisodesAndNeverFollowsAnUnrelatedCursor() async throws {
+        let first = thumbnail(order: 2)
+        let missing = EntityThumbnail(id: UUID(), kind: .videoEpisode, title: "Missing", sortOrder: 1)
+        let episode = EntityDetail(
+            id: first.id, kind: .videoEpisode, title: first.title, parentEntityID: nil, sortOrder: 2,
+            hasSourceMedia: true, capabilities: [], childrenByKind: [], relationships: []
+        )
+        let service = VideoContainerProgressService(
+            loader: VideoProgressLoaderStub(values: [episode.id: episode]), mutator: nil
+        )
+        let fresh = EntityDetail(
+            id: UUID(), kind: .videoSeason, title: "Season", parentEntityID: nil, sortOrder: 1,
+            hasSourceMedia: true, capabilities: [],
+            childrenByKind: [EntityGroup(kind: .videoEpisode, label: "Episodes", entities: [missing, first], code: nil)],
+            relationships: []
+        )
+        let stale = containerDetail(
+            kind: .videoSeason, progressEpisodeID: UUID(), index: 0, total: 2, children: [first, missing]
+        )
+        for container in [fresh, stale] {
+            let target = try await service.loadProgressEpisode(for: container)
+            XCTAssertEqual(target?.id, first.id)
+        }
+    }
+
+    func testEmptySeasonFallsBackToLooseEpisodeAfterACompletedCursor() async throws {
+        let finished = EntityThumbnail(
+            id: UUID(), kind: .videoEpisode, title: "Watched", sortOrder: 1, hasSourceMedia: true, progress: 1
+        )
+        let loose = thumbnail(order: 2)
+        let empty = EntityThumbnail(id: UUID(), kind: .videoSeason, title: "Season", hasSourceMedia: true)
+        let parent = containerDetail(
+            kind: .videoSeries, progressEpisodeID: finished.id, index: 0, total: 2, children: [finished, loose]
+        )
+        let series = EntityDetail(
+            id: parent.id, kind: parent.kind, title: parent.title, parentEntityID: nil, sortOrder: nil,
+            hasSourceMedia: true, capabilities: parent.capabilities,
+            childrenByKind: parent.childrenByKind + [
+                EntityGroup(kind: .videoSeason, label: "Seasons", entities: [empty], code: nil)
+            ], relationships: []
+        )
+        let season = EntityDetail(
+            id: empty.id, kind: empty.kind, title: empty.title, parentEntityID: series.id, sortOrder: 1,
+            hasSourceMedia: true, capabilities: [], childrenByKind: [], relationships: []
+        )
+        let episode = EntityDetail(
+            id: loose.id, kind: loose.kind, title: loose.title, parentEntityID: series.id, sortOrder: 2,
+            hasSourceMedia: true, capabilities: [], childrenByKind: [], relationships: []
+        )
+        let loader = VideoProgressLoaderStub(values: [season.id: season, episode.id: episode])
+        let service = VideoContainerProgressService(loader: loader, mutator: nil)
+        let target = try await service.loadProgressEpisode(for: series)
+        XCTAssertEqual(target?.id, loose.id)
+    }
+
     func testStartingSeasonOverTargetsItsFirstEpisodeWithAnItemReset() async throws {
         let firstEpisode = thumbnail(order: 1)
         let currentEpisode = thumbnail(order: 2)
@@ -196,7 +251,8 @@ final class VideoContainerProgressServiceTests: XCTestCase {
             id: seasonID,
             kind: .videoSeason,
             title: "Season 1",
-            sortOrder: 1
+            sortOrder: 1,
+            hasSourceMedia: true
         )
         let currentEpisodeID = UUID()
         let series = EntityDetail(
@@ -241,7 +297,7 @@ final class VideoContainerProgressServiceTests: XCTestCase {
             hasSourceMedia: false,
             capabilities: [],
             childrenByKind: [
-                EntityGroup(kind: .video, label: "Episodes", entities: [firstEpisode], code: nil)
+                EntityGroup(kind: .videoEpisode, label: "Episodes", entities: [firstEpisode], code: nil)
             ],
             relationships: []
         )
@@ -291,7 +347,7 @@ final class VideoContainerProgressServiceTests: XCTestCase {
                 )
             ],
             childrenByKind: [
-                EntityGroup(kind: .video, label: "Episodes", entities: children, code: nil)
+                EntityGroup(kind: .videoEpisode, label: "Episodes", entities: children, code: nil)
             ],
             relationships: []
         )
@@ -300,7 +356,7 @@ final class VideoContainerProgressServiceTests: XCTestCase {
     private func thumbnail(order: Int) -> EntityThumbnail {
         EntityThumbnail(
             id: UUID(),
-            kind: .video,
+            kind: .videoEpisode,
             title: "Episode \(order)",
             sortOrder: order,
             hasSourceMedia: true

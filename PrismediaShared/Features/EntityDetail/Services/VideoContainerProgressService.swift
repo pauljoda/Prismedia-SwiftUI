@@ -20,13 +20,29 @@ struct VideoContainerProgressService {
     }
 
     func loadProgressEpisode(for container: EntityDetail) async throws -> EntityDetail? {
-        guard Self.supportsProgress(container),
-            let progress: EntityProgressCapability = container.capability(),
-            let episodeID = progress.currentEntityID
-        else { return nil }
-
-        let episode = try await loader.loadEntity(id: episodeID)
-        return episode.kind == .video ? episode : nil
+        guard Self.supportsProgress(container) else { return nil }
+        let progress: EntityProgressCapability? = container.capability()
+        let seasons = TVSeasonsPresentation.seasons(in: container)
+        if progress?.completedAt == nil, let cursor = progress?.currentEntityID,
+            !seasons.isEmpty, !TVSeasonsPresentation.episodes(in: container).contains(where: { $0.representsEpisode(id: cursor) })
+        {
+            do {
+                let episode = try await loader.loadEntity(id: cursor)
+                if episode.kind == .videoEpisode, episode.hasSourceMedia,
+                    episode.capability(EntityConsumptionCapability.self)?.completedAt == nil,
+                    seasons.contains(where: { $0.id == episode.parentEntityID })
+                {
+                    return episode
+                }
+            } catch {
+                try Task.checkCancellation()
+                // A deleted episode can leave a stale series cursor. Fall back to the playable hierarchy.
+            }
+        }
+        let replay = progress?.completedAt != nil
+        guard let id = try await targetID(in: container, fromStart: replay) else { return nil }
+        let episode = try await loader.loadEntity(id: id)
+        return episode.kind == .videoEpisode && episode.hasSourceMedia ? episode : nil
     }
 
     func toggleCompletion(
@@ -51,7 +67,7 @@ struct VideoContainerProgressService {
     func startOver(container: EntityDetail) async throws -> EntityDetail {
         guard let mutator else { throw VideoContainerProgressError.unavailable }
         guard let progress: EntityProgressCapability = container.capability(),
-            let firstEpisodeID = try await firstEpisodeID(in: container)
+            let firstEpisodeID = try await targetID(in: container, fromStart: true)
         else { throw VideoContainerProgressError.missingFirstEpisode }
 
         return try await mutator.updateProgress(
@@ -68,32 +84,32 @@ struct VideoContainerProgressService {
         )
     }
 
-    private func firstEpisodeID(in container: EntityDetail) async throws -> UUID? {
-        if let directEpisode = Self.orderedChildren(of: .video, in: container).first {
-            return directEpisode.id
+    private func targetID(in container: EntityDetail, fromStart: Bool) async throws -> UUID? {
+        let groups = TVSeasonsPresentation.episodeGroups(in: container)
+        if groups.isEmpty {
+            return fromStart ? TVSeasonsPresentation.episodes(in: container).first?.id
+                : TVSeasonsPresentation.preferredEpisode(in: container)?.id
+        }
+        if !fromStart, let cursor = container.capability(EntityProgressCapability.self)?.currentEntityID,
+            let loose = TVSeasonsPresentation.episodes(in: container).first(where: {
+                !$0.isFinished && $0.representsEpisode(id: cursor)
+            })
+        {
+            return loose.id
         }
 
-        guard container.kind == .videoSeries,
-            let firstSeason = Self.orderedChildren(of: .videoSeason, in: container).first
-        else { return nil }
-        let season = try await loader.loadEntity(id: firstSeason.id)
-        return Self.orderedChildren(of: .video, in: season).first?.id
-    }
-
-    private static func orderedChildren(
-        of kind: EntityKind,
-        in detail: EntityDetail
-    ) -> [EntityThumbnail] {
-        detail.childrenByKind
-            .filter { $0.kind == kind }
-            .flatMap(\.entities)
-            .enumerated()
-            .sorted { lhs, rhs in
-                let lhsOrder = lhs.element.sortOrder ?? Int.max
-                let rhsOrder = rhs.element.sortOrder ?? Int.max
-                return lhsOrder == rhsOrder ? lhs.offset < rhs.offset : lhsOrder < rhsOrder
+        var firstPlayable: UUID?
+        for group in TVSeasonsPresentation.playbackOrder(groups, fromStart: fromStart) {
+            try Task.checkCancellation()
+            let detail = group.id == container.id ? container : try await loader.loadEntity(id: group.id)
+            guard detail.kind == group.kind, let first = TVSeasonsPresentation.episodes(in: detail).first else { continue }
+            if fromStart { return first.id }
+            if firstPlayable == nil { firstPlayable = first.id }
+            if let episode = TVSeasonsPresentation.preferredEpisode(in: detail), !episode.isFinished {
+                return episode.id
             }
-            .map(\.element)
+        }
+        return firstPlayable
     }
 
     private static func supportsProgress(_ detail: EntityDetail) -> Bool {

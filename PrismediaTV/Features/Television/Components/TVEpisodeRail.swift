@@ -92,7 +92,7 @@ import SwiftUI
             )
             .focused($focusedTarget, equals: .episode(episode.id))
             .id(episode.id)
-            .accessibilityHint("Updates the selected episode")
+            .accessibilityHint((episode.resumeSeconds ?? 0) > 0 && !episode.isFinished ? "Resumes this episode" : "Plays this episode")
             .accessibilityIdentifier(
                 "tv.seasons-detail.episode.\(episode.id.uuidString)"
             )

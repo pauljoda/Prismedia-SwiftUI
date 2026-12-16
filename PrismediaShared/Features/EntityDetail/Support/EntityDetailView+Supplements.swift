@@ -41,11 +41,21 @@ extension EntityDetailView {
                 horizontalPadding: detailHorizontalPadding,
                 dependencies: dependencies
             )
-        } else if detail.kind == .videoSeason {
+        } else if detail.kind == .videoSeason || detail.kind == .videoSeries {
             EntityDetailChildGroupsView(
                 groups: visibleChildGroups(in: detail),
                 horizontalPadding: detailHorizontalPadding,
-                onPrimaryAction: beginThumbnailPlayback
+                onPrimaryAction: { item in
+                    if item.kind == .videoEpisode, item.hasSourceMedia {
+                        beginThumbnailPlayback(item)
+                    } else {
+                        #if os(iOS)
+                            router.open(link: EntityLink(thumbnail: item))
+                        #else
+                            advancedEntityLink = EntityLink(thumbnail: item)
+                        #endif
+                    }
+                }
             )
         } else {
             EntityDetailChildGroupsView(
@@ -82,7 +92,10 @@ extension EntityDetailView {
     }
 
     func beginThumbnailPlayback(_ thumbnail: EntityThumbnail) {
-        beginPlayback(EntityLink(thumbnail: thumbnail, intent: .playback))
+        beginPlayback(
+            EntityLink(thumbnail: thumbnail, intent: .playback),
+            startAt: thumbnail.isFinished ? 0 : thumbnail.resumeSeconds
+        )
     }
 
     func beginPlayback(
@@ -135,7 +148,8 @@ extension EntityDetailView {
             return [
                 EntityDetailAction(
                     id: .play,
-                    title: "Play",
+                    title: detail.kind == .videoEpisode && detail.capability(EntityConsumptionCapability.self)?.completedAt != nil
+                        ? "Play Again" : "Play",
                     systemImage: "play.fill",
                     isSelected: false,
                     isPrimary: true

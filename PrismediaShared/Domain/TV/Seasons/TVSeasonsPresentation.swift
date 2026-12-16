@@ -9,11 +9,48 @@ enum TVSeasonsPresentation {
         return orderedChildren(of: .videoSeason, in: series)
     }
 
+    /// A mixed series can own both seasons and loose episodes. Keep loose episodes reachable
+    /// even when a season advertised as playable turns out to have no available children.
+    static func episodeGroups(in series: EntityDetail) -> [EntityThumbnail] {
+        guard series.kind == .videoSeries else { return [] }
+        var groups = seasons(in: series)
+        let loose = episodes(in: series)
+        if !loose.isEmpty {
+            groups.append(EntityThumbnail(
+                id: series.id, kind: series.kind, title: groups.isEmpty ? "Episodes" : "Other Episodes",
+                hasSourceMedia: true, progress: loose.allSatisfy(\.isFinished) ? 1 : nil
+            ))
+        }
+        return groups
+    }
+
+    static func playbackOrder(_ groups: [EntityThumbnail], fromStart: Bool) -> [EntityThumbnail] {
+        guard !fromStart else { return groups }
+        return groups.filter { !$0.isFinished } + groups.filter(\.isFinished)
+    }
+
     static func episodes(in season: EntityDetail) -> [EntityThumbnail] {
-        guard season.kind == .videoSeason else { return [] }
+        guard season.kind == .videoSeason || season.kind == .videoSeries else { return [] }
         return EntitySharedSourceEpisodePresentation.coalesced(
             orderedChildren(of: .videoEpisode, in: season)
         )
+    }
+
+    /// A cursor is scoped to the supplied hierarchy. Never resume a missing or unrelated episode.
+    static func preferredEpisode(in container: EntityDetail, preferredID: UUID? = nil) -> EntityThumbnail? {
+        let available = episodes(in: container)
+        let progress: EntityProgressCapability? = container.capability()
+        if let preferredID, let routed = available.first(where: { $0.representsEpisode(id: preferredID) }) {
+            return routed
+        }
+        if progress?.completedAt != nil { return available.first }
+        if let cursor = progress?.currentEntityID,
+            let match = available.first(where: { !$0.isFinished && $0.representsEpisode(id: cursor) })
+        {
+            return match
+        }
+        return available.first(where: { ($0.resumeSeconds ?? 0) > 0 && !$0.isFinished })
+            ?? available.first(where: { !$0.isFinished }) ?? available.first
     }
 
     static func paletteArtworkPath(

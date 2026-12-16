@@ -9,6 +9,7 @@ public struct MediaProgressCardPresentation: Hashable, Sendable {
     public let showsStartOver: Bool
     public let showsCompletionToggle: Bool
     public let isBusy: Bool
+    let watchAction: String?
 
     public init(
         kind: MediaProgressKind,
@@ -19,7 +20,8 @@ public struct MediaProgressCardPresentation: Hashable, Sendable {
         showsResume: Bool,
         showsStartOver: Bool,
         showsCompletionToggle: Bool,
-        isBusy: Bool = false
+        isBusy: Bool = false,
+        watchAction: String? = nil
     ) {
         self.kind = kind
         self.status = status
@@ -30,6 +32,7 @@ public struct MediaProgressCardPresentation: Hashable, Sendable {
         self.showsStartOver = showsStartOver
         self.showsCompletionToggle = showsCompletionToggle
         self.isBusy = isBusy
+        self.watchAction = watchAction
     }
 
     public init(readingProgress: ReadingProgressPresentation, isBusy: Bool = false) {
@@ -88,7 +91,7 @@ extension MediaProgressCardPresentation {
 
     var resumeTitle: String {
         switch kind {
-        case .watch: "Continue"
+        case .watch: watchAction ?? "Continue"
         case .read: status == .notStarted ? "Read" : status == .completed ? "Re-read" : "Continue Reading"
         case .listen: "Continue Listening"
         }

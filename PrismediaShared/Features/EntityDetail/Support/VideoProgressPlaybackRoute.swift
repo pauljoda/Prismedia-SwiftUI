@@ -1,7 +1,7 @@
 enum VideoProgressPlaybackRoute {
-    static func link(for episode: EntityDetail) -> EntityLink? {
+    static func link(for episode: EntityDetail, parentKind: EntityKind = .videoSeason) -> EntityLink? {
         guard episode.kind == .videoEpisode,
-            episode.capability(EntityPlayableVideoCapability.self) != nil
+            episode.hasSourceMedia
         else { return nil }
 
         let images: EntityImagesCapability? = episode.capability()
@@ -11,7 +11,7 @@ enum VideoProgressPlaybackRoute {
             kind: episode.kind,
             title: episode.title,
             parentEntityID: episode.parentEntityID,
-            parentKind: episode.parentEntityID == nil ? nil : .videoSeason,
+            parentKind: episode.parentEntityID == nil ? nil : parentKind,
             sortOrder: episode.sortOrder,
             coverURL: images?.coverURL,
             coverThumbURL: images?.thumbnailURL,

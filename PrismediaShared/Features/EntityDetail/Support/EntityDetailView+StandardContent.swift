@@ -37,7 +37,11 @@ extension EntityDetailView {
                     // A Book's alignment decides its progress card and resume targets, so it loads first.
                     await loadBookAlignment(for: detail)
                     await loadResolvedVideoTechnicalDetail(for: detail)
-                    await loadVideoProgress(for: detail)
+                    if presentation.isTelevisionContainer, videoProgressEpisode != nil {
+                        await refreshContainerProgressIfNeeded(detail)
+                    } else {
+                        await loadVideoProgress(for: detail)
+                    }
                     // A chapter opened further down the navigation stack may have moved the saved cursor.
                     if readingState.comicContainer != nil {
                         await reloadReadingState()
@@ -192,7 +196,7 @@ extension EntityDetailView {
                 )
 
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
-                    if compactReading(presentation) {
+                    if compactCover(presentation) {
                         progressCards(detail)
                         mainSupplementView(for: detail)
                         EntityDetailIdentityView(
@@ -222,16 +226,16 @@ extension EntityDetailView {
 
                     bottomMarker
                 }
-                .padding(.top, compactReading(presentation) ? PrismediaSpacing.extraLarge : PrismediaSpacing.section)
+                .padding(.top, compactCover(presentation) ? PrismediaSpacing.extraLarge : PrismediaSpacing.section)
                 .padding(.bottom, PrismediaSpacing.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    private func compactReading(_ presentation: EntityDetailPresentation) -> Bool {
+    private func compactCover(_ presentation: EntityDetailPresentation) -> Bool {
         #if os(iOS)
-            horizontalSizeClass == .compact && presentation.usesReadingHeader
+            horizontalSizeClass == .compact && presentation.usesCompactCover
         #else
             false
         #endif

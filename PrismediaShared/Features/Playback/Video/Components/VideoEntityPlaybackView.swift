@@ -262,8 +262,9 @@ struct VideoEntityPlaybackView: View {
         private func label(for action: TVPlaybackAction, resumeSeconds: Double) -> String {
             switch action {
             case .resume: "Resume \(playbackTimestamp(resumeSeconds))"
-            case .play: "Play"
-            case .playFromBeginning: "Play from Beginning"
+            case .play: detail.kind == .videoEpisode && videoDetail?.capability(EntityConsumptionCapability.self)?.completedAt != nil
+                ? "Play Again" : "Play"
+            case .playFromBeginning: "Start Over"
             }
         }
 

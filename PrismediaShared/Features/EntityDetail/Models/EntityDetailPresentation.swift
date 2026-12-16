@@ -34,6 +34,10 @@ struct EntityDetailPresentation {
         detail.kind.definition?.navigation?.canonicalBrowseKind == .comicSeries
     }
 
+    var isTelevisionContainer: Bool { detail.kind == .videoSeries || detail.kind == .videoSeason }
+
+    var usesCompactCover: Bool { usesReadingHeader || isTelevisionContainer }
+
     /// Compact reading pages move the primary action from the cover into the progress section.
     var usesReadingHeader: Bool {
         isComic || (detail.kind == .book && (EntityReadingPolicy.isSingleFileDocument(detail) || detail.bookFormat == .audio))
@@ -135,8 +139,10 @@ struct EntityDetailPresentation {
 
     var mediaBadges: [VideoPlaybackBadge] {
         var badges: [VideoPlaybackBadge] = []
+        var hasResolution = false
         if let technical: EntityTechnicalCapability = (mediaDetail ?? detail).capability() {
-            if let width = technical.width, let height = technical.height {
+            if let width = technical.width, width > 0, let height = technical.height, height > 0 {
+                hasResolution = true
                 badges.append(
                     .init(
                         label: Self.resolutionLabel(width: width, height: height),
@@ -157,11 +163,16 @@ struct EntityDetailPresentation {
             }
         }
 
-        badges.append(contentsOf: thumbnailMediaBadges(excluding: Set(badges.map(\.label))))
+        badges.append(contentsOf: thumbnailMediaBadges(excluding: Set(badges.map(\.label)), hasResolution: hasResolution))
         return badges
     }
 
-    private func thumbnailMediaBadges(excluding existingLabels: Set<String>) -> [VideoPlaybackBadge] {
+    private static let resolutionTiers: Set<String> = {
+        typealias Tier = PrismediaContractCodes.MediaResolutionTier
+        return [Tier.uhd8K, Tier.uhd4K, Tier.qhd, Tier.fullHd, Tier.hd, Tier.standard480, Tier.sd]
+    }()
+
+    private func thumbnailMediaBadges(excluding existingLabels: Set<String>, hasResolution: Bool) -> [VideoPlaybackBadge] {
         guard
             let thumbnail = mediaThumbnail
                 ?? detail.childrenByKind
@@ -171,14 +182,22 @@ struct EntityDetailPresentation {
                 .first
         else { return [] }
 
+        // A thumbnail may use a rounded quality tier for the same file's exact dimensions.
+        var needsResolution = !hasResolution
         return thumbnail.meta.compactMap { item in
             let icon = item.icon.lowercased()
             guard ["resolution", "codec", "format", "video"].contains(icon),
                 !existingLabels.contains(item.label)
             else { return nil }
+            let isResolution = icon == "resolution"
+                || (icon == PrismediaContractCodes.ThumbnailMetaIcon.video && Self.resolutionTiers.contains(item.label))
+            if isResolution {
+                guard needsResolution else { return nil }
+                needsResolution = false
+            }
             return VideoPlaybackBadge(
                 label: item.label,
-                systemImage: icon == "resolution" ? "rectangle.inset.filled" : "film",
+                systemImage: isResolution ? "rectangle.inset.filled" : "film",
                 tone: .neutral
             )
         }

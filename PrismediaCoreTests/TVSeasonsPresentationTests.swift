@@ -3,6 +3,27 @@ import XCTest
 @testable import PrismediaCore
 
 final class TVSeasonsPresentationTests: XCTestCase {
+    func testEpisodeResolutionUsesTechnicalDimensionsWithThumbnailFallback() throws {
+        let technical = try PrismediaJSON.decoder().decode(
+            EntityTechnicalCapability.self, from: Data(#"{"width":960,"height":540}"#.utf8)
+        )
+        let episode = EntityDetail(
+            id: UUID(), kind: .videoEpisode, title: "Episode", parentEntityID: nil, sortOrder: 1,
+            hasSourceMedia: true, capabilities: [.technical(technical)], childrenByKind: [], relationships: []
+        )
+        let row = EntityThumbnail(
+            id: episode.id, kind: episode.kind, title: episode.title,
+            meta: [
+                .init(icon: PrismediaContractCodes.ThumbnailMetaIcon.video, label: PrismediaContractCodes.MediaResolutionTier.standard480),
+                .init(icon: PrismediaContractCodes.ThumbnailMetaIcon.video, label: "AV1"),
+            ]
+        )
+        let loading = EntityDetailPresentation(detail: detail(kind: .videoSeries, children: []), mediaThumbnail: row)
+        let loaded = EntityDetailPresentation(detail: episode, mediaThumbnail: row)
+        XCTAssertEqual(loading.mediaBadges.map(\.label), ["480p", "AV1"])
+        XCTAssertEqual(loaded.mediaBadges.map(\.label), ["540p", "AV1"])
+    }
+
     func testPendingEpisodesCannotBeSelectedEvenByAnOldProgressTarget() {
         let pending = EntityThumbnail(id: UUID(), kind: .videoEpisode, title: "Pending", sortOrder: 1)
         let playable = thumbnail(kind: .videoEpisode, title: "Playable", order: 2)
@@ -16,6 +37,26 @@ final class TVSeasonsPresentationTests: XCTestCase {
         XCTAssertEqual(snapshot.episodes.map(\.id), [playable.id])
         XCTAssertEqual(snapshot.selectedEpisode?.id, playable.id)
         XCTAssertEqual(season.childrenByKind.first?.entities.count, 2, "The shared document stays unchanged")
+    }
+
+    func testLooseEpisodesRemainSelectableAlongsideSeasonsAndResumeFromAFirstSecondSave() throws {
+        let season = thumbnail(id: UUID().uuidString, kind: .videoSeason, order: 1)
+        let first = thumbnail(id: UUID().uuidString, kind: .videoEpisode, order: 1)
+        let second = thumbnail(kind: .videoEpisode, order: 2, resumeSeconds: 0.75)
+        let series = detail(
+            kind: .videoSeries,
+            children: [
+                EntityGroup(kind: .videoSeason, label: "Seasons", entities: [season], code: nil),
+                EntityGroup(kind: .videoEpisode, label: "Episodes", entities: [first, second], code: nil),
+            ]
+        )
+        var snapshot = TVSeasonsSnapshot.initial(rootDetail: series)
+        XCTAssertEqual(snapshot.seasons.map(\.id), [season.id, series.id])
+        snapshot.beginSelectingSeason(id: series.id)
+        snapshot.installSeason(series)
+        XCTAssertEqual(snapshot.selectedEpisode?.id, second.id)
+        let saved = try XCTUnwrap(snapshot.selectedEpisode?.resumeSeconds)
+        XCTAssertEqual(TVPlaybackOptions(resumeSeconds: saved).automaticAction, .resume(seconds: 0.75))
     }
 
     func testEmptySeasonsAreExcludedFromSelectionAndAdjacentNavigation() {

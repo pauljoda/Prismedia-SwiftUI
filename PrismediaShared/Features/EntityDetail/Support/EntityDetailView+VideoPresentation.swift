@@ -86,16 +86,17 @@ extension EntityDetailView {
         #if os(macOS)
             EmptyView()
         #else
+            let source = playingContainerEpisode ?? detail
             if let ownerLink,
                 VideoPlaybackLaunchPolicy.presentationMode(for: ownerLink) == .fullscreenOnly,
                 PlayableVideoResolver.videoID(
-                    in: detail,
+                    in: source,
                     sourceThumbnail: ownerLink.sourceThumbnail
                 ) != nil,
                 let playbackService = dependencies.videoPlaybackService
             {
                 VideoEntityPlaybackView(
-                    detail: detail,
+                    detail: source,
                     ownerLink: ownerLink,
                     detailLoader: dependencies.detailLoader,
                     playbackService: playbackService,
@@ -111,6 +112,7 @@ extension EntityDetailView {
                         pendingVideoPlaybackActionID = nil
                         suppressesRoutePlayback = true
                         thumbnailPlaybackLink = nil
+                        playingContainerEpisode = nil
                         videoPlaybackStartOverrideSeconds = nil
                     },
                     onPlaybackPositionChanged: { progress in
@@ -141,6 +143,8 @@ extension EntityDetailView {
 
     func refreshContainerProgressIfNeeded(_ detail: EntityDetail) async {
         guard detail.kind == .videoSeries || detail.kind == .videoSeason else { return }
-        await loadVideoProgress(for: detail)
+        await loadDetail()
+        guard let refreshed = currentDetail, refreshed.id == detail.id else { return }
+        await loadVideoProgress(for: refreshed)
     }
 }

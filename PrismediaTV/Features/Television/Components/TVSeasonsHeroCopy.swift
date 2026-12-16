@@ -61,19 +61,9 @@ import SwiftUI
         }
 
         private func episodeSubtitle(_ episode: EntityThumbnail) -> String {
-            var components: [String] = []
-            if let season = seasons.first(where: { $0.id == selectedSeasonID }),
-                let order = season.sortOrder
-            {
-                components.append("S\(order)")
-            }
-            if let position = episode.sharedEpisodePositionLabel {
-                components.append(position)
-            } else if let order = episode.sortOrder {
-                components.append("E\(order)")
-            }
-            components.append(episode.displayTitle)
-            return components.joined(separator: " · ")
+            let season = seasons.first(where: { $0.id == selectedSeasonID })?.sortOrder.map { "S\($0)" } ?? ""
+            let number = episode.sharedEpisodePositionLabel ?? episode.sortOrder.map { "E\($0)" } ?? ""
+            return [season + number, episode.displayTitle].filter { !$0.isEmpty }.joined(separator: " · ")
         }
     }
 #endif

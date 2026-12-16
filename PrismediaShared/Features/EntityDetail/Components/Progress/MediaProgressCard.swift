@@ -18,7 +18,7 @@ struct MediaProgressCard: View {
 
     var body: some View {
         #if os(iOS)
-            if horizontalSizeClass == .compact, isComic || isSingleFile || presentation.kind == .listen {
+            if horizontalSizeClass == .compact, isComic || isSingleFile || presentation.kind == .listen || presentation.kind == .watch {
                 compactProgress
             } else {
                 standardProgress
@@ -31,6 +31,7 @@ struct MediaProgressCard: View {
     /// The compact cover does not repeat the controls, so this action stays available even
     /// when a title is new, completed, or currently playing.
     private var compactActionTitle: String {
+        if presentation.kind == .watch { return presentation.resumeTitle }
         if isPlayingThisBook { return "Pause" }
         if presentation.status == .inProgress { return "Resume" }
         if presentation.kind == .listen {
@@ -55,7 +56,7 @@ struct MediaProgressCard: View {
             }
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(PrismediaColor.textSecondary)
-            progressBar
+            if presentation.kind != .watch || presentation.percent > 0 { progressBar }
             GlassEffectContainer(spacing: PrismediaSpacing.small) {
                 HStack(spacing: PrismediaSpacing.small) {
                     PrismediaButton(

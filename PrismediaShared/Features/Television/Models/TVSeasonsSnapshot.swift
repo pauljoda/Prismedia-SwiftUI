@@ -24,7 +24,7 @@ struct TVSeasonsSnapshot: Equatable, Sendable {
 
     mutating func applySeries(_ detail: EntityDetail, preferredSeasonID: UUID?) {
         seriesDetail = detail
-        seasons = TVSeasonsPresentation.seasons(in: detail)
+        seasons = TVSeasonsPresentation.episodeGroups(in: detail)
         selectedSeasonID = TVSeasonsPresentation.selectedSeasonID(
             preferredID: preferredSeasonID ?? selectedSeasonID,
             seasons: seasons
@@ -43,9 +43,7 @@ struct TVSeasonsSnapshot: Equatable, Sendable {
         preferredEpisodeID: UUID? = nil
     ) {
         episodes = TVSeasonsPresentation.episodes(in: detail)
-        selectedEpisode = preferredEpisodeID.flatMap { preferredID in
-            episodes.first { $0.representsEpisode(id: preferredID) }
-        } ?? episodes.first
+        selectedEpisode = TVSeasonsPresentation.preferredEpisode(in: detail, preferredID: preferredEpisodeID)
         selectedEpisodeDetail = nil
         seasonErrorMessage = nil
     }

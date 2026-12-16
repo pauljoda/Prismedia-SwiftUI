@@ -144,9 +144,23 @@ import SwiftUI
             initialFocusEpisodeID = routeEpisodeID ?? progressTarget?.episodeID
 
             if useCase.rootDetail.kind == .videoSeries {
-                if let selectedSeasonID = progressTarget?.seasonID ?? snapshot.selectedSeasonID {
-                    await selectSeason(id: selectedSeasonID)
-                    applyRouteEpisodeIfNeeded()
+                if !TVSeasonsPresentation.episodes(in: useCase.rootDetail).isEmpty {
+                    seasonCache[useCase.rootDetail.id] = useCase.rootDetail
+                }
+                let routeSeason = snapshot.seasons.first { $0.id == routeLink?.parentEntityID && routeEpisodeID != nil }
+                let replay = useCase.rootDetail.capability(EntityProgressCapability.self)?.completedAt != nil
+                var candidates = TVSeasonsPresentation.playbackOrder(snapshot.seasons, fromStart: replay)
+                if let preferred = routeSeason?.id ?? progressTarget?.seasonID,
+                    let index = candidates.firstIndex(where: { $0.id == preferred })
+                {
+                    let target = candidates.remove(at: index)
+                    candidates.insert(target, at: 0)
+                }
+                for season in candidates {
+                    await selectSeason(id: season.id)
+                    guard !Task.isCancelled, snapshot.selectedSeasonID == season.id,
+                        snapshot.seasonErrorMessage == nil, snapshot.episodes.isEmpty
+                    else { return }
                 }
                 return
             }
@@ -162,6 +176,9 @@ import SwiftUI
             do {
                 guard let parent = try await useCase.loadParentSeries(), !Task.isCancelled else { return }
                 snapshot.applySeries(parent, preferredSeasonID: useCase.rootDetail.id)
+                if !TVSeasonsPresentation.episodes(in: parent).isEmpty {
+                    seasonCache[parent.id] = parent
+                }
                 snapshot.selectedSeasonID = useCase.rootDetail.id
             } catch is CancellationError {
                 return
@@ -176,17 +193,19 @@ import SwiftUI
             snapshot.beginSelectingSeason(id: id)
             episodeLoadTask?.cancel()
 
+            let requestID = UUID()
+            seasonRequestID = requestID
             if let cached = seasonCache[id] {
+                snapshot.isLoadingSeason = false
                 snapshot.installSeason(
                     cached,
                     preferredEpisodeID: preferredEpisodeID(in: id)
                 )
+                applyRouteEpisodeIfNeeded()
                 prewarmSelectedEpisode()
                 return
             }
 
-            let requestID = UUID()
-            seasonRequestID = requestID
             snapshot.isLoadingSeason = true
             snapshot.episodes = []
             defer {
@@ -276,6 +295,7 @@ import SwiftUI
             if let request { snapshot.finishFullscreen(requestID: request.id) }
             episodeCache[episodeID] = nil
             snapshot.invalidateEpisodeDetail(id: episodeID)
+            prewarmSelectedEpisode()
         }
 
         private func refreshPlaybackProgress(for episodeID: UUID) async {
@@ -286,8 +306,11 @@ import SwiftUI
                 episodeCache[episodeID] = episodeDetail
                 snapshot.installEpisodeDetail(episodeDetail)
 
-                guard let seasonID = episodeDetail.parentEntityID,
-                    let seasonDetail = try await useCase.loadSeason(id: seasonID),
+                guard let seasonID = episodeDetail.parentEntityID else { return }
+                let refreshed = seasonID == snapshot.seriesDetail?.id
+                    ? try await loader.loadEntity(id: seasonID)
+                    : try await useCase.loadSeason(id: seasonID)
+                guard let seasonDetail = refreshed,
                     !Task.isCancelled
                 else { return }
                 seasonCache[seasonID] = seasonDetail
