@@ -4,6 +4,7 @@ import SwiftUI
 /// not Entity links, and selecting one opens the shared manifest reader at that ordinal.
 struct ComicPageThumbnailGrid: View {
     let pages: [BookReaderPage]
+    let bookmarkedPage: Int?
     let horizontalPadding: CGFloat
     let onSelect: (Int) -> Void
 
@@ -11,11 +12,13 @@ struct ComicPageThumbnailGrid: View {
 
     init(
         pages: [BookReaderPage],
+        bookmarkedPage: Int?,
         service: any BookReaderServicing,
         horizontalPadding: CGFloat,
         onSelect: @escaping (Int) -> Void
     ) {
         self.pages = pages
+        self.bookmarkedPage = bookmarkedPage
         self.horizontalPadding = horizontalPadding
         self.onSelect = onSelect
         _cache = State(initialValue: BookReaderPageCache(service: service, maximumPixelSize: 768))
@@ -39,13 +42,20 @@ struct ComicPageThumbnailGrid: View {
             ) {
                 ForEach(pages.indices, id: \.self) { index in
                     let page = pages[index]
+                    let bookmarked = index == bookmarkedPage
                     Button {
                         onSelect(index)
                     } label: {
-                        AuthenticatedComicPage(page: page, cache: cache, fit: false)
+                        Color.clear
                             .aspectRatio(2 / 3, contentMode: .fit)
+                            .overlay {
+                                AuthenticatedComicPage(page: page, cache: cache, fit: false)
+                            }
                             .overlay(alignment: .bottomLeading) {
-                                Text("\(index + 1)")
+                                HStack(spacing: 3) {
+                                    if bookmarked { Image(systemName: "bookmark.fill") }
+                                    Text("\(index + 1)")
+                                }
                                     .font(.caption2.monospacedDigit().weight(.semibold))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 6)
@@ -56,10 +66,11 @@ struct ComicPageThumbnailGrid: View {
                             .clipShape(.rect(cornerRadius: PrismediaRadius.compact))
                             .overlay {
                                 RoundedRectangle(cornerRadius: PrismediaRadius.compact, style: .continuous)
-                                    .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                                    .strokeBorder(.white.opacity(bookmarked ? 1 : 0.12), lineWidth: bookmarked ? 2 : 1)
                             }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(bookmarked ? .isSelected : [])
                     .accessibilityLabel("Open page \(index + 1)")
                 }
             }

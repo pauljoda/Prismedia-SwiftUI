@@ -77,7 +77,8 @@ struct EntityDetailReadingSection: View {
                         ),
                         onResume: onResume,
                         onStartOver: onStartOver,
-                        onToggleCompletion: { onToggleCompletion(progress.status) }
+                        onToggleCompletion: { onToggleCompletion(progress.status) },
+                        isComic: state.isComic
                     )
                 }
             }

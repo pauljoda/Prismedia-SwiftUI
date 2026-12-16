@@ -5,6 +5,7 @@ struct EntityDetailPosterView: View {
     let title: String
     let systemImage: String
     let kind: EntityKind
+    var compactCover = false
 
     var body: some View {
         HStack {
@@ -14,11 +15,11 @@ struct EntityDetailPosterView: View {
                         path: posterPath,
                         fallbackSeed: title,
                         systemImage: systemImage,
-                        contentMode: artworkPresentation.contentMode
+                        contentMode: compactCover ? .fit : artworkPresentation.contentMode
                     )
                 }
             }
-            .frame(width: posterWidth)
+            .frame(width: compactCover ? 120 : posterWidth)
             .compositingGroup()
             .clipShape(.rect(cornerRadius: PrismediaRadius.control))
             .overlay {
@@ -29,8 +30,8 @@ struct EntityDetailPosterView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, horizontalPadding)
-        .padding(.top, PrismediaSpacing.large)
+        .padding(.horizontal, compactCover ? 0 : horizontalPadding)
+        .padding(.top, compactCover ? 0 : PrismediaSpacing.large)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Artwork for \(title)")
     }

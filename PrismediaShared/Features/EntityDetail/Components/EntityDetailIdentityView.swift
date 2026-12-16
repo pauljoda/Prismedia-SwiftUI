@@ -8,13 +8,16 @@ struct EntityDetailIdentityView: View {
     let canMutate: Bool
     let horizontalPadding: CGFloat
     let onRatingChange: (Int?) -> Void
+    var showsTitle = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-            Text(presentation.detail.title)
-                .font(titleFont)
-                .foregroundStyle(PrismediaColor.textPrimary)
-                .prismediaTextSelection()
+            if showsTitle {
+                Text(presentation.detail.title)
+                    .font(titleFont)
+                    .foregroundStyle(PrismediaColor.textPrimary)
+                    .prismediaTextSelection()
+            }
 
             #if !os(tvOS)
                 if presentation.hasRatingCapability {

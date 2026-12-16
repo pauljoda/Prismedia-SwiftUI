@@ -10,14 +10,14 @@ public struct ReadingProgressPresentation: Hashable, Sendable {
     public let readerMode: ReaderMode
 
     /// The meter follows the selected scope, while the page label always belongs to the openable chapter.
-    init(comic chapter: EntityDetail, container: ComicReadingTarget? = nil) {
+    init(comic chapter: EntityDetail, container: ComicReadingTarget? = nil, manifestPageCount: Int? = nil) {
         let pages = chapter.capability(EntityPageSequenceCapability.self)
         let saved = chapter.capability(EntityProgressCapability.self)
         let local = saved?.currentEntityID == chapter.id ? saved : nil
         let scope = container?.progress ?? local
         let completed = scope?.completedAt != nil
         let started = scope?.currentEntityID != nil || local != nil
-        let total = max(1, pages?.pageCount ?? 0)
+        let total = max(1, manifestPageCount ?? pages?.pageCount ?? 0)
         let index = local?.completedAt == nil ? max(0, local?.index ?? 0) : 0
 
         status = completed ? .completed : started ? .inProgress : .notStarted

@@ -83,9 +83,22 @@ final class EntityDetailReadingTests: XCTestCase {
         let target = try XCTUnwrap(state.comicContainer)
         XCTAssertEqual(target.chapter.id, secondID)
         XCTAssertEqual(target.chapterIDs, [firstID, secondID])
+        XCTAssertEqual(state.progressPresentation?.contextLabel, "Volume · Chapter")
         XCTAssertEqual(state.progressPresentation?.percent, 25)
         XCTAssertEqual(state.progressPresentation?.positionLabel, "Page 4 of 8")
         XCTAssertEqual(state.primaryActions(fallback: [], entityKind: .comicSeries).first?.id, .resume)
+
+        let startedVolume = EntityDetail(
+            id: volumeID, kind: .comicVolume, title: volume.title, parentEntityID: seriesID, sortOrder: 1,
+            hasSourceMedia: true, capabilities: [progress(secondID, unit: .item, index: 1)],
+            childrenByKind: volume.childrenByKind, relationships: []
+        )
+        let resumeLoad = state.beginLoad(entityID: volumeID)
+        state.finishLoad(await service.load(detail: startedVolume), request: resumeLoad)
+        XCTAssertEqual(state.comicContainer?.chapter.id, secondID)
+        XCTAssertEqual(state.progressPresentation?.contextLabel, "Chapter")
+        XCTAssertEqual(state.progressPresentation?.positionLabel, "Page 4 of 8")
+        XCTAssertEqual(state.primaryActions(fallback: [], entityKind: .comicVolume).first?.id, .resume)
 
         let start = try await ComicReadingTarget.resolve(in: series, reader: reader, fromBeginning: true)
         XCTAssertEqual(start?.chapter.id, firstID)
@@ -295,7 +308,7 @@ final class EntityDetailReadingTests: XCTestCase {
                   "capabilities": [
                     {
                       "kind": "page-sequence",
-                      "pageCount": 2,
+                      "pageCount": 1,
                       "direction": "right-to-left",
                       "defaultMode": "paged",
                       "coverOrdinal": 0
@@ -358,6 +371,12 @@ final class EntityDetailReadingTests: XCTestCase {
         guard case .content(let resolved) = outcome else {
             return XCTFail("Expected the page capability to select the generic reader.")
         }
+        // A rescanned archive may have more pages than the previous summary.
+        var state = EntityDetailReadingState()
+        let request = state.beginLoad(entityID: bookID)
+        state.finishLoad(outcome, request: request)
+        XCTAssertEqual(state.progressPresentation?.positionLabel, "Page 2 of 2")
+        XCTAssertEqual(state.primaryActions(fallback: [], entityKind: .comicInstallment).first?.id, .resume)
         XCTAssertEqual(resolved.bookID, bookID)
         XCTAssertEqual(resolved.initialIndex, 1)
         XCTAssertEqual(resolved.readingDirection, .rightToLeft)

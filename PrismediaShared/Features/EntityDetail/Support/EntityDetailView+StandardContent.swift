@@ -192,27 +192,49 @@ extension EntityDetailView {
                 )
 
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
-                    EntityDetailPlatformContentLayout(
-                        selectedSection: selectedSection,
-                        browseContent: {
-                            mainSupplementView(for: detail)
-                        },
-                        secondaryContent: {
-                            VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
-                                progressCards(detail)
-                                sections(detail, presentation: presentation)
+                    if compactComic(presentation) {
+                        progressCards(detail)
+                        mainSupplementView(for: detail)
+                        EntityDetailIdentityView(
+                            presentation: presentation,
+                            isMutating: state.isMutating,
+                            canMutate: service.canMutate,
+                            horizontalPadding: detailHorizontalPadding,
+                            onRatingChange: ratingDidChange,
+                            showsTitle: false
+                        )
+                        sections(detail, presentation: presentation)
+                    } else {
+                        EntityDetailPlatformContentLayout(
+                            selectedSection: selectedSection,
+                            browseContent: {
+                                mainSupplementView(for: detail)
+                            },
+                            secondaryContent: {
+                                VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
+                                    progressCards(detail)
+                                    sections(detail, presentation: presentation)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    )
+                        )
+                    }
 
                     bottomMarker
                 }
-                .padding(.top, PrismediaSpacing.section)
+                .padding(.top, compactComic(presentation) ? PrismediaSpacing.extraLarge : PrismediaSpacing.section)
                 .padding(.bottom, PrismediaSpacing.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private func compactComic(_ presentation: EntityDetailPresentation) -> Bool {
+        #if os(iOS)
+            horizontalSizeClass == .compact && presentation.isComic
+        #else
+            false
+        #endif
     }
 
     /// The artwork, title, rating and primary actions.
@@ -337,6 +359,7 @@ extension EntityDetailView {
             {
                 ComicPageThumbnailGrid(
                     pages: pages,
+                    bookmarkedPage: readingState.bookmarkedPage,
                     service: readerService,
                     horizontalPadding: detailHorizontalPadding,
                     onSelect: { openReader(command: .page($0)) }

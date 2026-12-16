@@ -30,6 +30,10 @@ struct EntityDetailPresentation {
         self.supportsChapterMapping = supportsChapterMapping
     }
 
+    var isComic: Bool {
+        detail.kind.definition?.navigation?.canonicalBrowseKind == .comicSeries
+    }
+
     var sections: [EntityDetailSection] {
         sections(mainTitle: "Main", mainSystemImage: "square.text.square")
     }

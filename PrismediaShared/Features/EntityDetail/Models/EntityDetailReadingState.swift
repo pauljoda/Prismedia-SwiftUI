@@ -16,6 +16,10 @@ struct EntityDetailReadingState: Hashable, Sendable {
         return target
     }
 
+    var isComic: Bool {
+        comicContainer != nil || manifest?.chapters.first?.detail.kind == .comicInstallment
+    }
+
     var manifest: BookReaderManifest? {
         switch phase {
         case .content(let manifest):
@@ -27,13 +31,23 @@ struct EntityDetailReadingState: Hashable, Sendable {
         }
     }
 
+    /// Only highlight a bookmark that belongs to the displayed installment.
+    var bookmarkedPage: Int? {
+        guard let chapter = manifest?.chapters.first,
+            let progress = chapter.detail.capability(EntityProgressCapability.self),
+            progress.currentEntityID == chapter.detail.id, progress.completedAt == nil,
+            !chapter.pages.isEmpty
+        else { return nil }
+        return min(max(0, progress.index), chapter.pages.count - 1)
+    }
+
     var progressPresentation: ReadingProgressPresentation? {
         switch phase {
         case .comicContainer(let target):
             return ReadingProgressPresentation(comic: target.chapter, container: target)
         case .content(let manifest):
             if let chapter = manifest.chapters.first, chapter.detail.kind == .comicInstallment {
-                return ReadingProgressPresentation(comic: chapter.detail)
+                return ReadingProgressPresentation(comic: chapter.detail, manifestPageCount: chapter.pages.count)
             }
             return ReadingProgressPresentation(
                 progress: manifest.progress?.readingPosition,

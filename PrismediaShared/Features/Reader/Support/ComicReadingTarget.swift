@@ -13,7 +13,7 @@ struct ComicReadingTarget: Hashable, Sendable {
         reader: any EntityPageReaderServicing,
         fromBeginning: Bool = false
     ) async throws -> Self? {
-        let items = try await installments(in: detail, reader: reader)
+        let (items, volumes) = try await sequence(in: detail, reader: reader)
         let progress = detail.capability(EntityProgressCapability.self)
         let current = items.first { $0.id == progress?.currentEntityID }
         let preferred: EntityThumbnail? = fromBeginning || progress?.completedAt != nil
@@ -30,8 +30,7 @@ struct ComicReadingTarget: Hashable, Sendable {
             guard chapter.kind == .comicInstallment, chapter.hasSourceMedia,
                 EntityReadingPolicy.supportsReading(chapter)
             else { continue }
-            let volume = detail.childrenByKind.first { $0.kind == .comicVolume }?
-                .entities.first { $0.id == chapter.parentEntityID }
+            let volume = volumes.first { $0.id == chapter.parentEntityID }
             return Self(
                 chapter: chapter,
                 chapterIDs: items.map(\.id),
@@ -46,6 +45,13 @@ struct ComicReadingTarget: Hashable, Sendable {
     static func installments(
         in detail: EntityDetail, reader: any EntityPageReaderServicing
     ) async throws -> [EntityThumbnail] {
+        try await sequence(in: detail, reader: reader).chapters
+    }
+
+    /// Keep volume names from the complete batch. A saved chapter can be outside the detail preview.
+    private static func sequence(
+        in detail: EntityDetail, reader: any EntityPageReaderServicing
+    ) async throws -> (chapters: [EntityThumbnail], volumes: [EntityThumbnail]) {
         let children = try await reader.loadReaderChildren(parentIDs: [detail.id])
             .first { $0.parentId == detail.id }?.items ?? []
         let volumes = children.filter { $0.kind == .comicVolume }
@@ -53,9 +59,10 @@ struct ComicReadingTarget: Hashable, Sendable {
         let nested = try await reader.loadReaderChildren(parentIDs: volumes.map(\.id))
         let groups = Dictionary(grouping: nested, by: \.parentId)
         let scopes = [children] + volumes.map { groups[$0.id]?.flatMap(\.items) ?? [] }
-        return scopes.flatMap { items in
+        let chapters = scopes.flatMap { items in
             items.filter { $0.kind == .comicInstallment && $0.hasSourceMedia && !$0.isWanted }
                 .sorted(by: BookReaderManifestResolver.sequenceOrder)
         }
+        return (chapters, volumes)
     }
 }

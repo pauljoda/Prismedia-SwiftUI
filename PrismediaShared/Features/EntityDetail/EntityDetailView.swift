@@ -295,7 +295,12 @@ public struct EntityDetailView: View {
     }
 
     var navigationTitle: String {
-        currentDetail?.title ?? link.thumbnailPreview?.title ?? ""
+        #if os(iOS)
+            if horizontalSizeClass == .compact, currentPresentation?.isComic == true {
+                return EntityKind.comicSeries.groupLabel
+            }
+        #endif
+        return currentDetail?.title ?? link.thumbnailPreview?.title ?? ""
     }
 
     var currentDetail: EntityDetail? {

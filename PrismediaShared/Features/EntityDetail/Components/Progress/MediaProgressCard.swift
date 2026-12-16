@@ -9,7 +9,54 @@ struct MediaProgressCard: View {
     let onStartOver: () -> Void
     let onToggleCompletion: () -> Void
 
+    var isComic = false
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
     var body: some View {
+        #if os(iOS)
+            if isComic, horizontalSizeClass == .compact {
+                comicProgress
+            } else {
+                standardProgress
+            }
+        #else
+            standardProgress
+        #endif
+    }
+
+    /// A single action for the exact chapter and page, with the meter scoped to this detail.
+    private var comicProgress: some View {
+        VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
+            if let context = presentation.contextLabel {
+                Text(context)
+                    .font(.headline)
+                    .foregroundStyle(PrismediaColor.textPrimary)
+            }
+            HStack {
+                Text(presentation.positionLabel ?? presentation.statusTitle)
+                Spacer()
+                if presentation.percent > 0 {
+                    Text("\(presentation.percent)%")
+                }
+            }
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(PrismediaColor.textSecondary)
+            progressBar
+            GlassEffectContainer(spacing: PrismediaSpacing.small) {
+                HStack(spacing: PrismediaSpacing.small) {
+                    resumeButton
+                    progressOptions
+                }
+            }
+        }
+        .disabled(presentation.isBusy)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(presentation.progressAccessibilityLabel)
+    }
+
+    private var standardProgress: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
             header
             progressRow
@@ -80,7 +127,7 @@ struct MediaProgressCard: View {
     private var resumeButton: some View {
         if presentation.showsResume {
             PrismediaButton(
-                presentation.resumeTitle,
+                isComic && presentation.status == .inProgress ? "Resume" : presentation.resumeTitle,
                 systemImage: presentation.resumeSystemImage,
                 variant: .prominent,
                 form: .fill,
