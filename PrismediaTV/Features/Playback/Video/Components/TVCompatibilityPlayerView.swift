@@ -10,6 +10,9 @@
         let onRequestDismiss: () -> Void
 
         @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
+        @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var rotation = VideoPictureRotation()
         @State private var controlsVisible = true
         @State private var controlsDismissGeneration = 0
         @State private var optionsFocusEnabled = false
@@ -27,29 +30,22 @@
         var body: some View {
             ZStack {
                 Color.black
-                TVPlayerRenderSurface(
-                    controller: controller,
-                    compatibilityRequest: compatibilityRequest
-                )
-                .ignoresSafeArea()
-
-                if compatibilityRequest == nil {
-                    VideoSubtitlePlaybackOverlay(
-                        assContents: controller.activeAssSubtitleContents,
-                        content: controller.activeSubtitleContent,
-                        appearance: controller.subtitleAppearance,
-                        player: controller.player,
-                        additionalBottomInset: controlsVisible ? 240 : 0
+                VideoPicture(rotation: rotation) {
+                    TVPlayerRenderSurface(
+                        controller: controller,
+                        compatibilityRequest: compatibilityRequest
                     )
-                    .ignoresSafeArea()
-                } else if let subtitleContent = controller.activeSubtitleContent {
-                    VideoSubtitleOverlay(
-                        content: subtitleContent,
-                        appearance: controller.subtitleAppearance,
-                        additionalBottomInset: controlsVisible ? 240 : 0
-                    )
-                    .ignoresSafeArea()
                 }
+                .ignoresSafeArea()
+                VideoSubtitlePlaybackOverlay(
+                    assContents: compatibilityRequest == nil ? controller.activeAssSubtitleContents : nil,
+                    content: controller.activeSubtitleContent,
+                    appearance: controller.subtitleAppearance,
+                    player: controller.player,
+                    additionalBottomInset: controlsVisible ? 240 : 0
+                )
+                .allowsHitTesting(false)
+                .ignoresSafeArea()
 
                 if controlsVisible {
                     chrome
@@ -81,6 +77,7 @@
                 }
             }
             .onChange(of: ObjectIdentifier(controller), initial: true) {
+                rotation = VideoPictureRotation()
                 resetPlaybackChrome()
             }
             .onAppear {
@@ -104,7 +101,7 @@
             .task(id: trickplayPlaylistPath) {
                 await loadTrickplayFrames()
             }
-            .animation(.easeOut(duration: 0.18), value: controlsVisible)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: controlsVisible)
         }
 
         private var chrome: some View {
@@ -121,40 +118,38 @@
                     Spacer()
                     bottomChrome
                 }
-                .padding(.horizontal, 64)
-                .padding(.vertical, 42)
+                .padding(.horizontal, PrismediaLayout.televisionContentInset)
+                .padding(.vertical, PrismediaSpacing.screen)
             }
         }
 
         private var header: some View {
-            HStack(spacing: PrismediaSpacing.medium) {
-                VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
-                    Text("NOW PLAYING")
-                        .font(.caption.weight(.bold))
-                        .tracking(1.2)
-                        .foregroundStyle(artworkPrimaryAccent)
-                    Text(title)
-                        .font(.title3.weight(.semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(PrismediaColor.onMedia)
-                }
-                Spacer()
+            VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
+                Text(title)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(PrismediaColor.onMedia)
                 if !controller.badges.isEmpty {
-                    VideoStatusChips(
-                        badges: controller.badges,
-                        overlaysVideo: true,
-                        contentHorizontalPadding: 0,
-                        scrollAnchor: .trailing
-                    )
-                    .frame(maxWidth: 760, alignment: .trailing)
+                    Text(controller.badges.map(\.label).joined(separator: " · "))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(PrismediaColor.onMedia.opacity(0.78))
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
 
         private var bottomChrome: some View {
             VStack(spacing: PrismediaSpacing.medium) {
-                playbackOptionButtons
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                HStack(spacing: PrismediaSpacing.large) {
+                    if let marker = controller.markers.last(where: {
+                        $0.seconds <= displayedTime && ($0.endSeconds ?? .infinity) > displayedTime
+                    }) {
+                        Label(marker.title, systemImage: "bookmark")
+                            .font(.headline)
+                            .foregroundStyle(PrismediaColor.onMedia)
+                    }
+                    Spacer()
+                    playbackOptionButtons
+                }
 
                 playbackTimeline
 
@@ -191,7 +186,8 @@
                     originTime: seekOriginTime,
                     isFocused: focusedControl == .timeline,
                     isSeeking: isSeeking,
-                    previewFrame: trickplayFrame
+                    previewFrame: trickplayFrame,
+                    markers: controller.markers
                 )
             }
             .frame(height: 72)
@@ -229,44 +225,48 @@
 
         private var playbackOptionButtons: some View {
             PrismediaGlassButtonGroup(spacing: PrismediaSpacing.large) {
-                TVPlaybackOptionMenuButton(
-                    controller: controller,
-                    menu: .audio,
-                    focusTarget: .audio,
-                    systemImage: "waveform",
-                    focusedControl: $focusedControl,
-                    onMove: {
-                        handlePlaybackOptionsMove(from: .audio, direction: $0)
-                    },
-                    onInteraction: handlePlaybackOptionSelection
-                )
-                .equatable()
-                TVPlaybackOptionMenuButton(
-                    controller: controller,
-                    menu: .subtitles,
-                    focusTarget: .subtitles,
-                    systemImage: "captions.bubble",
-                    focusedControl: $focusedControl,
-                    onMove: {
-                        handlePlaybackOptionsMove(from: .subtitles, direction: $0)
-                    },
-                    onInteraction: handlePlaybackOptionSelection
-                )
-                .equatable()
-                TVPlaybackOptionMenuButton(
-                    controller: controller,
-                    menu: .speed,
-                    focusTarget: .speed,
-                    systemImage: "speedometer",
-                    focusedControl: $focusedControl,
-                    onMove: {
-                        handlePlaybackOptionsMove(from: .speed, direction: $0)
-                    },
-                    onInteraction: handlePlaybackOptionSelection
-                )
-                .equatable()
+                optionButton(.audio, target: .audio, systemImage: "waveform")
+                optionButton(.subtitles, target: .subtitles, systemImage: "captions.bubble")
+                optionButton(.speed, target: .speed, systemImage: "speedometer")
+                Button {
+                    rotation.turnClockwise()
+                    revealControls()
+                } label: {
+                    Label("Rotate Video", systemImage: "rotate.right")
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.semibold))
+                        .frame(width: 22, height: 22)
+                        .padding(10)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .focused($focusedControl, equals: .rotate)
+                .accessibilityValue("\(rotation.degrees)°")
+                .accessibilityHint("Turns the picture clockwise by 90 degrees")
+                .accessibilityIdentifier("video-player.rotate")
+                .onMoveCommand { handlePlaybackOptionsMove(from: .rotate, direction: $0) }
+                if !controller.markers.isEmpty {
+                    optionButton(.markers, target: .markers, systemImage: "bookmark")
+                }
             }
             .prismediaFocusSection()
+        }
+
+        private func optionButton(
+            _ menu: TVPlaybackOptionsMenu,
+            target: TVCompatibilityPlayerFocusTarget,
+            systemImage: String
+        ) -> some View {
+            TVPlaybackOptionMenuButton(
+                controller: controller,
+                menu: menu,
+                focusTarget: target,
+                systemImage: systemImage,
+                focusedControl: $focusedControl,
+                onMove: { handlePlaybackOptionsMove(from: target, direction: $0) },
+                onInteraction: handlePlaybackOptionSelection
+            )
+            .equatable()
         }
 
         private var displayedTime: Double {
@@ -297,7 +297,7 @@
         private var canAutoDismissControls: Bool {
             VideoPlayerChromePolicy.shouldAutoHide(
                 isPlaying: controller.isPlaying,
-                optionsPresented: optionsFocusEnabled
+                optionsPresented: optionsFocusEnabled || voiceOverEnabled
             )
         }
 
@@ -399,7 +399,11 @@
             case (.speed, .left): target = .subtitles
             case (_, .down): target = .timeline
             case (.audio, .left): target = .audio
-            case (.speed, .right): target = .speed
+            case (.speed, .right): target = .rotate
+            case (.rotate, .left): target = .speed
+            case (.rotate, .right): target = controller.markers.isEmpty ? .rotate : .markers
+            case (.markers, .left): target = .rotate
+            case (.markers, .right): target = .markers
             default: target = nil
             }
             if target == .timeline {

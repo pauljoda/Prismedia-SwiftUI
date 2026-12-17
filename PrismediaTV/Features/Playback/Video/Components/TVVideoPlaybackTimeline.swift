@@ -10,6 +10,7 @@
         let isFocused: Bool
         let isSeeking: Bool
         let previewFrame: TrickplayPlaylist.Frame?
+        var markers: [EntityMarker] = []
 
         private let previewSize = CGSize(width: 360, height: 203)
         private let playheadSize: CGFloat = 22
@@ -53,6 +54,7 @@
                                 ) * width,
                                 height: trackHeight
                             )
+                        VideoTimelineMarkers(markers: markers, duration: duration)
                     }
                     .frame(width: width, height: trackHeight, alignment: .leading)
                     .clipShape(.capsule)

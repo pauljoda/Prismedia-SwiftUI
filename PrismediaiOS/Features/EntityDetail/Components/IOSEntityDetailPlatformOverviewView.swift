@@ -11,7 +11,7 @@
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         var body: some View {
-            if presentation.detail.kind == .movie || presentation.detail.kind == .gallery || presentation.usesBookCover
+            if presentation.detail.kind.isStandaloneVideo || presentation.detail.kind == .gallery || presentation.usesBookCover
                 || (horizontalSizeClass == .compact && presentation.usesCompactCover)
             {
                 ZStack(alignment: .bottomLeading) {
@@ -57,8 +57,8 @@
                         .foregroundStyle(PrismediaColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .prismediaTextSelection()
-                    if presentation.detail.kind == .movie, !presentation.movieMetadata.isEmpty {
-                        Text(presentation.movieMetadata)
+                    if presentation.detail.kind.isStandaloneVideo, !presentation.videoMetadata.isEmpty {
+                        Text(presentation.videoMetadata)
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(PrismediaColor.textSecondary)
                     } else if let author = presentation.detail.relationships.first(where: { $0.kind == .bookAuthor })?.entities.first {
@@ -75,6 +75,7 @@
 
         private var formatSymbol: String {
             if presentation.detail.kind == .gallery { return "photo.on.rectangle.angled" }
+            if presentation.detail.kind == .video { return "film" }
             if presentation.detail.kind == .movie { return "movieclapper" }
             if presentation.isTelevisionContainer { return "tv" }
             return presentation.detail.bookFormat == .audio ? "headphones" : "book.pages"
@@ -87,6 +88,7 @@
                 let format = presentation.detail.bookFormat == .pdf ? "PDF" : "EPUB"
                 return AudiobookPlaybackProjection(detail: presentation.detail) == nil ? format : "\(format) + Audio"
             case .gallery: return "Gallery"
+            case .video: return "Video"
             case .movie: return "Movie"
             case .videoSeries: return "TV Series"
             case .videoSeason: return "TV Season"

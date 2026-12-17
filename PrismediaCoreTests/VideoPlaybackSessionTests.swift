@@ -32,6 +32,28 @@ final class VideoPlaybackSessionTests: XCTestCase {
         XCTAssertEqual(loadCount, 0)
     }
 
+    func testMarkersFollowTheResolvedVideoAndRefreshOnSessionReuse() throws {
+        let id = UUID()
+        let video = try PrismediaJSON.decoder().decode(
+            EntityDetail.self,
+            from: Data("""
+                {"id":"\(id.uuidString)","kind":"video","title":"Video","capabilities":[{"kind":"markers","items":[
+                    {"id":"later","title":"Finale","seconds":60},
+                    {"id":"invalid","title":"Invalid","seconds":-1},
+                    {"id":"first","title":"Intro","seconds":0}
+                ]}]}
+                """.utf8)
+        )
+        let session = VideoPlaybackSession(service: SessionVideoPlaybackService())
+        let owner = EntityLink(entityID: UUID(), kind: .movie)
+        let player = session.activate(ownerLink: owner, videoDetail: video, resumeAt: 0)
+        player.loadMarkers(from: try detail(id: UUID()))
+        XCTAssertEqual(player.markers.map(\.seconds), [0, 60])
+        let refreshed = session.activate(ownerLink: owner, videoDetail: try detail(id: id), resumeAt: 0)
+        XCTAssertTrue(player === refreshed)
+        XCTAssertTrue(refreshed.markers.isEmpty)
+    }
+
     func testReactivatingTheSameVideoReusesControllerAndNegotiatesOnce() async throws {
         let service = SessionVideoPlaybackService()
         let session = VideoPlaybackSession(service: service)

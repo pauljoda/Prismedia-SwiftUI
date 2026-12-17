@@ -168,8 +168,17 @@
                     tileLabel("Video Size", systemImage: "rectangle.arrowtriangle.2.outward")
                 }
 
-                Button(action: onExitFullscreen) {
-                    tileLabel("Exit Full Screen", systemImage: "arrow.down.right.and.arrow.up.left")
+                if !controller.markers.isEmpty {
+                    Menu {
+                        VideoMarkerChoices(controller: controller, onSelection: {})
+                    } label: {
+                        tileLabel("Markers", systemImage: "bookmark")
+                    }
+                }
+                if onDismiss == nil {
+                    Button(action: onExitFullscreen) {
+                        tileLabel("Exit Full Screen", systemImage: "arrow.down.right.and.arrow.up.left")
+                    }
                 }
             }
             .menuStyle(.button)

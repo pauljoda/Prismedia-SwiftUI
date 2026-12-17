@@ -37,9 +37,10 @@
                             )
                         )
                         .frame(width: max(0, min(1, played)) * width, height: 4)
-                        .shadow(color: artworkPrimaryAccent.opacity(0.45), radius: 3)
+                    VideoTimelineMarkers(markers: controller.markers, duration: duration)
+                        .frame(height: 4)
                     Circle()
-                        .fill(artworkPrimaryAccent)
+                        .fill(PrismediaColor.onMedia)
                         .frame(width: 10, height: 10)
                         .offset(x: max(0, min(width - 10, played * width - 5)))
                 }
@@ -62,6 +63,7 @@
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
+                            guard width > 0, duration > 0 else { return }
                             if previewTime == nil { onScrubbingChanged?(true) }
                             previewTime = duration * max(0, min(1, value.location.x / width))
                         }

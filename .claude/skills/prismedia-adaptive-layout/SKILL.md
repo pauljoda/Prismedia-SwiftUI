@@ -173,9 +173,12 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
 - **Chrome stays while it's being used.** The player's auto-hide restarts
   from `isScrubbing`; any new control that the person holds (a slider, a
   drag) must suspend auto-hide the same way.
-- **The inner display won't rotate on request.** Fullscreen video forces
-  landscape only on a compact-width phone window
-  (`VideoFullscreenOrientationPolicy`).
+- **Release the cover display's landscape request when unfolding.**
+  Only wide video on a compact phone window requests landscape. When the
+  window becomes regular in both dimensions, restore the previous scene
+  geometry and orientation mask so the player can enter tabletop mode.
+  Test by starting on the cover, opening the Duo and turning it with the
+  hinge partially folded. Launching directly into tabletop misses this case.
 - **A pane may be half a folded column.** Docked beside the sidebar on a
   book-folded Duo, the detail column is about 390 × 670 pt and an
   arrangement stacks its panes, so each gets roughly 300 pt. Size repeating

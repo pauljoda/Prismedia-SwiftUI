@@ -33,6 +33,7 @@ struct EntityDetailSectionSwitcher<MainContent: View>: View {
             requestActivityService: support.requestActivityService,
             transcriptSourceLoader: support.transcriptSourceLoader,
             chapterMapping: support.chapterMapping,
+            onPlayVideoAt: support.onPlayVideoAt,
             onAcquisitionMutated: support.onAcquisitionMutated,
             onEntityPruned: support.onEntityPruned,
             onEnterReleaseDate: support.onEnterReleaseDate,

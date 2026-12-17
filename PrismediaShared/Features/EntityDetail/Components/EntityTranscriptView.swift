@@ -10,14 +10,14 @@ struct EntityTranscriptView: View {
     let subtitles: [EntitySubtitle]
     let sourceLoader: (any EntityTranscriptSourceLoading)?
     let currentTime: Double?
-    let onSeek: ((Double) -> Void)?
+    let onSeek: (@MainActor (Double) -> Void)?
 
     init(
         videoID: UUID?,
         subtitles: [EntitySubtitle],
         sourceLoader: (any EntityTranscriptSourceLoading)?,
         currentTime: Double? = nil,
-        onSeek: ((Double) -> Void)? = nil
+        onSeek: (@MainActor (Double) -> Void)? = nil
     ) {
         self.videoID = videoID
         self.subtitles = subtitles
@@ -146,7 +146,7 @@ struct EntityTranscriptView: View {
                 cueContent(cue)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Seeks the active video to this cue")
+            .accessibilityHint("Jumps to this cue in the video")
         } else {
             cueContent(cue)
                 .accessibilityHint("Start this video on the current page to enable seeking")

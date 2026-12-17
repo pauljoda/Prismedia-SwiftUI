@@ -20,10 +20,6 @@
             UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown
         }
 
-        override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation {
-            .landscapeRight
-        }
-
         override var shouldAutorotate: Bool { true }
 
         override var prefersStatusBarHidden: Bool { true }

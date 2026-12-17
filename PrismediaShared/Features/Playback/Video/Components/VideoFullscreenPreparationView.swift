@@ -11,13 +11,12 @@ struct VideoFullscreenPreparationView: View {
     let onDismiss: () -> Void
 
     @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
+    @State private var bookFold: CGRect?
     @State private var resumeCountdown = 3
     @State private var hasSelectedPlaybackAction = false
 
     var body: some View {
         ZStack {
-            Color.black
-
             if playRequested {
                 VStack(spacing: PrismediaSpacing.medium) {
                     ProgressView()
@@ -56,18 +55,7 @@ struct VideoFullscreenPreparationView: View {
             }
 
             VStack(spacing: 0) {
-                HStack(spacing: PrismediaSpacing.medium) {
-                    VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
-                        Text(statusEyebrow)
-                            .font(.caption2.weight(.bold))
-                            .tracking(1.2)
-                            .foregroundStyle(artworkPrimaryAccent)
-                        Text(title)
-                            .font(.headline.weight(.semibold))
-                            .lineLimit(1)
-                            .foregroundStyle(PrismediaColor.onMedia)
-                    }
-                    Spacer()
+                HStack(spacing: PrismediaSpacing.small) {
                     Button(action: onDismiss) {
                         Image(systemName: "xmark")
                             .font(.headline.bold())
@@ -75,15 +63,33 @@ struct VideoFullscreenPreparationView: View {
                                 width: VideoPlayerControlMetrics.utilityVisualSize,
                                 height: VideoPlayerControlMetrics.utilityVisualSize
                             )
+                            .glassEffect(.regular.interactive(), in: .circle)
+                            .frame(
+                                width: VideoPlayerControlMetrics.utilityHitSize,
+                                height: VideoPlayerControlMetrics.utilityHitSize
+                            )
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("Exit Full Screen")
+                    VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
+                        Text(title)
+                            .font(.headline.weight(.semibold))
+                            .lineLimit(2)
+                        Text(statusEyebrow)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(PrismediaColor.onMedia.opacity(0.76))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .foregroundStyle(PrismediaColor.onMedia)
                 Spacer()
             }
             .padding(PrismediaSpacing.extraLarge)
         }
+        .padding(.leading, max(0, bookFold?.maxX ?? 0))
+        .onBookFoldChange { bookFold = $0 }
+        .background(Color.black)
         .task(id: resumeCountdownIsActive) {
             guard resumeCountdownIsActive else { return }
             resumeCountdown = 3

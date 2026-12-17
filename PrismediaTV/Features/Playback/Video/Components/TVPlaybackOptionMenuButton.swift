@@ -38,6 +38,8 @@
         @ViewBuilder
         private var menuActions: some View {
             switch menu {
+            case .markers:
+                VideoMarkerChoices(controller: controller, onSelection: onInteraction)
             case .audio:
                 if controller.audioChoices.isEmpty {
                     Button("Default") {}

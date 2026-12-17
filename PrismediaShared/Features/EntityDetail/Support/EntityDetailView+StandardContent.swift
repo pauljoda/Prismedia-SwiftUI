@@ -82,8 +82,8 @@ extension EntityDetailView {
             }
 
             #if os(tvOS)
-                // The movie hero hosts both detail actions and automatic fullscreen playback.
-                if detail.kind != .movie {
+                // The standalone video hero hosts both detail actions and automatic fullscreen playback.
+                if !detail.kind.isStandaloneVideo {
                     fullscreenVideoPlaybackView(detail, ownerLink: playbackOwnerLink)
                 }
             #else
@@ -204,8 +204,8 @@ extension EntityDetailView {
 
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
                     if usesCoverLayout(presentation) {
-                        if detail.kind == .movie {
-                            movieActions(detail, presentation: presentation)
+                        if detail.kind.isStandaloneVideo {
+                            standaloneVideoActions(detail, presentation: presentation)
                         } else {
                             progressCards(detail)
                         }
@@ -238,15 +238,15 @@ extension EntityDetailView {
     }
 
     @ViewBuilder
-    private func movieActions(_ detail: EntityDetail, presentation: EntityDetailPresentation) -> some View {
+    private func standaloneVideoActions(_ detail: EntityDetail, presentation: EntityDetailPresentation) -> some View {
         let actions = videoPrimaryActions(for: detail)
         if !actions.isEmpty {
             VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
                 let resume = videoResumeSeconds(for: detail)
-                if let duration = presentation.movieDuration, resume > 0 {
+                if let duration = presentation.videoDuration, resume > 0 {
                     ProgressView(value: min(resume / duration, 1))
                         .tint(artworkPalette?.primary.color ?? PrismediaColor.accent)
-                        .accessibilityLabel("Movie progress")
+                        .accessibilityLabel("Playback progress")
                 }
                 EntityDetailPrimaryActionsView(
                     actions: actions,
@@ -308,7 +308,7 @@ extension EntityDetailView {
                         showsArtwork: showsHeroArtwork
                     ) {
                         #if os(tvOS)
-                        if detail.kind == .movie {
+                        if detail.kind.isStandaloneVideo {
                             televisionVideoPlaybackActions(detail, ownerLink: playbackOwnerLink)
                         }
                         #else
@@ -340,9 +340,9 @@ extension EntityDetailView {
                         }
                     #endif
                     #if os(iOS)
-                        if horizontalSizeClass == .regular, detail.kind == .movie {
+                        if horizontalSizeClass == .regular, detail.kind.isStandaloneVideo {
                             VStack(alignment: .leading, spacing: PrismediaSpacing.extraLarge) {
-                                movieActions(detail, presentation: presentation)
+                                standaloneVideoActions(detail, presentation: presentation)
                                 coverMetadata(presentation)
                             }
                             .padding(.top, PrismediaSpacing.extraLarge)
@@ -356,7 +356,7 @@ extension EntityDetailView {
                             ownerLink: playbackOwnerLink
                         )
                     #else
-                        if detail.kind != .movie {
+                        if !detail.kind.isStandaloneVideo {
                             televisionVideoPlaybackActions(detail, ownerLink: playbackOwnerLink)
                         }
                     #endif
@@ -455,6 +455,21 @@ extension EntityDetailView {
         #endif
     }
 
+    /// Open the selected timestamp even before this page has a playback session.
+    private func videoJump(for detail: EntityDetail) -> (@MainActor (Double) -> Void)? {
+        #if os(iOS)
+            guard detail.kind.isStandaloneVideo, hasPlayableVideo(detail),
+                dependencies.videoPlaybackService != nil else { return nil }
+            return { seconds in
+                guard seconds.isFinite, seconds >= 0, currentDetail?.id == detail.id,
+                    pendingVideoPlaybackActionID == nil, !isVideoFullscreenLaunchActive else { return }
+                beginDetailVideoPlayback(startAt: seconds, pendingActionID: .play)
+            }
+        #else
+            return nil
+        #endif
+    }
+
     /// The section picker and the selected section's panel.
     private func sections(
         _ detail: EntityDetail,
@@ -467,6 +482,7 @@ extension EntityDetailView {
             support: EntityDetailSectionSupport(
                 ownerLink: link,
                 dependencies: dependencies,
+                onPlayVideoAt: videoJump(for: detail),
                 onAcquisitionMutated: refreshAfterAcquisitionMutation,
                 onEntityPruned: handlePrunedEntity,
                 onEnterReleaseDate: presentReleaseDateEditor,

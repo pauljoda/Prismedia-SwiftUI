@@ -3,6 +3,34 @@ import XCTest
 @testable import PrismediaCore
 
 final class VideoPlayerInteractionTests: XCTestCase {
+    func testFullscreenFollowsDisplayedDimensionsBeforeEncodedDimensions() {
+        let stream = VideoPlaybackDisplayMetadata(dynamicRange: .sdr, width: 1920, height: 1080)
+        let policy = VideoFullscreenOrientationPolicy.self
+        XCTAssertFalse(policy.prefersLandscape(picture: CGSize(width: 1080, height: 1920), metadata: stream))
+        XCTAssertTrue(policy.prefersLandscape(picture: .zero, metadata: stream))
+        XCTAssertFalse(policy.prefersLandscape(picture: .zero, metadata: nil))
+        XCTAssertFalse(policy.prefersLandscape(picture: CGSize(width: 720, height: 720), metadata: stream))
+        XCTAssertTrue(policy.prefersLandscape(picture: CGSize(width: 1280, height: 720), metadata: nil))
+        XCTAssertFalse(policy.prefersLandscape(
+            picture: .zero, metadata: .init(dynamicRange: .sdr, width: 720, height: 1280)))
+    }
+
+    func testQuarterTurnsRecomputeTheFittedVideoCanvasAfterAWindowChange() {
+        let outer = CGSize(width: 390, height: 830)
+        let inner = CGSize(width: 960, height: 680)
+        var rotation = VideoPictureRotation()
+
+        rotation.turnClockwise()
+        XCTAssertEqual(rotation.canvas(in: outer), CGSize(width: outer.height, height: outer.width))
+        XCTAssertEqual(rotation.canvas(in: inner), CGSize(width: inner.height, height: inner.width))
+        rotation.turnClockwise()
+        XCTAssertEqual(rotation.canvas(in: inner), inner)
+        rotation.turnClockwise()
+        XCTAssertEqual(rotation.canvas(in: outer), CGSize(width: outer.height, height: outer.width))
+        rotation.turnClockwise()
+        XCTAssertEqual(rotation, VideoPictureRotation())
+    }
+
     func testTVPlaybackChromeUsesThreeSecondsAndSuspendsOutsideActivePlayback() {
         XCTAssertEqual(VideoPlayerChromePolicy.tvAutoHideDelay, .seconds(3))
         XCTAssertTrue(

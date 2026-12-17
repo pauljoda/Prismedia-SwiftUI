@@ -36,8 +36,8 @@
                         .foregroundStyle(PrismediaColor.textPrimary)
                         .lineLimit(2)
 
-                    if presentation.detail.kind == .movie, !presentation.movieMetadata.isEmpty {
-                        Text(presentation.movieMetadata)
+                    if presentation.detail.kind.isStandaloneVideo, !presentation.videoMetadata.isEmpty {
+                        Text(presentation.videoMetadata)
                             .font(.body.monospacedDigit())
                             .foregroundStyle(PrismediaColor.textSecondary)
                     }
@@ -51,11 +51,11 @@
                             .font(.title3)
                             .foregroundStyle(PrismediaColor.onMedia.opacity(0.88))
                             .lineSpacing(6)
-                            .lineLimit(presentation.detail.kind == .movie ? 3 : 6)
+                            .lineLimit(presentation.detail.kind.isStandaloneVideo ? 3 : 6)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("entity-detail.summary")
                     }
-                    if presentation.detail.kind == .movie {
+                    if presentation.detail.kind.isStandaloneVideo {
                         defaultOverview()
                     } else if presentation.detail.kind == .gallery {
                         GalleryViewingAction(detail: presentation.detail)

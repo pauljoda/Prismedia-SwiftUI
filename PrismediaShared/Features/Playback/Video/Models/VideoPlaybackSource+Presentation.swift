@@ -98,13 +98,7 @@ extension VideoPlaybackSource {
 
     private func resolutionBadge(_ stream: VideoPlaybackStream?) -> VideoPlaybackBadge? {
         guard let width = stream?.width, let height = stream?.height else { return nil }
-        let label =
-            width >= 3_800 || height >= 2_100
-            ? "4K"
-            : width >= 1_900 || height >= 1_050
-                ? "1080p"
-                : height >= 700 ? "720p" : "\(height)p"
-        return .init(label: label, tone: .neutral)
+        return .init(label: VideoPlaybackBadge.resolutionLabel(width: width, height: height), tone: .neutral)
     }
 
     private func codecBadge(_ stream: VideoPlaybackStream?) -> VideoPlaybackBadge? {

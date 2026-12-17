@@ -26,6 +26,12 @@ public enum TVAppCatalog {
             systemImage: "rectangle.stack",
             query: EntityListQuery(kind: .videoSeries, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
         ),
+        TVAppTab(
+            id: "videos",
+            title: "Videos",
+            systemImage: "film",
+            query: EntityListQuery(kind: .video, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
+        ),
         music,
         TVAppTab(
             id: "galleries",
@@ -44,7 +50,7 @@ public enum TVAppCatalog {
             title: "Search",
             systemImage: "magnifyingglass",
             query: EntityListQuery(
-                kinds: [.movie, .videoSeries, .gallery, .collection] + TVPlaybackCatalogPolicy.musicKinds,
+                kinds: [.movie, .video, .videoSeries, .gallery, .collection] + TVPlaybackCatalogPolicy.musicKinds,
                 sort: PrismediaContractCodes.EntityListSort.dateAdded,
                 sortDescending: true
             )

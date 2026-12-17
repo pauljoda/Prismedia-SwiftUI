@@ -36,9 +36,9 @@ struct EntityDetailPresentation {
 
     var isTelevisionContainer: Bool { detail.kind == .videoSeries || detail.kind == .videoSeason }
 
-    var usesCompactCover: Bool { usesReadingHeader || isTelevisionContainer || detail.kind == .movie }
+    var usesCompactCover: Bool { usesReadingHeader || isTelevisionContainer || detail.kind.isStandaloneVideo }
 
-    var movieDuration: Double? {
+    var videoDuration: Double? {
         let technical = (mediaDetail ?? detail).capability(EntityTechnicalCapability.self)
         guard let seconds = AudiobookDurationParser.seconds(from: technical?.duration) ?? mediaThumbnail?.durationSeconds,
             seconds.isFinite, seconds > 0
@@ -46,7 +46,7 @@ struct EntityDetailPresentation {
         return seconds
     }
 
-    var movieMetadata: String {
+    var videoMetadata: String {
         let dates = detail.capability(EntityItemsCapability<EntityDate>.self)?.items ?? []
         let release = dates.first { $0.type == .release }
             ?? dates.first { $0.type == .theatricalRelease || $0.type == .premiere }
@@ -54,7 +54,7 @@ struct EntityDetailPresentation {
             let prefix = (date.sortableValue ?? date.value).prefix(4)
             return prefix.count == 4 && Int(prefix) != nil ? String(prefix) : nil
         }
-        return [year, movieDuration.map(VideoPlaybackPresentation.clockTime)]
+        return [year, videoDuration.map(VideoPlaybackPresentation.clockTime)]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -69,7 +69,12 @@ struct EntityDetailPresentation {
         if detail.kind == .gallery {
             return sections(mainTitle: "Gallery", mainSystemImage: "photo.on.rectangle.angled")
         }
-        return sections(mainTitle: "Main", mainSystemImage: "square.text.square")
+        let tabs = sections(mainTitle: "Main", mainSystemImage: "square.text.square")
+        guard detail.kind == .video, detail.relationships.isEmpty, detail.childrenByKind.isEmpty,
+            EntityDetailReferencedContentPresentation(detail: detail) == nil else { return tabs }
+        // Lead with playable moments when the general information tab would be empty.
+        let available = tabs.filter { $0.id != .details }
+        return available.isEmpty ? tabs : available.filter { $0.id == .markers } + available.filter { $0.id != .markers }
     }
 
     func sections(
@@ -170,7 +175,7 @@ struct EntityDetailPresentation {
                 hasResolution = true
                 badges.append(
                     .init(
-                        label: Self.resolutionLabel(width: width, height: height),
+                        label: VideoPlaybackBadge.resolutionLabel(width: width, height: height),
                         systemImage: "rectangle.inset.filled",
                         tone: .neutral
                     )
@@ -248,7 +253,7 @@ struct EntityDetailPresentation {
     }
 
     var markers: [EntityMarker] {
-        detail.capability(EntityItemsCapability<EntityMarker>.self)?.items ?? []
+        EntityMarker.playbackMarkers(in: detail)
     }
 
     var subtitles: [EntitySubtitle] {
@@ -390,7 +395,8 @@ struct EntityDetailPresentation {
                     items.append(
                         .init(
                             label: "Resolution",
-                            value: "\(width) × \(height) (\(Self.resolutionLabel(width: width, height: height)))",
+                            value: height > width ? "\(width) × \(height)"
+                                : "\(width) × \(height) (\(VideoPlaybackBadge.resolutionLabel(width: width, height: height)))",
                             systemImage: "rectangle"
                         )
                     )
@@ -605,13 +611,6 @@ struct EntityDetailPresentation {
     private static func duration(_ seconds: Double) -> String {
         let total = Int(seconds.rounded())
         return String(format: "%d:%02d", total / 60, total % 60)
-    }
-
-    private static func resolutionLabel(width: Int, height: Int) -> String {
-        if width >= 3_800 || height >= 2_100 { return "4K" }
-        if width >= 1_900 || height >= 1_050 { return "1080p" }
-        if height >= 700 { return "720p" }
-        return "\(height)p"
     }
 
     private static func bitRate(_ bitsPerSecond: Int) -> String {

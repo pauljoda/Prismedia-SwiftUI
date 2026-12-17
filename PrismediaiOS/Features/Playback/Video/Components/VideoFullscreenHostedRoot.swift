@@ -22,6 +22,7 @@ struct VideoFullscreenHostedRoot: View {
     let onRestart: () -> Void
     let onRequestDismiss: () -> Void
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var usesRotatedLandscapeFallback = false
     @State private var isDismissing = false
 
@@ -64,27 +65,37 @@ struct VideoFullscreenHostedRoot: View {
         }.first
     }
 
+    private var followsDeviceOrientation: Bool {
+        horizontalSizeClass == .regular && verticalSizeClass == .regular
+    }
+
+    private var needsOrientationRequest: Bool {
+        !followsDeviceOrientation && liveController?.prefersLandscapeFullscreen == true
+    }
+
     var body: some View {
-        Group {
-            if liveController?.videoScalingMode == .fill {
-                playerGeometry
-                    .ignoresSafeArea()
-            } else {
-                // Fit keeps the video (and its chrome) inside the safe area
-                // so letterboxed content never sits under hardware cutouts.
-                playerGeometry
+        // Keep the hosted player (including its manual picture rotation) alive
+        // across scaling changes. Fit avoids cutouts and Fill uses the entire display.
+        playerGeometry
+            .ignoresSafeArea(edges: liveController?.videoScalingMode == .fill ? .all : [])
+            .background {
+                if needsOrientationRequest {
+                    // Re-evaluate the scene mask across a fold without replacing the video surface.
+                    VideoFullscreenOrientationRequest(
+                        usesRotatedFallback: $usesRotatedLandscapeFallback,
+                        controller: orientationController
+                    )
+                }
             }
-        }
-        .background(
-            VideoFullscreenOrientationRequest(
-                usesRotatedFallback: $usesRotatedLandscapeFallback,
-                controller: orientationController
-            )
-        )
-        .background(Color.black.ignoresSafeArea())
-        .statusBarHidden(true)
-        .persistentSystemOverlays(.hidden)
-        .suppressesMusicMiniPlayer()
+            .onChange(of: needsOrientationRequest) { _, requested in
+                // Restore both the app mask and the previous scene geometry when the
+                // cover display opens or the next video changes to portrait.
+                if !requested { orientationController.exitFullscreen() }
+            }
+            .background(Color.black.ignoresSafeArea())
+            .statusBarHidden(true)
+            .persistentSystemOverlays(.hidden)
+            .suppressesMusicMiniPlayer()
     }
 
     private var playerGeometry: some View {

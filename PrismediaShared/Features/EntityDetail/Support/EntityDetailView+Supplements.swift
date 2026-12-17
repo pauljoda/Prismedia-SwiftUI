@@ -148,7 +148,7 @@ extension EntityDetailView {
             return [
                 EntityDetailAction(
                     id: .play,
-                    title: (detail.kind == .videoEpisode || detail.kind == .movie)
+                    title: (detail.kind == .videoEpisode || detail.kind.isStandaloneVideo)
                         && (resolvedVideoTechnicalDetail ?? detail).capability(EntityConsumptionCapability.self)?.completedAt != nil
                         ? "Play Again" : "Play",
                     systemImage: "play.fill",
@@ -180,7 +180,7 @@ extension EntityDetailView {
         let source = PlayableVideoResolver.movieSource(in: detail, sourceThumbnail: link.sourceThumbnail)
         let media = source == nil ? detail : resolvedVideoTechnicalDetail
         if let saved = media?.capability(EntityConsumptionCapability.self) { return saved.resumableSeconds }
-        guard detail.kind == .movie, let thumbnail = source ?? link.sourceThumbnail,
+        guard detail.kind.isStandaloneVideo, let thumbnail = source ?? link.sourceThumbnail,
             thumbnail.id == (source?.id ?? detail.id), !thumbnail.isFinished,
             let seconds = thumbnail.resumeSeconds, seconds.isFinite
         else { return 0 }

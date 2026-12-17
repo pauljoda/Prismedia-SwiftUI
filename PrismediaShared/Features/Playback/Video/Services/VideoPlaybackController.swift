@@ -37,6 +37,15 @@ public final class VideoPlaybackController {
     public let player = AVPlayer()
     let pictureInPicture = VideoPictureInPictureCoordinator()
 
+    private(set) var markers: [EntityMarker] = []
+
+    /// Only the resolved video's own markers are valid seek targets. A parent
+    /// page can remain mounted while a series advances to a different episode.
+    func loadMarkers(from detail: EntityDetail) {
+        guard detail.id == videoID else { return }
+        markers = EntityMarker.playbackMarkers(in: detail)
+    }
+
     private let videoID: UUID
     private let service: any VideoPlaybackServicing
     private let preferredEngine: VideoPlaybackEngine
@@ -45,6 +54,18 @@ public final class VideoPlaybackController {
     private let displayCriteria: VideoDisplayCriteriaIntegration
     private let sidecarSubtitles: [EntitySubtitle]
     private let playbackReporter: VideoPlaybackReporter
+    private var displayMetadata: VideoPlaybackDisplayMetadata?
+    private var pictureSize: CGSize = .zero
+    @ObservationIgnored private var pictureSizeObservation: AnyCancellable?
+
+    /// Wait for a playable item before changing the phone window during presentation.
+    var prefersLandscapeFullscreen: Bool? {
+        guard isReadyToPlay else { return nil }
+        return VideoFullscreenOrientationPolicy.prefersLandscape(
+            picture: pictureSize, metadata: displayMetadata
+        )
+    }
+
     @ObservationIgnored private var statusObservation: AnyCancellable?
     @ObservationIgnored private var playbackFailureObservation: AnyCancellable?
     @ObservationIgnored private var playbackCompletionObservation: AnyCancellable?
@@ -605,6 +626,9 @@ public final class VideoPlaybackController {
             plan.audioStreams.first(where: \.isSelected).map {
                 "server-audio-\($0.index)"
             } ?? audioChoices.first?.id
+        pictureSizeObservation = nil
+        displayMetadata = plan.displayMetadata
+        pictureSize = .zero
         duration = plan.durationSeconds
         isReadyToPlay = false
         isVideoReadyForDisplay = false
@@ -698,6 +722,14 @@ public final class VideoPlaybackController {
                     } else if status == .failed, let item {
                         await self.recover(from: item.error)
                     }
+                }
+            }
+        pictureSizeObservation = item.publisher(for: \.presentationSize)
+            .sink { [weak self, weak item] size in
+                guard size.width > 0, size.height > 0 else { return }
+                Task { @MainActor in
+                    guard let self, let item, self.player.currentItem === item else { return }
+                    self.pictureSize = size
                 }
             }
         bufferObservation = item.publisher(for: \.loadedTimeRanges)

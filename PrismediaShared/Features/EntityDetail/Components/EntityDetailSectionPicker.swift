@@ -20,7 +20,7 @@ struct EntityDetailSectionPicker: View {
         Picker("Detail section", selection: $selection) {
             ForEach(sections) { section in
                 let title = sectionTitle(section)
-                let caption = shortTitles && section.id == .chapterMapping ? String(localized: "Mapping") : title
+                let caption = shortTitles ? compactTitle(section) : title
                 Label(caption, systemImage: section.systemImage)
                     .accessibilityLabel(title)
                     .tag(section.id)
@@ -38,11 +38,11 @@ struct EntityDetailSectionPicker: View {
             #if os(iOS)
                 ViewThatFits(in: .horizontal) {
                     sectionControl()
-                    if sections.contains(where: { $0.id == .chapterMapping }) {
+                    if sections.contains(where: { compactTitle($0) != sectionTitle($0) }) {
                         sectionControl(shortTitles: true)
                     }
                     ScrollView(.horizontal) {
-                        sectionControl().fixedSize(horizontal: true, vertical: false)
+                        sectionControl(shortTitles: true).fixedSize(horizontal: true, vertical: false)
                     }
                     .scrollIndicators(.hidden)
                 }
@@ -55,6 +55,16 @@ struct EntityDetailSectionPicker: View {
         .accessibilityIdentifier("entity-detail.section-picker")
         .onAppear { selectAvailableSection() }
         .onChange(of: sections.map(\.id)) { selectAvailableSection() }
+    }
+
+    /// Keep the section names visible on narrow displays. VoiceOver retains the full counts.
+    private func compactTitle(_ section: EntityDetailSection) -> String {
+        switch section.id {
+        case .chapterMapping: String(localized: "Mapping")
+        case .metadata: String(localized: "Info")
+        case .acquisition: String(localized: "Acquire")
+        default: section.title
+        }
     }
 
     private func sectionTitle(_ section: EntityDetailSection) -> String {

@@ -122,7 +122,7 @@ import SwiftUI
                         minimumColumnWidth: PrismediaLayout.televisionGridMinimumWidth
                     ),
                     loader: TVPlaybackCatalogLoader(client: client, playlistsOnly: isPlaylist),
-                    horizontalContentPadding: query.kind == .gallery || TVAppCatalog.musicSections.contains(tab)
+                    horizontalContentPadding: query.kind == .gallery || query.kind == .video || TVAppCatalog.musicSections.contains(tab)
                         ? PrismediaLayout.televisionContentInset : nil,
                     feedMediaDependencies: EntityMediaFeedDependencies(
                         detailLoader: dependencies.detailLoader,

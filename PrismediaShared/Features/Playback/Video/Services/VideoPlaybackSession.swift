@@ -67,6 +67,7 @@ final class VideoPlaybackSession {
             activeRestoreLink = restoreLink ?? ownerLink
             activeVideoDetail = videoDetail
             ownerIsVisible = true
+            activeController.loadMarkers(from: videoDetail)
             systemPlayback.activate(activeController, metadata: metadata)
             return activeController
         }
@@ -84,6 +85,7 @@ final class VideoPlaybackSession {
             preferredEngine: preferences.engine,
             vlcNetworkCachingSeconds: preferences.vlcNetworkCachingSeconds
         )
+        controller.loadMarkers(from: videoDetail)
         controller.pictureInPicture.onRestore = { [weak self] in
             guard let self, let restoreLink = self.activeRestoreLink else { return }
             self.onRestoreNavigation?(restoreLink)

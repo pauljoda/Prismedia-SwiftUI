@@ -54,7 +54,8 @@ struct VideoEntityPlaybackView: View {
     @State private var loadFailed = false
     #if os(tvOS)
         @State private var tvFullscreenPresentation: TVFullscreenPlaybackPresentation?
-        @State private var automaticMovieLaunchID: UUID?
+        @State private var automaticVideoLaunchID: UUID?
+        @FocusState private var focusedLaunchIndex: Int?
     #endif
     @State private var isAdvancingPlayback = false
     @State private var isFullscreenPresented = false
@@ -163,7 +164,7 @@ struct VideoEntityPlaybackView: View {
                 if let videoDetail {
                     let options = TVPlaybackOptions(resumeSeconds: initialResumeSeconds(in: videoDetail))
                     HStack(spacing: PrismediaSpacing.section) {
-                        ForEach(Array(options.actions.enumerated()), id: \.offset) { _, action in
+                        ForEach(Array(options.actions.enumerated()), id: \.offset) { index, action in
                             TVPlaybackLaunchButton(
                                 title: label(for: action, resumeSeconds: options.resumeSeconds),
                                 systemImage: systemImage(for: action),
@@ -171,6 +172,7 @@ struct VideoEntityPlaybackView: View {
                             ) {
                                 startTVPlayback(videoDetail, action: action)
                             }
+                            .focused($focusedLaunchIndex, equals: index)
                             .accessibilityIdentifier(identifier(for: action))
                         }
                         Spacer(minLength: 0)
@@ -178,6 +180,14 @@ struct VideoEntityPlaybackView: View {
                     .padding(.horizontal, tvLayout == .compact ? 0 : PrismediaLayout.televisionContentInset)
                     .padding(.vertical, tvLayout == .compact ? PrismediaSpacing.small : PrismediaSpacing.large)
                     .prismediaFocusSection()
+                    .defaultFocus($focusedLaunchIndex, detail.kind.isStandaloneVideo ? 0 : nil)
+                    .task(id: videoDetail.id) {
+                        // The actions resolve after the section tabs can already take focus.
+                        guard detail.kind.isStandaloneVideo, !presentsFullscreenOnTV else { return }
+                        await Task.yield()
+                        guard !Task.isCancelled else { return }
+                        focusedLaunchIndex = 0
+                    }
                 } else if loadFailed {
                     ContentUnavailableView("Video Unavailable", systemImage: "exclamationmark.triangle")
                 } else {
@@ -188,9 +198,9 @@ struct VideoEntityPlaybackView: View {
                 await resolveVideo()
                 guard !Task.isCancelled, presentsFullscreenOnTV, let videoDetail else { return }
                 // Dismissing a full-screen cover can make the same hero appear again.
-                if detail.kind == .movie {
-                    guard automaticMovieLaunchID != detail.id else { return }
-                    automaticMovieLaunchID = detail.id
+                if detail.kind.isStandaloneVideo {
+                    guard automaticVideoLaunchID != detail.id else { return }
+                    automaticVideoLaunchID = detail.id
                 }
                 let action = TVPlaybackOptions(
                     resumeSeconds: initialResumeSeconds(in: videoDetail)
@@ -212,7 +222,6 @@ struct VideoEntityPlaybackView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea()
             }
-            .accessibilityIdentifier("video-detail.playback-actions")
         }
 
         private func startTVPlayback(_ resolved: EntityDetail, action: TVPlaybackAction) {
@@ -271,7 +280,7 @@ struct VideoEntityPlaybackView: View {
         private func label(for action: TVPlaybackAction, resumeSeconds: Double) -> String {
             switch action {
             case .resume: "Resume \(playbackTimestamp(resumeSeconds))"
-            case .play: (detail.kind == .videoEpisode || detail.kind == .movie)
+            case .play: (detail.kind == .videoEpisode || detail.kind.isStandaloneVideo)
                 && videoDetail?.capability(EntityConsumptionCapability.self)?.completedAt != nil
                 ? "Play Again" : "Play"
             case .playFromBeginning: "Start Over"
@@ -437,6 +446,7 @@ struct VideoEntityPlaybackView: View {
                 service: playbackService,
                 sidecarSubtitles: subtitles
             )
+            controller.loadMarkers(from: resolved)
             Task {
                 await controller.load(resumeAt: resumeAt)
                 guard !Task.isCancelled, autoPlay else { return }

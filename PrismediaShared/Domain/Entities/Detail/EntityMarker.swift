@@ -6,6 +6,13 @@ public struct EntityMarker: Decodable, Hashable, Sendable {
     public let seconds: Double
     public let endSeconds: Double?
 
+    /// Keep the detail list, timeline and playback menu in the same chronological order.
+    static func playbackMarkers(in detail: EntityDetail) -> [Self] {
+        let items = detail.capability(EntityItemsCapability<Self>.self)?.items ?? []
+        return items.filter { $0.seconds.isFinite && $0.seconds >= 0 && $0.seconds < Double(Int.max) }
+            .sorted { $0.seconds < $1.seconds }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case id, title, seconds, endSeconds
     }

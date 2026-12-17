@@ -12,6 +12,7 @@ struct EntityDetailSectionPanel: View {
     let requestActivityService: (any RequestActivityServicing)?
     let transcriptSourceLoader: (any EntityTranscriptSourceLoading)?
     let chapterMapping: BookChapterMappingEditorPresentation?
+    let onPlayVideoAt: (@MainActor (Double) -> Void)?
     let onAcquisitionMutated: @MainActor () async -> Void
     let onEntityPruned: @MainActor () -> Void
     let onEnterReleaseDate: @MainActor @Sendable () -> Void
@@ -26,6 +27,7 @@ struct EntityDetailSectionPanel: View {
         requestActivityService: (any RequestActivityServicing)? = nil,
         transcriptSourceLoader: (any EntityTranscriptSourceLoading)? = nil,
         chapterMapping: BookChapterMappingEditorPresentation? = nil,
+        onPlayVideoAt: (@MainActor (Double) -> Void)? = nil,
         onAcquisitionMutated: @escaping @MainActor () async -> Void = {},
         onEntityPruned: @escaping @MainActor () -> Void = {},
         onEnterReleaseDate: @escaping @MainActor @Sendable () -> Void = {},
@@ -40,6 +42,7 @@ struct EntityDetailSectionPanel: View {
         self.requestActivityService = requestActivityService
         self.transcriptSourceLoader = transcriptSourceLoader
         self.chapterMapping = chapterMapping
+        self.onPlayVideoAt = onPlayVideoAt
         self.onAcquisitionMutated = onAcquisitionMutated
         self.onEntityPruned = onEntityPruned
         self.onEnterReleaseDate = onEnterReleaseDate
@@ -177,28 +180,39 @@ struct EntityDetailSectionPanel: View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
             ForEach(presentation.markers, id: \.id) { marker in
                 Button {
-                    videoPlaybackSession?.activeController?.seek(to: marker.seconds)
+                    if canSeekMarkers {
+                        videoPlaybackSession?.activeController?.seek(to: marker.seconds)
+                    } else {
+                        onPlayVideoAt?(marker.seconds)
+                    }
                 } label: {
                     Label {
                         HStack {
                             Text(marker.title)
                             Spacer()
-                            Text(clockTime(marker.seconds))
+                            Text(VideoPlaybackPresentation.clockTime(marker.seconds))
                                 .monospacedDigit()
+                            if onPlayVideoAt != nil {
+                                Image(systemName: "play.fill")
+                                    .font(.caption)
+                            }
                         }
                     } icon: {
                         Image(systemName: "bookmark.fill")
                             .foregroundStyle(artworkPrimaryAccent)
                     }
+                    .frame(maxWidth: .infinity, minHeight: PrismediaLayout.minimumHitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(artworkSecondaryText)
-                .disabled(!canSeekMarkers)
-                .accessibilityLabel("\(marker.title), \(clockTime(marker.seconds))")
+                .disabled(!canSeekMarkers && onPlayVideoAt == nil)
+                .accessibilityIdentifier("video-detail.marker.\(marker.id)")
+                .accessibilityLabel("\(marker.title), \(VideoPlaybackPresentation.clockTime(marker.seconds))")
                 .accessibilityHint(
                     canSeekMarkers
                         ? "Seeks the active video to this marker"
-                        : "Start video playback to seek to this marker"
+                        : (onPlayVideoAt != nil ? "Plays from this marker" : "Start video playback to seek to this marker")
                 )
             }
         }
@@ -219,7 +233,7 @@ struct EntityDetailSectionPanel: View {
             currentTime: ownedPlaybackController?.currentTime,
             onSeek: ownedPlaybackController.map { controller in
                 { seconds in controller.seek(to: seconds) }
-            }
+            } ?? onPlayVideoAt
         )
     }
 
@@ -244,11 +258,6 @@ struct EntityDetailSectionPanel: View {
             .font(.title3.bold())
             .foregroundStyle(PrismediaColor.textPrimary)
             .accessibilityAddTraits(.isHeader)
-    }
-
-    private func clockTime(_ seconds: Double) -> String {
-        let total = Int(seconds.rounded())
-        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     private var relationshipCardSpacing: CGFloat {

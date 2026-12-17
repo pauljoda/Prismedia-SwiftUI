@@ -18,8 +18,12 @@ import SwiftUI
         @State private var controlsVisible = true
         @State private var isScrubbing = false
         @State private var tabletopFold: CGRect?
+        @State private var bookFold: CGRect?
+        @State private var rotation = VideoPictureRotation()
+        @State private var chromeActivityGeneration = 0
+        @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         #if os(macOS)
-            @State private var chromeActivityGeneration = 0
             @FocusState private var hasKeyboardFocus: Bool
         #endif
 
@@ -29,11 +33,16 @@ import SwiftUI
             playerLayout
                 .contentShape(Rectangle())
                 .onTabletopFoldChange { tabletopFold = $0 }
+                .onBookFoldChange { bookFold = $0 }
+                .onChange(of: ObjectIdentifier(controller)) {
+                    rotation = VideoPictureRotation()
+                    showControls()
+                }
                 #if os(iOS)
                     .simultaneousGesture(fullscreenDismissGesture)
                 #endif
                 .task(id: autoHideTaskIdentity) { await scheduleAutoHide() }
-                .animation(.easeOut(duration: 0.18), value: controlsVisible)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: controlsVisible)
                 .accessibilityIdentifier("video-player.surface")
                 #if os(macOS)
                     .focusable(interactions: .edit)
@@ -73,7 +82,11 @@ import SwiftUI
                 }
             } else {
                 ZStack {
-                    videoStage(subtitleBottomInset: controlsVisible && showsExpandedChrome ? 16 : 0)
+                    videoStage(
+                        rotation: rotation,
+                        subtitleBottomInset: isExpanded && controlsVisible
+                            ? VideoPlayerControlMetrics.utilityHitSize * 1.5 : 0
+                    )
 
                     chrome
                         .opacity(controlsVisible || !isInteractive ? 1 : 0)
@@ -82,14 +95,15 @@ import SwiftUI
             }
         }
 
-        private func videoStage(subtitleBottomInset: CGFloat) -> some View {
+        private func videoStage(
+            rotation: VideoPictureRotation = VideoPictureRotation(),
+            subtitleBottomInset: CGFloat
+        ) -> some View {
             ZStack {
                 Color.black
-                VideoPlayerRenderSurface(controller: controller)
-                    .allowsHitTesting(false)
-
-                gestureLayer
-
+                VideoPicture(rotation: rotation) {
+                    VideoPlayerRenderSurface(controller: controller)
+                }
                 VideoSubtitlePlaybackOverlay(
                     assContents: controller.activeAssSubtitleContents,
                     content: controller.activeSubtitleContent,
@@ -97,6 +111,8 @@ import SwiftUI
                     player: controller.player,
                     additionalBottomInset: subtitleBottomInset
                 )
+                .allowsHitTesting(false)
+                gestureLayer
 
                 if isInteractive && (controller.isWaiting || controller.isAwaitingVideoFrame) {
                     VStack(spacing: PrismediaSpacing.medium) {
@@ -115,11 +131,7 @@ import SwiftUI
 
         /// Changes whenever the hide countdown should start over, including when a scrub ends.
         private var autoHideTaskIdentity: String {
-            #if os(macOS)
-                "\(ObjectIdentifier(controller))-\(controller.isPlaying)-\(isScrubbing)-\(chromeActivityGeneration)"
-            #else
-                "\(ObjectIdentifier(controller))-\(controller.isPlaying)-\(isScrubbing)"
-            #endif
+            "\(ObjectIdentifier(controller))-\(controller.isPlaying)-\(isScrubbing)-\(chromeActivityGeneration)-\(voiceOverEnabled)"
         }
 
         private var gestureLayer: some View {
@@ -133,7 +145,7 @@ import SwiftUI
         private var fullscreenDismissGesture: some Gesture {
             DragGesture(minimumDistance: 24)
                 .onEnded { value in
-                    guard isExpanded,
+                    guard isExpanded, !isScrubbing,
                         VideoPlayerGesturePolicy.shouldDismissFullscreen(translation: value.translation)
                     else { return }
                     onDismiss?()
@@ -149,31 +161,34 @@ import SwiftUI
                 )
                 .allowsHitTesting(false)
 
-                if isInteractive {
-                    transportControls
-                } else {
-                    VStack(spacing: PrismediaSpacing.medium) {
-                        ProgressView().tint(artworkPrimaryAccent)
-                        Text("Preparing video…")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.82))
-                    }
-                }
-
+                // Reserve the scrubber's entire hit region, including in short inline players.
                 VStack(spacing: 0) {
                     if showsExpandedChrome { expandedHeader }
-                    Spacer()
+                    Spacer(minLength: 0)
+                    if isInteractive {
+                        transportControls
+                    } else {
+                        VStack(spacing: PrismediaSpacing.medium) {
+                            ProgressView().tint(artworkPrimaryAccent)
+                            Text("Preparing video…")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(PrismediaColor.onMedia.opacity(0.82))
+                        }
+                    }
+                    Spacer(minLength: 0)
                     if isInteractive { bottomChrome }
                 }
-                .padding(showsExpandedChrome ? 20 : 10)
+                .padding(showsExpandedChrome ? PrismediaSpacing.extraLarge : PrismediaSpacing.small)
+                .padding(.leading, max(0, bookFold?.maxX ?? 0))
             }
         }
 
         private var transportControls: some View {
-            PrismediaGlassButtonGroup(spacing: showsExpandedChrome ? 34 : 22) {
+            PrismediaGlassButtonGroup(spacing: showsExpandedChrome ? PrismediaSpacing.section : PrismediaSpacing.large) {
                 transportButton(systemImage: "gobackward.10", size: showsExpandedChrome ? 44 : 36) {
                     controller.skip(by: -10)
                 }
+                .accessibilityLabel("Back 10 Seconds")
                 transportButton(
                     systemImage: controller.isPlaying || controller.isWaiting ? "pause.fill" : "play.fill",
                     size: showsExpandedChrome ? 62 : 50,
@@ -191,6 +206,7 @@ import SwiftUI
                 transportButton(systemImage: "goforward.10", size: showsExpandedChrome ? 44 : 36) {
                     controller.skip(by: 10)
                 }
+                .accessibilityLabel("Forward 10 Seconds")
             }
         }
 
@@ -200,56 +216,67 @@ import SwiftUI
             prominent: Bool = false,
             action: @escaping () -> Void
         ) -> some View {
-            Button(action: action) {
+            Button {
+                showControls()
+                action()
+            } label: {
                 Image(systemName: systemImage)
                     .font(.system(size: prominent ? size * 0.38 : size * 0.34, weight: .bold))
                     .frame(width: size, height: size)
-                    .contentShape(Circle())
+                    .glassEffect(
+                        prominent
+                            ? .regular.tint(artworkPrimaryAccent).interactive()
+                            : .regular.interactive(),
+                        in: .circle
+                    )
+                    .frame(
+                        minWidth: VideoPlayerControlMetrics.utilityHitSize,
+                        minHeight: VideoPlayerControlMetrics.utilityHitSize
+                    )
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .buttonBorderShape(.circle)
-            .glassEffect(
-                prominent
-                    ? .regular.tint(artworkPrimaryAccent).interactive()
-                    : .regular.interactive(),
-                in: .circle
-            )
         }
 
         private var expandedHeader: some View {
-            HStack(spacing: PrismediaSpacing.medium) {
+            HStack(spacing: PrismediaSpacing.small) {
+                if let onDismiss {
+                    utilityButton(systemImage: "xmark", accessibilityLabel: "Exit Full Screen", action: onDismiss)
+                }
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
-                    Text("NOW PLAYING")
-                        .font(.caption2.weight(.bold))
-                        .tracking(1.2)
-                        .foregroundStyle(artworkPrimaryAccent)
                     Text(title)
                         .font(.headline.weight(.semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(PrismediaColor.onMedia)
-                }
-                Spacer()
-                if let onDismiss {
-                    Button(action: onDismiss) {
-                        Image(systemName: "xmark")
-                            .font(.headline.bold())
-                            .frame(
-                                width: VideoPlayerControlMetrics.utilityVisualSize,
-                                height: VideoPlayerControlMetrics.utilityVisualSize
-                            )
+                        .lineLimit(2)
+                    if !badges.isEmpty {
+                        let labels = badges.map(\.label)
+                        let summary = labels.joined(separator: " · ")
+                        ViewThatFits(in: .horizontal) {
+                            Text(summary).fixedSize(horizontal: true, vertical: false)
+                            Text(labels.prefix(2).joined(separator: " · "))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(PrismediaColor.onMedia.opacity(0.76))
+                        .accessibilityLabel(summary)
                     }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel("Exit Full Screen")
+                }
+                .foregroundStyle(PrismediaColor.onMedia)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if isInteractive, !controller.markers.isEmpty {
+                    Menu {
+                        VideoMarkerChoices(controller: controller, onSelection: showControls)
+                    } label: {
+                        utilityIcon(systemImage: "bookmark")
+                    }
+                    .accessibilityLabel("Markers")
+                    .accessibilityIdentifier("video-player.markers")
                 }
             }
         }
 
         private var bottomChrome: some View {
-            VStack(spacing: PrismediaSpacing.extraSmall) {
-                if showsExpandedChrome, !badges.isEmpty {
-                    VideoStatusChips(badges: badges, overlaysVideo: true)
-                }
+            VStack(spacing: 0) {
                 VideoPlaybackTimeline(
                     controller: controller,
                     trickplayPlaylistPath: trickplayPlaylistPath,
@@ -259,35 +286,48 @@ import SwiftUI
                         if scrubbing { controlsVisible = true }
                     }
                 )
-                HStack {
-                    Text(VideoPlaybackPresentation.clockTime(controller.currentTime))
-                    Spacer()
-                    Text(
-                        "−\(VideoPlaybackPresentation.clockTime(max(0, controller.duration - controller.currentTime)))")
-                    playbackOptionsMenu
-                    #if os(iOS)
-                        if controller.renderer == .native {
-                            bottomChromeButton(
-                                systemImage: "pip.enter",
-                                accessibilityLabel: "Start Picture in Picture",
-                                action: controller.startPictureInPicture
+                HStack(spacing: PrismediaSpacing.extraSmall) {
+                    VideoPositionReadout(currentTime: controller.currentTime, duration: controller.duration)
+                    Spacer(minLength: 0)
+                    PrismediaGlassButtonGroup(spacing: PrismediaSpacing.extraSmall) {
+                        #if os(iOS)
+                            if controller.renderer == .native {
+                                utilityButton(
+                                    systemImage: "pip.enter",
+                                    accessibilityLabel: "Start Picture in Picture",
+                                    action: controller.startPictureInPicture
+                                )
+                            }
+                        #endif
+                        playbackOptionsMenu
+                        if isExpanded {
+                            utilityButton(systemImage: "rotate.right", accessibilityLabel: "Rotate Video") {
+                                rotation.turnClockwise()
+                                showControls()
+                            }
+                            .accessibilityValue("\(rotation.degrees)°")
+                            .accessibilityHint("Turns the picture clockwise by 90 degrees")
+                            .accessibilityIdentifier("video-player.rotate")
+                        }
+                        if !isExpanded || onDismiss == nil {
+                            utilityButton(
+                                systemImage: isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                                accessibilityLabel: isExpanded ? "Exit Full Screen" : "Enter Full Screen",
+                                action: onFullscreen
                             )
                         }
-                    #endif
-                    bottomChromeButton(
-                        systemImage: isExpanded
-                            ? "arrow.down.right.and.arrow.up.left"
-                            : "arrow.up.left.and.arrow.down.right",
-                        accessibilityLabel: isExpanded ? "Exit Full Screen" : "Enter Full Screen",
-                        action: onFullscreen
-                    )
+                    }
                 }
-                .font(.caption2.monospacedDigit().weight(.semibold))
             }
         }
 
         private var playbackOptionsMenu: some View {
             Menu {
+                if !showsExpandedChrome, !controller.markers.isEmpty {
+                    Menu("Markers", systemImage: "bookmark") {
+                        VideoMarkerChoices(controller: controller, onSelection: showControls)
+                    }
+                }
                 Menu("Video Size", systemImage: "rectangle.arrowtriangle.2.outward") {
                     ForEach(VideoScalingMode.allCases) { mode in
                         menuChoice(mode.label, selected: controller.videoScalingMode == mode) {
@@ -334,7 +374,7 @@ import SwiftUI
                     }
                 }
             } label: {
-                bottomChromeIcon(systemImage: "ellipsis")
+                utilityIcon(systemImage: "slider.horizontal.3")
             }
             .menuActionDismissBehavior(.enabled)
             .accessibilityLabel("Playback Options")
@@ -345,7 +385,10 @@ import SwiftUI
             selected: Bool,
             action: @escaping () -> Void
         ) -> some View {
-            Button(action: action) {
+            Button {
+                showControls()
+                action()
+            } label: {
                 if selected {
                     Label(title, systemImage: "checkmark")
                 } else {
@@ -354,17 +397,17 @@ import SwiftUI
             }
         }
 
-        private func bottomChromeButton(
+        private func utilityButton(
             systemImage: String,
             accessibilityLabel: String,
             action: @escaping () -> Void
         ) -> some View {
-            Button(action: action) { bottomChromeIcon(systemImage: systemImage) }
+            Button(action: action) { utilityIcon(systemImage: systemImage) }
                 .buttonStyle(.plain)
                 .accessibilityLabel(accessibilityLabel)
         }
 
-        private func bottomChromeIcon(systemImage: String) -> some View {
+        private func utilityIcon(systemImage: String) -> some View {
             Image(systemName: systemImage)
                 .font(.headline.bold())
                 .foregroundStyle(PrismediaColor.onMedia)
@@ -381,21 +424,21 @@ import SwiftUI
         }
 
         private func revealOrToggleChrome() {
-            guard isInteractive else { return }
-            controlsVisible.toggle()
-            #if os(macOS)
-                if controlsVisible {
-                    chromeActivityGeneration &+= 1
-                }
-            #else
-                if controlsVisible, controller.isPlaying {
-                    Task { await scheduleAutoHide() }
-                }
-            #endif
+            guard isInteractive, !voiceOverEnabled else { return }
+            if controlsVisible {
+                controlsVisible = false
+            } else {
+                showControls()
+            }
+        }
+
+        private func showControls() {
+            controlsVisible = true
+            chromeActivityGeneration &+= 1
         }
 
         private func scheduleAutoHide() async {
-            guard
+            guard !voiceOverEnabled,
                 VideoPlayerChromePolicy.shouldAutoHide(
                     isPlaying: controller.isPlaying,
                     optionsPresented: false,
