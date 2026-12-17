@@ -6,6 +6,9 @@ enum TVPlaybackCatalogPolicy {
     static let videoKinds: Set<EntityKind> = [.movie, .video, .videoEpisode, .videoSeason, .videoSeries]
     static let musicKinds: [EntityKind] = [.musicArtist, .audioLibrary, .audioTrack]
 
+    static let relatedKinds = videoKinds.sorted { $0.rawValue < $1.rawValue } + [.gallery] + musicKinds
+    static let profileKinds: Set<EntityKind> = [.person, .studio, .tag]
+
     static func accepts(_ item: EntityThumbnail) -> Bool {
         item.hasSourceMedia && (item.kind == .gallery || videoKinds.contains(item.kind) || musicKinds.contains(item.kind))
     }

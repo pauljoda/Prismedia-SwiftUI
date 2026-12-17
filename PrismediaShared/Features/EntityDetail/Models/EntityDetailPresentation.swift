@@ -36,6 +36,10 @@ struct EntityDetailPresentation {
 
     var isTelevisionContainer: Bool { detail.kind == .videoSeries || detail.kind == .videoSeason }
 
+    var isReferenceProfile: Bool {
+        EntityDetailReferencedContentPresentation(detail: detail) != nil
+    }
+
     var usesCompactCover: Bool { usesReadingHeader || isTelevisionContainer || detail.kind.isStandaloneVideo }
 
     var videoDuration: Double? {
@@ -69,9 +73,12 @@ struct EntityDetailPresentation {
         if detail.kind == .gallery {
             return sections(mainTitle: "Gallery", mainSystemImage: "photo.on.rectangle.angled")
         }
+        if isReferenceProfile {
+            let tabs = sections(mainTitle: "Library", mainSystemImage: "square.grid.2x2")
+            return tabs.count > 1 ? tabs : []
+        }
         let tabs = sections(mainTitle: "Main", mainSystemImage: "square.text.square")
-        guard detail.kind == .video, detail.relationships.isEmpty, detail.childrenByKind.isEmpty,
-            EntityDetailReferencedContentPresentation(detail: detail) == nil else { return tabs }
+        guard detail.kind == .video, detail.relationships.isEmpty, detail.childrenByKind.isEmpty else { return tabs }
         // Lead with playable moments when the general information tab would be empty.
         let available = tabs.filter { $0.id != .details }
         return available.isEmpty ? tabs : available.filter { $0.id == .markers } + available.filter { $0.id != .markers }

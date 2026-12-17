@@ -27,8 +27,9 @@ struct EntityDetailSectionContentView<Actions: View>: View {
                     horizontalPadding: horizontalPadding,
                     support: support
                 ) {
-                    // Gallery contents follow the picker even when no related entities have been tagged.
-                    if presentation.detail.kind != .gallery || !presentation.detail.relationships.isEmpty {
+                    // The embedded grid follows the picker directly when there are no outgoing links.
+                    let hasGrid = presentation.detail.kind == .gallery || presentation.isReferenceProfile
+                    if !hasGrid || !presentation.detail.relationships.isEmpty {
                         sectionPanel(section: .details)
                     }
                 }

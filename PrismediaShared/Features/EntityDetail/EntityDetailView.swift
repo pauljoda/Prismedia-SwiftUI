@@ -297,6 +297,9 @@ public struct EntityDetailView: View {
 
     var navigationTitle: String {
         #if os(iOS)
+            if let presentation = currentPresentation, presentation.isReferenceProfile {
+                return presentation.detail.kind.groupLabel
+            }
             if horizontalSizeClass == .compact, let presentation = currentPresentation, presentation.usesCompactCover {
                 if presentation.isTelevisionContainer { return EntityKind.videoSeries.groupLabel }
                 if presentation.detail.kind.isStandaloneVideo { return presentation.detail.kind.groupLabel }

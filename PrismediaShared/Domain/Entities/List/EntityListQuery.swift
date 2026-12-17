@@ -24,6 +24,8 @@ public struct EntityListQuery: Hashable, Sendable {
     public var wanted: Bool?
     public var acquisitionStatus: AcquisitionStatus?
     public var referencedBy: UUID?
+    /// Restrict profiles to those linked from available media of these kinds.
+    public var linkedSourceKinds: [EntityKind]?
     /// Only entities of this library, and galleries that hold something from it.
     public var libraryRootID: UUID?
     /// Limit to media of known duration up to this many seconds.
@@ -138,6 +140,9 @@ public struct EntityListQuery: Hashable, Sendable {
         if let wanted { items.append(URLQueryItem(name: "wanted", value: String(wanted))) }
         if let acquisitionStatus {
             items.append(URLQueryItem(name: "acquisitionStatus", value: acquisitionStatus.rawValue))
+        }
+        if let linkedSourceKinds, !linkedSourceKinds.isEmpty {
+            items.append(URLQueryItem(name: "linkedSourceKinds", value: linkedSourceKinds.map(\.rawValue).joined(separator: ",")))
         }
         if let referencedBy {
             items.append(

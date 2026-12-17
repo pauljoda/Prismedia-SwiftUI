@@ -230,7 +230,8 @@ extension EntityDetailView {
 
                     bottomMarker
                 }
-                .padding(.top, usesCoverLayout(presentation) ? PrismediaSpacing.extraLarge : PrismediaSpacing.section)
+                .padding(.top, presentation.isReferenceProfile ? PrismediaSpacing.large :
+                    (usesCoverLayout(presentation) ? PrismediaSpacing.extraLarge : PrismediaSpacing.section))
                 .padding(.bottom, PrismediaSpacing.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -340,6 +341,9 @@ extension EntityDetailView {
                         }
                     #endif
                     #if os(iOS)
+                        if presentation.isReferenceProfile {
+                            coverMetadata(presentation)
+                        }
                         if horizontalSizeClass == .regular, detail.kind.isStandaloneVideo {
                             VStack(alignment: .leading, spacing: PrismediaSpacing.extraLarge) {
                                 standaloneVideoActions(detail, presentation: presentation)

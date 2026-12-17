@@ -14,6 +14,8 @@ public final class PrismediaAppRouter {
 
     public private(set) var navigation: AppShellNavigation
     public private(set) var selectedTab: PrismediaTabSelection
+    /// Keep the active media filter when a fold rebuilds the detail stack.
+    var relatedMediaFilters: [UUID: EntityKind] = [:]
     public var searchText: String
     public var searchFilters: SearchHubFilterState
     public private(set) var rootNavigationRevision: Int
@@ -274,6 +276,7 @@ public final class PrismediaAppRouter {
         searchFilters = SearchHubFilterState()
         rootNavigationRevision = 0
         navigationPaths.removeAll()
+        relatedMediaFilters.removeAll()
         pagePaths.removeAll()
         wholeDisplayDepths.removeAll()
         onWillOpenEntity = nil

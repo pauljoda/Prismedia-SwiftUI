@@ -12,6 +12,29 @@ public enum TVAppCatalog {
         )
     }
 
+    static let search = TVAppTab(
+        id: "search",
+        title: "Search",
+        systemImage: "magnifyingglass",
+        query: EntityListQuery(
+            kinds: [.movie, .video, .videoSeries, .gallery, .collection] + TVPlaybackCatalogPolicy.musicKinds,
+            sort: PrismediaContractCodes.EntityListSort.dateAdded,
+            sortDescending: true
+        )
+    )
+
+    static let searchSections = [
+        TVAppTab(id: search.id, title: "Titles", systemImage: search.systemImage, query: search.query)
+    ] + ModeCatalog.browse.destinations.compactMap { destination -> TVAppTab? in
+        guard case .entityList(let list) = destination.content,
+            let kind = list.query.kind, TVPlaybackCatalogPolicy.profileKinds.contains(kind)
+        else { return nil }
+        return TVAppTab(
+            id: destination.id, title: destination.title, systemImage: destination.systemImage,
+            query: EntityListQuery(kind: kind, sort: PrismediaContractCodes.EntityListSort.title, sortDescending: false)
+        )
+    }
+
     public static let tabs = [
         TVAppTab(id: "home", title: "Home", systemImage: "house"),
         TVAppTab(
@@ -45,16 +68,7 @@ public enum TVAppCatalog {
             systemImage: "square.stack.3d.up",
             query: EntityListQuery(kind: .collection, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
         ),
-        TVAppTab(
-            id: "search",
-            title: "Search",
-            systemImage: "magnifyingglass",
-            query: EntityListQuery(
-                kinds: [.movie, .video, .videoSeries, .gallery, .collection] + TVPlaybackCatalogPolicy.musicKinds,
-                sort: PrismediaContractCodes.EntityListSort.dateAdded,
-                sortDescending: true
-            )
-        ),
+        search,
         TVAppTab(
             id: "account",
             title: "Settings",

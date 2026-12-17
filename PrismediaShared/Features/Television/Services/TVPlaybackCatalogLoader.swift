@@ -10,7 +10,12 @@ struct TVPlaybackCatalogLoader: EntityGridLoading {
         var query = query
         let kinds = query.kind.map { [$0] } ?? query.kinds
         if !kinds.contains(.collection) {
-            query.hasFile = true
+            if let kind = query.kind, TVPlaybackCatalogPolicy.profileKinds.contains(kind) {
+                query.hasFile = nil
+                query.linkedSourceKinds = TVPlaybackCatalogPolicy.relatedKinds
+            } else {
+                query.hasFile = true
+            }
             query.cursor = cursor
             return try await client.listEntities(query, limit: limit, search: search)
         }

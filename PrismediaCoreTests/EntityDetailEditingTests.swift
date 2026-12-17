@@ -299,16 +299,10 @@ final class EntityDetailEditingTests: XCTestCase {
         XCTAssertEqual(values["relationshipCode"], "tags")
     }
 
-    func testTaxonomyDetailsUseThePWAsReverseRelationshipMappings() throws {
-        let expectations = [
-            (kind: "tag", title: "Tagged Content", relationshipCode: "tags"),
-            (kind: "person", title: "Appearances", relationshipCode: "cast"),
-            (kind: "studio", title: "Content", relationshipCode: "studio"),
-        ]
-
-        for expectation in expectations {
+    func testTaxonomyDetailsIncludeAllRolesAndNarrowByMediaKind() throws {
+        for kind in [EntityKind.tag, .person, .studio] {
             let detail = try makeDetail(
-                kind: expectation.kind,
+                kind: kind.rawValue,
                 capabilities: "[]",
                 relationships: "[]",
                 credits: "[]"
@@ -317,9 +311,21 @@ final class EntityDetailEditingTests: XCTestCase {
                 EntityDetailReferencedContentPresentation(detail: detail)
             )
 
-            XCTAssertEqual(presentation.title, expectation.title)
-            XCTAssertEqual(presentation.query.referencedBy, detail.id)
-            XCTAssertEqual(presentation.query.relationshipCode, expectation.relationshipCode)
+            let filtered = presentation.query(for: .movie)
+            XCTAssertEqual(filtered.referencedBy, detail.id)
+            XCTAssertNil(filtered.relationshipCode)
+            XCTAssertEqual(filtered.kinds, [.movie])
+            #if os(tvOS)
+                XCTAssertEqual(presentation.query(for: nil).kinds, TVPlaybackCatalogPolicy.relatedKinds)
+                XCTAssertEqual(filtered.hasFile, true)
+                XCTAssertEqual(filtered.wanted, false)
+            #else
+                XCTAssertEqual(presentation.query(for: nil).kinds, [])
+            #endif
+            XCTAssertEqual(presentation.filters(from: [
+                EntityKindCount(kind: .movie, count: 3),
+                EntityKindCount(kind: .video, count: 0),
+            ]).map(\.kind), [.movie])
         }
     }
 

@@ -1,8 +1,10 @@
 #if os(tvOS)
     import SwiftUI
 
-    /// The remote moves up from the grid to the music sections before returning to the tab bar.
-    struct TVMusicLibraryView<Grid: View>: View {
+    /// The remote moves up from the grid to the section picker before returning to the tab bar.
+    struct TVSectionedLibraryView<Grid: View>: View {
+        let title: String
+        let sections: [TVAppTab]
         @Binding var section: TVAppTab
         @ViewBuilder let grid: (TVAppTab) -> Grid
         @State private var sectionFocus = TVTabFocusCoordinator()
@@ -10,8 +12,8 @@
 
         var body: some View {
             VStack(spacing: PrismediaSpacing.large) {
-                Picker("Music library", selection: $section) {
-                    ForEach(TVAppCatalog.musicSections) { item in
+                Picker(title, selection: $section) {
+                    ForEach(sections) { item in
                         Text(item.title).tag(item)
                     }
                 }
@@ -30,7 +32,7 @@
     #if DEBUG
         #Preview("Music library") {
             @Previewable @State var section = TVAppCatalog.musicSections[0]
-            TVMusicLibraryView(section: $section) { item in
+            TVSectionedLibraryView(title: "Music library", sections: TVAppCatalog.musicSections, section: $section) { item in
                 Text(item.title).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

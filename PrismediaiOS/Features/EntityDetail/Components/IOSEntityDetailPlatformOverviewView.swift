@@ -12,7 +12,7 @@
 
         var body: some View {
             if presentation.detail.kind.isStandaloneVideo || presentation.detail.kind == .gallery || presentation.usesBookCover
-                || (horizontalSizeClass == .compact && presentation.usesCompactCover)
+                || presentation.isReferenceProfile || (horizontalSizeClass == .compact && presentation.usesCompactCover)
             {
                 ZStack(alignment: .bottomLeading) {
                     if horizontalSizeClass == .regular, showsArtwork, let path = presentation.heroPath {
@@ -74,6 +74,7 @@
         }
 
         private var formatSymbol: String {
+            if presentation.isReferenceProfile { return presentation.systemImage }
             if presentation.detail.kind == .gallery { return "photo.on.rectangle.angled" }
             if presentation.detail.kind == .video { return "film" }
             if presentation.detail.kind == .movie { return "movieclapper" }
@@ -87,6 +88,7 @@
                 if presentation.detail.bookFormat == .audio { return "Audiobook" }
                 let format = presentation.detail.bookFormat == .pdf ? "PDF" : "EPUB"
                 return AudiobookPlaybackProjection(detail: presentation.detail) == nil ? format : "\(format) + Audio"
+            case .person, .studio, .tag: return presentation.detail.kind.displayLabel
             case .gallery: return "Gallery"
             case .video: return "Video"
             case .movie: return "Movie"
