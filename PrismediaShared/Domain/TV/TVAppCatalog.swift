@@ -1,6 +1,7 @@
 import Foundation
 
 public enum TVAppCatalog {
+    static let photos = TVAppTab(id: "photos", title: "Photos", systemImage: "photo.on.rectangle")
     static let music = TVAppTab(id: "music", title: "Music", systemImage: "music.note")
     static let musicSections: [TVAppTab] = ModeCatalog.audio.destinations.compactMap { destination in
         guard case .entityList(let list) = destination.content,
@@ -27,6 +28,7 @@ public enum TVAppCatalog {
             query: EntityListQuery(kind: .videoSeries, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
         ),
         music,
+        photos,
         TVAppTab(
             id: "collections",
             title: "Collections",

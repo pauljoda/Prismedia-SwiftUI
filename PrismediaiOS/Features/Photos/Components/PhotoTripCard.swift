@@ -22,7 +22,7 @@ struct PhotoTripCard: View {
                         .clipped()
                         .overlay(alignment: .topTrailing) { badge }
                     VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
-                        Text(trip.name).font(.headline).lineLimit(1)
+                        Text(trip.name).font(.headline).fixedSize(horizontal: false, vertical: true)
                         Text("\(PhotoDateText.days(trip.days)) · \(trip.count.formatted())")
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(PrismediaColor.textSecondary)

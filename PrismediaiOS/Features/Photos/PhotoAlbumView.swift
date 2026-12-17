@@ -3,6 +3,7 @@
 
     /// The photos of one album.
     struct PhotoAlbumView: View {
+        @Environment(\.dynamicTypeSize) private var textSize
         @Environment(\.dismiss) private var dismiss
         @Environment(PrismediaAppEnvironment.self) private var environment
         @State private var album: PhotoAlbum
@@ -16,17 +17,7 @@
 
         var body: some View {
             PhotoBrowser(photos: photos, scope: scope, remove: removal) {
-                PhotoHeading(title: album.title, facts: facts) {
-                    if album.canEdit {
-                        Menu("Album", systemImage: "ellipsis.circle") {
-                            PhotoAlbumMenuItems(album: album) { action = $0 }
-                        }
-                        .labelStyle(.iconOnly)
-                        .font(.title3)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .accessibilityIdentifier("photos.album-menu")
-                    }
-                }
+                heading
             }
             .navigationTitle(album.title)
             .photoAlbumActions($action, service: photos.service) { isDeleted in
@@ -42,9 +33,35 @@
             return scope
         }
 
+        private var heading: some View {
+            let layout = textSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: PrismediaSpacing.small))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 0))
+            return layout {
+                if !album.covers.isEmpty {
+                    PhotoAlbumMosaic(album: album)
+                        .containerRelativeFrame(.horizontal) { length, _ in length * 0.30 }
+                        .padding(.leading, PrismediaSpacing.large)
+                        .accessibilityHidden(true)
+                }
+                PhotoHeading(title: album.title, facts: facts) {
+                    if album.canEdit {
+                        Menu("Album", systemImage: "ellipsis.circle") {
+                            PhotoAlbumMenuItems(album: album) { action = $0 }
+                        }
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .frame(minWidth: PrismediaLayout.minimumHitTarget, minHeight: PrismediaLayout.minimumHitTarget)
+                        .accessibilityIdentifier("photos.album-menu")
+                    }
+                }
+            }
+            .padding(.vertical, PrismediaSpacing.medium)
+        }
+
         private var facts: [String] {
             [
-                album.photoCount.formatted(), album.location,
+                album.typeLabel, album.photoCountLabel, album.location,
                 album.lastBackupAt?.formatted(.relative(presentation: .named)),
             ].compactMap { $0 }
         }

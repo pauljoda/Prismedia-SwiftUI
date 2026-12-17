@@ -11,6 +11,8 @@
         @Environment(PrismediaAppEnvironment.self) private var environment
         @Environment(PrismediaAppRouter.self) private var router
         @Environment(PhotosPresenter.self) private var presenter
+        @State private var search: PhotoAlbumSearch
+        @ScaledMetric(relativeTo: .subheadline) private var cardWidth: CGFloat = 158
         @State private var albums: [PhotoAlbum]?
         /// Trips that have no album yet, newest first.
         @State private var trips: [PhotoTrip] = []
@@ -22,9 +24,20 @@
         @State private var newPhotoCount: Int?
         let photos: PhotosDependencies
 
+        init(photos: PhotosDependencies) {
+            self.photos = photos
+            _search = State(initialValue: photos.continuity.state(of: PhotosDestination.albums) ?? PhotoAlbumSearch())
+        }
+
         var body: some View {
             content
+                .carried(search, as: PhotosDestination.albums, in: photos)
+                .suppressesMusicMiniPlayerWhileSearching()
                 .prismediaScreenBackground()
+                .searchable(
+                    text: $search.query, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: "Find albums, trips or phones"
+                )
                 .navigationTitle("Albums")
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
@@ -52,24 +65,28 @@
         @ViewBuilder
         private var content: some View {
             if let albums {
+                let shown = search.albums(in: albums)
+                let suggested = search.trips(in: trips)
                 ScrollView {
                     VStack(alignment: .leading, spacing: PrismediaSpacing.section) {
                         if let errorMessage { Text(errorMessage).foregroundStyle(PrismediaColor.destructive) }
                         // The tab bar has no room for Review, which has a place of its own beside wider pages.
-                        if photos.isAdministrator, photos.isCompact { review }
-                        if !trips.isEmpty {
+                        if photos.isAdministrator, photos.isCompact, search.text.isEmpty { review }
+                        if !suggested.isEmpty {
                             PhotoTripShelf(
-                                trips: trips, open: { router.open(page: PhotosRoute.trip($0)) }, makeAlbum: name,
+                                trips: suggested, open: { router.open(page: PhotosRoute.trip($0)) }, makeAlbum: name,
                                 dismiss: dismiss, rename: rename)
                         }
-                        section("Albums", albums.filter { $0.kind == .album })
-                        section("Smart Albums", albums.filter { $0.kind == .smart })
-                        devices(albums.filter { $0.kind == .device })
+                        section("Albums", shown.filter { $0.kind == .album })
+                        section("Smart Albums", shown.filter { $0.kind == .smart })
+                        devices(shown.filter { $0.kind == .device })
                     }
                     .padding(.vertical, PrismediaSpacing.medium)
                 }
                 .overlay {
-                    if albums.isEmpty, trips.isEmpty {
+                    if !search.text.isEmpty, shown.isEmpty, suggested.isEmpty {
+                        ContentUnavailableView.search(text: search.text)
+                    } else if albums.isEmpty, trips.isEmpty {
                         ContentUnavailableView("No Albums", systemImage: "rectangle.stack")
                     }
                 }
@@ -123,13 +140,28 @@
             .accessibilityIdentifier("photos.albums.review")
         }
 
+        private func heading(_ title: LocalizedStringKey, count: Int) -> some View {
+            HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.small) {
+                Text(title).font(.title3.weight(.semibold))
+                Text(count, format: .number)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(PrismediaColor.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+        }
+
         @ViewBuilder
         private func section(_ title: LocalizedStringKey, _ albums: [PhotoAlbum]) -> some View {
             if !albums.isEmpty {
                 VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-                    Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    heading(title, count: albums.count)
                     LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 158, maximum: 280), spacing: PrismediaSpacing.large)],
+                        columns: [
+                            GridItem(
+                                .adaptive(minimum: cardWidth), spacing: PrismediaSpacing.large,
+                                alignment: .topLeading)
+                        ],
                         spacing: PrismediaSpacing.extraLarge
                     ) {
                         ForEach(albums) { album in
@@ -139,6 +171,7 @@
                                 PhotoAlbumCard(album: album)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier("photos.album.\(album.id.uuidString)")
                             .contextMenu { if album.canEdit { PhotoAlbumMenuItems(album: album) { action = $0 } } }
                         }
                     }
@@ -151,7 +184,7 @@
         private func devices(_ devices: [PhotoAlbum]) -> some View {
             if !devices.isEmpty {
                 VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-                    Text("Phones").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    heading("Phones", count: devices.count)
                     ForEach(devices) { device in
                         Button {
                             open(device)

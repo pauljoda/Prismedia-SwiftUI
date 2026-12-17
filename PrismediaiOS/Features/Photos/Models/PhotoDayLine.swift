@@ -3,7 +3,7 @@ import CoreGraphics
 /// Days with only a few photos beside each other, as tall as it takes to end at the right edge.
 struct PhotoDayLine {
     /// How much taller than wanted a line may become before it rather ends early.
-    private static let growth: CGFloat = 1.4
+    static let growth: CGFloat = 1.4
 
     let options: PhotoDaysLayout.Options
     var days: [PhotoDay] = []
@@ -15,15 +15,19 @@ struct PhotoDayLine {
     /// Whether the line lands closer to the wanted height if another day starts the next one.
     func isBetter(without day: PhotoDay) -> Bool {
         guard !days.isEmpty else { return false }
+        // Portrait photos can shrink more than their headings. If the headings alone cannot fit,
+        // adding this day would collapse every photo in the line to a single point.
+        if CGFloat(days.count + 1) * least + CGFloat(days.count) * options.sectionGap > options.width {
+            return true
+        }
         let height = fillingHeight(of: days + [day])
         return height < options.rowHeight
             && fillingHeight(of: days) - options.rowHeight < options.rowHeight - height
     }
 
-    /// - Parameter growing: Whether the line may become taller to end at the right edge, unlike the last one.
-    func sections(top: CGFloat, growing: Bool) -> [PhotoSection] {
+    func sections(top: CGFloat) -> [PhotoSection] {
         let filling = fillingHeight(of: days)
-        let isFull = filling <= options.rowHeight * (growing ? Self.growth : 1)
+        let isFull = filling <= options.rowHeight * Self.growth
         let exact = isFull ? filling : options.rowHeight
         let height = max(1, exact.rounded())
         var left: CGFloat = 0

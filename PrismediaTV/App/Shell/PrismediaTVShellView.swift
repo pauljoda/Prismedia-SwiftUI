@@ -67,7 +67,13 @@ import SwiftUI
 
         @ViewBuilder
         private func tabNavigationContent(_ tab: TVAppTab) -> some View {
-            if tab.id == "account" {
+            if tab == TVAppCatalog.photos {
+                NavigationStack {
+                    TVPhotosView(service: PhotosService(client: client), dependencies: detailDependencies)
+                        .ignoresSafeArea(.container, edges: .horizontal)
+                }
+                .id(environment.allowsNsfwContent)
+            } else if tab.id == "account" {
                 NavigationStack(path: $settingsPath) {
                     tabContent(tab)
                         .ignoresSafeArea(.container, edges: .horizontal)

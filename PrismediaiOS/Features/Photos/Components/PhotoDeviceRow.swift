@@ -13,7 +13,7 @@ struct PhotoDeviceRow: View {
             VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
                 Text(device.title).font(.subheadline.weight(.semibold))
                 if let location = device.location {
-                    Text(location).font(.footnote).foregroundStyle(PrismediaColor.textSecondary).lineLimit(1)
+                    Text(location).font(.footnote).foregroundStyle(PrismediaColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: PrismediaSpacing.small)

@@ -4,6 +4,7 @@
     /// Adds photos to an album, or to a new one.
     struct PhotoAlbumPicker: View {
         @Environment(\.dismiss) private var dismiss
+        @State private var search = PhotoAlbumSearch()
         @State private var albums: [PhotoAlbum]?
         @State private var isNaming = false
         @State private var isSaving = false
@@ -17,7 +18,11 @@
                 List {
                     Button("New Album", systemImage: "plus") { isNaming = true }
                         .accessibilityIdentifier("photos.album-picker.new")
-                    ForEach(albums ?? []) { album in
+                    let shown = search.albums(in: albums ?? [])
+                    if shown.isEmpty, albums != nil, !search.text.isEmpty {
+                        Text("No matching albums").foregroundStyle(PrismediaColor.textSecondary)
+                    }
+                    ForEach(shown) { album in
                         Button {
                             add(to: album)
                         } label: {
@@ -26,7 +31,7 @@
                                     .clipShape(.rect(cornerRadius: PrismediaRadius.badge))
                                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
                                     Text(album.title).foregroundStyle(PrismediaColor.textPrimary)
-                                    Text(album.photoCount, format: .number)
+                                    Text(album.photoCountLabel)
                                         .font(.footnote.monospacedDigit())
                                         .foregroundStyle(PrismediaColor.textSecondary)
                                 }
@@ -40,6 +45,7 @@
                 .disabled(isSaving)
                 .overlay { status }
                 .navigationTitle("Add to Album")
+                .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find an Album")
                 .prismediaInlineNavigationTitle()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -50,7 +56,7 @@
             .presentationDetents([.medium, .large])
             .presentationBackground(PrismediaColor.groupedContentBackground)
             .task { await load() }
-            .photoName("New Album", isPresented: $isNaming) { name in
+            .photoName("New Album", suggestion: search.text, isPresented: $isNaming) { name in
                 let album = try await service.createAlbum(named: name)
                 try await service.addPhotos(selected.map(\.id), to: album)
                 onAdd()

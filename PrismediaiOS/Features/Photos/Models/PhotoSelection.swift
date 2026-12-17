@@ -38,9 +38,13 @@ final class PhotoSelection {
         photoID.map { picks[$0] != nil } ?? false
     }
 
+    func count(on day: PhotoDay) -> Int {
+        picks.values.count { $0.day == day.date }
+    }
+
     /// Whether every photo of a day is picked.
     func contains(_ day: PhotoDay) -> Bool {
-        picks.count >= day.shapes.count && picks.values.count { $0.day == day.date } == day.shapes.count
+        picks.count >= day.shapes.count && count(on: day) == day.shapes.count
     }
 
     func set(_ isSelected: Bool, _ photos: some Sequence<EntityThumbnail>, on day: LocalDay?) {

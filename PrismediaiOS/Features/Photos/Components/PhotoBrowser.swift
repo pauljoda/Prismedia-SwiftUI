@@ -8,12 +8,17 @@
             let width: CGFloat
             let density: PhotoDensity
             let arrangement: PhotoArrangement
+            let headingHeight: CGFloat
+            let minimumDayWidth: CGFloat
         }
 
         @Environment(PrismediaAppEnvironment.self) private var environment
         @Environment(PhotosPresenter.self) private var presenter
         @AppStorage("photos.arrangement") private var arrangement = PhotoArrangement.days
         @AppStorage("photos.density") private var density = PhotoDensity.initial
+        @ScaledMetric(relativeTo: .headline) private var dayHeadingHeight: CGFloat = 44
+        @ScaledMetric(relativeTo: .headline) private var monthHeadingHeight: CGFloat = 60
+        @ScaledMetric(relativeTo: .headline) private var minimumDayWidth: CGFloat = 192
         @State private var visit: PhotoBrowserVisit
         @State private var grid = PhotoGrid()
         @State private var libraries: [PhotoLibrary] = []
@@ -99,7 +104,10 @@
 
         private var layoutRequest: LayoutRequest {
             LayoutRequest(
-                revision: store.revision, width: gridWidth, density: density, arrangement: arrangement)
+                revision: store.revision, width: gridWidth, density: density, arrangement: arrangement,
+                headingHeight: arrangement == .months
+                    ? monthHeadingHeight : max(PrismediaLayout.minimumHitTarget, dayHeadingHeight),
+                minimumDayWidth: minimumDayWidth)
         }
 
         private var isWide: Bool { width >= PhotoGrid.wideWidth }
@@ -243,12 +251,14 @@
         }
 
         private var scrubber: some View {
-            PhotoScrubber(grid: grid, isScrolling: isScrolling, isWide: isWide) { offset in
-                restored = nil
-                if offset > 0 { scroll.scrollTo(y: headerHeight + offset) } else { scroll.scrollTo(edge: .top) }
-            }
-            .frame(width: 200)
-            .padding(.vertical, PrismediaSpacing.small)
+            PhotoScrubber(grid: grid, isScrolling: isScrolling, isWide: isWide, scroll: jump)
+                .frame(width: 200)
+                .padding(.vertical, PrismediaSpacing.small)
+        }
+
+        private func jump(_ offset: CGFloat) {
+            restored = nil
+            if offset > 0 { scroll.scrollTo(y: headerHeight + offset) } else { scroll.scrollTo(edge: .top) }
         }
 
         @ViewBuilder
@@ -284,6 +294,9 @@
                     .fixedSize()
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
+                    if grid.marks.count > 1 {
+                        PhotoMonthMenu(marks: grid.marks, jump: jump)
+                    }
                     if arrangement == .days, store.timeline.total > 0 {
                         Button("Select", systemImage: "checkmark.circle") { selection.begin() }
                             .accessibilityIdentifier("photos.select")
@@ -301,7 +314,7 @@
             guard gridWidth > 0, store.phase == .ready else { return }
             let offset = grid.layOut(
                 store.timeline, width: gridWidth, isWide: isWide, density: density, arrangement: arrangement,
-                keeping: pinchedAt)
+                headingHeight: layoutRequest.headingHeight, minimumDayWidth: minimumDayWidth, keeping: pinchedAt)
             pinchedAt = 0
             if let day = visit.pendingDay {
                 visit.pendingDay = nil
@@ -370,8 +383,19 @@
 
         private func toggle(_ day: PhotoDay) {
             Task {
-                guard let photos = try? await store.readPhotos(at: day.positions) else { return }
-                selection.set(!selection.contains(day), photos, on: day.date)
+                let revision = store.revision
+                let filters = request.filters
+                let shouldSelect = !selection.contains(day)
+                selection.begin()
+                do {
+                    let photos = try await store.readPhotos(at: day.positions)
+                    guard selection.isActive, store.revision == revision, request.filters == filters,
+                        photos.count == day.shapes.count
+                    else { return }
+                    selection.set(shouldSelect, photos, on: day.date)
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
             }
         }
 

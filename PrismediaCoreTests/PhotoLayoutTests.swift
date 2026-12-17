@@ -27,6 +27,32 @@ final class PhotoLayoutTests: XCTestCase {
         XCTAssertEqual(layout.height, layout.sections[1].top + 230)
     }
 
+    func testShortFinalRowsFillTheDayAndKeepTapPositions() throws {
+        let days = [
+            PhotoDay(date: LocalDay("2026-12-12"), start: 0, shapes: [100, 100, 100, 100, 100]),
+            PhotoDay(date: nil, start: 5, shapes: [160, 160, 160, 160]),
+        ]
+        let layout = PhotoDaysLayout(days, options: options)
+        XCTAssertEqual(layout.sections[0].rows.map(\.positions), [0..<5])
+        XCTAssertEqual(layout.sections[1].rows.map(\.positions), [5..<7, 7..<9])
+        for section in layout.sections {
+            for row in section.rows {
+                let last = try XCTUnwrap(layout.frames(of: row, in: section).last)
+                XCTAssertEqual(last.left + last.width, options.width)
+                let point = CGPoint(x: options.width - 1, y: section.top + row.top + 1)
+                XCTAssertEqual(layout.photo(at: point), row.positions.last)
+            }
+        }
+    }
+
+    func testMixedPortraitsAndPanoramaCanBorrowFromTheEarlierRow() {
+        let options = PhotoDaysLayout.Options(width: 402, rowHeight: 150, gap: 2, headingHeight: 44, sectionGap: 16)
+        let day = PhotoDay(date: nil, start: 7, shapes: [100, 75, 75, 133, 46, 75, 178])
+        let rows = PhotoDaysLayout([day], options: options).sections[0].rows
+        XCTAssertTrue(rows.allSatisfy(\.isFull))
+        XCTAssertEqual(rows.flatMap { Array($0.positions) }, Array(day.positions))
+    }
+
     func testAPhotoWiderThanThePageGetsItsOwnRow() {
         let layout = PhotoDaysLayout([PhotoDay(date: nil, start: 0, shapes: [600, 600, 100])], options: options)
         XCTAssertEqual(layout.sections[0].rows.map(\.positions), [0..<1, 1..<2, 2..<3])
@@ -54,6 +80,21 @@ final class PhotoLayoutTests: XCTestCase {
         XCTAssertEqual(layout.photos(from: lines[1][0].top, to: lines[1][0].bottom), 4..<9)
         let second = lines[1][1]
         XCTAssertEqual(layout.photo(at: CGPoint(x: second.left + 1, y: second.top + 31)), second.day.start)
+    }
+
+    func testPortraitDaysBreakBeforeTheirHeadingsOverflow() {
+        var wide = options
+        wide.width = 550
+        wide.rowHeight = 150
+        wide.sharedDayWidth = 192
+        let days = (0..<3).map { PhotoDay(date: nil, start: $0, shapes: [75]) }
+        let layout = PhotoDaysLayout(days, options: wide)
+        XCTAssertEqual(layout.sections[0].top, layout.sections[1].top)
+        XCTAssertGreaterThan(layout.sections[2].top, layout.sections[1].bottom)
+        for section in layout.sections {
+            XCTAssertLessThanOrEqual(section.left + section.width, wide.width)
+            XCTAssertGreaterThanOrEqual(section.rows[0].height, wide.rowHeight)
+        }
     }
 
     func testFindsThePhotosOfAStretchAndOfAPoint() {

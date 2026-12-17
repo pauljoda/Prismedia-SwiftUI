@@ -12,16 +12,26 @@ struct PhotoMonthCalendar: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
                 HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.small) {
-                    Text(PhotoDateText.month(block.month.month)).font(.headline)
+                    ViewThatFits(in: .horizontal) {
+                        Text(PhotoDateText.month(block.month.month))
+                        Text(PhotoDateText.month(block.month.month, isShort: true))
+                            .minimumScaleFactor(0.65)
+                    }
+                    .font(.headline)
+                    .lineLimit(1)
+                    .accessibilityLabel(PhotoDateText.month(block.month.month))
                     Text(block.month.count, format: .number)
                         .font(.footnote.monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .layoutPriority(1)
                         .foregroundStyle(PrismediaColor.textSecondary)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 HStack(spacing: options.cellGap) {
                     ForEach(Array(weekdays.enumerated()), id: \.offset) { _, name in
-                        Text(name).frame(width: block.cell)
+                        Text(name).lineLimit(1).minimumScaleFactor(0.5).frame(width: block.cell)
                     }
                 }
                 .font(.caption2)
@@ -76,7 +86,10 @@ struct PhotoMonthCalendar: View {
     private func label(_ number: Int) -> some View {
         Text(number, format: .number)
             .font(.caption2.monospacedDigit().weight(.medium))
-            .padding(5)
+            .lineLimit(1)
+            .minimumScaleFactor(0.35)
+            .padding(min(PrismediaSpacing.extraSmall, block.cell / 10))
+            .frame(width: block.cell, height: block.cell, alignment: .topLeading)
     }
 
     /// Short weekday names, starting with the first day of the week where the person is.

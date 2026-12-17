@@ -4,6 +4,22 @@ import XCTest
 @testable import PrismediaCore
 
 final class PhotosServiceTests: XCTestCase {
+    @MainActor
+    func testAlbumSearchMatchesAllTermsAcrossTitleAndLocation() {
+        let search = PhotoAlbumSearch()
+        let coast = PhotoAlbum(id: UUID(), title: "Pacific Coast", kind: .album, photoCount: 4)
+        let phone = PhotoAlbum(id: UUID(), title: "Travel Camera", kind: .device, location: "Pacific", photoCount: 3)
+        let albums = [coast, phone]
+        search.query = "  coast  PACIFIC "
+        XCTAssertEqual(search.albums(in: albums), [coast])
+        search.query = "Pacific travel"
+        XCTAssertEqual(search.albums(in: albums), [phone])
+        search.query = "Camera Coast"
+        XCTAssertTrue(search.albums(in: albums).isEmpty)
+        search.query = " "
+        XCTAssertEqual(search.albums(in: albums), albums)
+    }
+
     func testTimelineKeepsPositionsAndReadsDaysWithoutATimeZone() async throws {
         let (service, loader) = service([
             .json(#"{"days":[{"date":"2026-01-31","shapes":[133,75]},{"date":null,"shapes":[100]}],"totalCount":3}"#)

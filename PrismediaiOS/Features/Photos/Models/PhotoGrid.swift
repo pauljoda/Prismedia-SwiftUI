@@ -7,8 +7,6 @@ import Observation
 final class PhotoGrid {
     /// Width from which photos get more space around them and months stand side by side.
     nonisolated static let wideWidth: CGFloat = 600
-    /// Room for a short date and the mark that selects its day.
-    private static let sharedDayWidth: CGFloat = 150
 
     private(set) var arrangement = PhotoArrangement.days
     private(set) var days = PhotoDaysLayout(
@@ -33,7 +31,7 @@ final class PhotoGrid {
     /// - Returns: How far down the page now has to be.
     func layOut(
         _ timeline: PhotoTimeline, width: CGFloat, isWide: Bool, density: PhotoDensity, arrangement: PhotoArrangement,
-        keeping point: CGFloat = 0
+        headingHeight: CGFloat, minimumDayWidth: CGFloat, keeping point: CGFloat = 0
     ) -> CGFloat {
         let anchor = anchor(at: offset + point)
         self.arrangement = arrangement
@@ -45,9 +43,9 @@ final class PhotoGrid {
                     width: width,
                     rowHeight: density.rowHeight(width: width),
                     gap: isWide ? 4 : 2,
-                    headingHeight: 36,
+                    headingHeight: headingHeight,
                     sectionGap: isWide ? 24 : 16,
-                    sharedDayWidth: isWide ? Self.sharedDayWidth : nil))
+                    sharedDayWidth: isWide && width >= minimumDayWidth * 2 ? minimumDayWidth : nil))
             marks = days.marks
         case .months:
             months = PhotoMonthsLayout(
@@ -57,7 +55,7 @@ final class PhotoGrid {
                     columns: max(1, Int(width / 420)),
                     gap: 28,
                     cellGap: 3,
-                    headingHeight: 60,
+                    headingHeight: headingHeight,
                     firstWeekday: Calendar.current.firstWeekday))
             marks = months.marks
         }

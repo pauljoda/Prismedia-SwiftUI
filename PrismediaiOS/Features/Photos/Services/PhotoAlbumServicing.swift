@@ -1,10 +1,7 @@
 import Foundation
 
 /// Albums and the trips that could become one.
-protocol PhotoAlbumServicing: Sendable {
-    /// Every album the person may open, by title.
-    func albums() async throws -> [PhotoAlbum]
-    func album(_ id: UUID) async throws -> PhotoAlbum
+protocol PhotoAlbumServicing: PhotoAlbumLoading {
     /// Applies the rules of a smart album again and returns whether that changed which photos it holds.
     func refreshAlbum(_ id: UUID) async throws -> Bool
     func createAlbum(named title: String) async throws -> UUID

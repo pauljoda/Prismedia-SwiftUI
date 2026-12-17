@@ -26,26 +26,26 @@ struct PhotoDaysLayout: Hashable, Sendable {
         var top: CGFloat { sections.last.map { $0.bottom + options.sectionGap } ?? 0 }
         var line = PhotoDayLine(options)
 
-        func closeLine(growing: Bool) {
-            sections += line.sections(top: top, growing: growing)
+        func closeLine() {
+            sections += line.sections(top: top)
             line.days = []
         }
 
         for day in days {
             let rows = Self.rows(of: day, options)
             if options.sharedDayWidth != nil, rows.count == 1, !rows[0].isFull {
-                if line.isBetter(without: day) { closeLine(growing: true) }
+                if line.isBetter(without: day) { closeLine() }
                 line.days.append(day)
-                if line.isFilled { closeLine(growing: true) }
+                if line.isFilled { closeLine() }
             } else {
-                closeLine(growing: false)
+                closeLine()
                 sections.append(
                     PhotoSection(
                         day: day, top: top, left: 0, width: options.width,
                         height: rows.last?.bottom ?? options.headingHeight, rows: rows))
             }
         }
-        closeLine(growing: false)
+        closeLine()
         self.sections = sections
         height = sections.last?.bottom ?? 0
     }
@@ -88,8 +88,66 @@ struct PhotoDaysLayout: Hashable, Sendable {
                 shapes = shape
             }
         }
-        if first < day.shapes.count { close(at: day.shapes.count, height: options.rowHeight, isFull: false) }
+        guard first < day.shapes.count else { return rows }
+
+        // Fill a nearly complete row. Shared days get the same opportunity together in PhotoDayLine.
+        let end = day.shapes.count
+        let fill = (options.width - options.gap * CGFloat(end - first - 1)) / shapes
+        if fill <= options.rowHeight * PhotoDayLine.growth, !rows.isEmpty || options.sharedDayWidth == nil {
+            close(at: end, height: fill, isFull: true)
+        } else if let previous = rows.last,
+            let tail = balancedTail(of: day, startingAt: previous, options)
+        {
+            rows.removeLast()
+            rows.append(contentsOf: tail)
+        } else if rows.count >= 2,
+            let tail = balancedTail(of: day, startingAt: rows[rows.count - 2], options)
+        {
+            // A portrait next to a panorama can leave no valid split in the last two rows.
+            // Borrow from one more row without rescanning the rest of a long day.
+            rows.removeLast(2)
+            rows.append(contentsOf: tail)
+        } else {
+            close(at: end, height: options.rowHeight, isFull: false)
+        }
         return rows
+    }
+
+    /// Fit a short trailing group as one or two complete rows without changing order or cropping panoramas.
+    private static func balancedTail(of day: PhotoDay, startingAt row: PhotoRow, _ options: Options) -> [PhotoRow]? {
+        guard row.positions.count > 1 else { return nil }
+        let start = row.positions.lowerBound
+        let shapes = day.shapes[(start - day.start)...]
+        let total = CGFloat(shapes.reduce(0, +)) / 100
+        let target = options.rowHeight
+        func height(_ count: Int, _ shape: CGFloat) -> CGFloat {
+            (options.width - options.gap * CGFloat(count - 1)) / shape
+        }
+        // Allow a little more compression than expansion, in line with justified rows elsewhere.
+        let permitted = (target * 0.65)...(target * PhotoDayLine.growth)
+        let single = height(shapes.count, total)
+        if permitted.contains(single) {
+            return [PhotoRow(top: row.top, height: single.rounded(), positions: start..<day.positions.upperBound, isFull: true)]
+        }
+        var left: CGFloat = 0
+        var best: [PhotoRow]?
+        var error = CGFloat.infinity
+        for (index, shape) in shapes.dropLast().enumerated() {
+            left += CGFloat(shape) / 100
+            let count = index + 1
+            let first = height(count, left)
+            let last = height(shapes.count - count, total - left)
+            let difference = max(abs(first - target), abs(last - target))
+            guard permitted.contains(first), permitted.contains(last), difference < error else { continue }
+            let split = start + count
+            let upper = PhotoRow(top: row.top, height: first.rounded(), positions: start..<split, isFull: true)
+            let lower = PhotoRow(
+                top: upper.bottom + options.gap, height: last.rounded(),
+                positions: split..<day.positions.upperBound, isFull: true)
+            best = [upper, lower]
+            error = difference
+        }
+        return best
     }
 
     /// Left edge, from the one of the day, and width of each photo in a row, in whole points.
