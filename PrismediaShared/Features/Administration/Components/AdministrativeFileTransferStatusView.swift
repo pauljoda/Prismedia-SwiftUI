@@ -9,14 +9,18 @@ struct AdministrativeFileTransferStatusView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
-            Text(title).font(.headline).fixedSize(horizontal: false, vertical: true)
             if !detail.isEmpty {
                 Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if isWorking {
                 if let progress {
-                    ProgressView(value: progress)
-                        .accessibilityLabel("Transfer progress")
+                    HStack {
+                        ProgressView(value: progress)
+                            .accessibilityLabel("Transfer progress")
+                        Text(progress, format: .percent.precision(.fractionLength(0)))
+                            .monospacedDigit().foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
                 } else {
                     ProgressView().accessibilityLabel(title)
                 }

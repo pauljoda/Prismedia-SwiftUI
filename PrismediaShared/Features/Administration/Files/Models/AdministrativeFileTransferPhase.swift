@@ -1,3 +1,3 @@
 enum AdministrativeFileTransferPhase: Equatable {
-    case idle, working, ready, completed, cancelled, failed
+    case idle, working, review, ready, completed, cancelled, failed
 }

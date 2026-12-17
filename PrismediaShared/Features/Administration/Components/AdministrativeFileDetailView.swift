@@ -4,17 +4,28 @@ import UniformTypeIdentifiers
 #if os(iOS) || os(macOS)
     struct AdministrativeFileDetailView: View {
         @Environment(\.dismiss) private var dismiss
+        @Environment(PrismediaAppRouter.self) private var router: PrismediaAppRouter?
         @State private var detail: AdministrativeFileDetail?
         @State private var isLoading = true
         @State private var errorMessage: String?
         let entry: AdministrativeFileEntry
+        var isReadOnly = false
         let service: any FileAdministrationServicing
         var onAction: (AdministrativeFileAction) -> Void = { _ in }
 
         var body: some View {
             NavigationStack {
                 Form {
+                    if let detail, detail.canPreview, let path = imagePreviewPath {
+                        RemotePosterImage(path: path, fallbackSeed: entry.name, contentMode: .fit,
+                                          imageCornerRadius: PrismediaRadius.compact)
+                            .aspectRatio(1.6, contentMode: .fit)
+                            .accessibilityLabel("Preview of \(entry.name)")
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
                     Section {
+                        if isReadOnly { Label("Read Only", systemImage: "lock") }
                         Text(entry.name).font(.headline).fixedSize(horizontal: false, vertical: true)
                         LabeledContent("Type", value: typeLabel)
                         if let size = entry.sizeBytes {
@@ -55,11 +66,30 @@ import UniformTypeIdentifiers
                                     .foregroundStyle(.secondary)
                             } else {
                                 ForEach(detail.linkedEntities) { entity in
-                                    VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-                                        Text(entity.title).fixedSize(horizontal: false, vertical: true)
-                                        Text(EntityKind(rawValue: entity.kind).displayLabel)
-                                            .font(.caption).foregroundStyle(.secondary)
+                                    let kind = EntityKind(rawValue: entity.kind)
+                                    Button {
+                                        dismiss()
+                                        router?.openLinkedEntity(EntityLink(entityID: entity.id, kind: kind))
+                                    } label: {
+                                        HStack(spacing: PrismediaSpacing.medium) {
+                                            EntityThumbnailCardView(
+                                                item: EntityThumbnail(id: entity.id, kind: kind, title: entity.title,
+                                                                      coverURL: entity.coverURL),
+                                                layout: .compact, preferredWidth: 44
+                                            )
+                                            VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
+                                                Text(entity.title).fixedSize(horizontal: false, vertical: true)
+                                                Text(kind.displayLabel).font(.caption).foregroundStyle(.secondary)
+                                            }
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            Image(systemName: "arrow.up.right")
+                                                .foregroundStyle(PrismediaColor.textMuted)
+                                                .accessibilityHidden(true)
+                                        }
+                                        .contentShape(.rect)
                                     }
+                                    .buttonStyle(.plain)
+                                    .disabled(router == nil)
                                 }
                             }
                         }
@@ -75,7 +105,7 @@ import UniformTypeIdentifiers
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Menu("File Actions", systemImage: "ellipsis") {
-                            AdministrativeFileActions(entry: entry, includesDetails: false, perform: onAction)
+                            AdministrativeFileActions(entry: entry, isReadOnly: isReadOnly, includesDetails: false, perform: onAction)
                         }.prismediaToolbarActionLabelStyle()
                     }
                 }
@@ -84,6 +114,11 @@ import UniformTypeIdentifiers
             #if os(macOS)
                 .frame(minWidth: 400, minHeight: 480)
             #endif
+        }
+
+        private var imagePreviewPath: String? {
+            guard entry.mimeType?.hasPrefix("image/") == true else { return nil }
+            return service.previewURL(for: entry)?.absoluteString
         }
 
         private var typeLabel: String {

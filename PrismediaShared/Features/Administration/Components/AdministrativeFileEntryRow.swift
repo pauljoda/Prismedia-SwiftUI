@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AdministrativeFileEntryRow: View {
     let entry: AdministrativeFileEntry
+    var isReadOnly = false
     let isBusy: Bool
     let open: () -> Void
     let perform: (AdministrativeFileAction) -> Void
@@ -32,9 +33,9 @@ struct AdministrativeFileEntryRow: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint(entry.isDirectory ? "Opens folder" : "Shows file details")
             .accessibilityIdentifier("administration.files.row.\(entry.path)")
-            .contextMenu { AdministrativeFileActions(entry: entry, perform: perform) }
+            .contextMenu { AdministrativeFileActions(entry: entry, isReadOnly: isReadOnly, perform: perform) }
             PrismediaButton("Actions for \(entry.name)", systemImage: "ellipsis", form: .compactIcon) {
-                AdministrativeFileActions(entry: entry, perform: perform)
+                AdministrativeFileActions(entry: entry, isReadOnly: isReadOnly, perform: perform)
             }
             .disabled(isBusy)
         }

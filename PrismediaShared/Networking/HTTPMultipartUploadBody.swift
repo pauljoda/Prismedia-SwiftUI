@@ -4,9 +4,16 @@ public struct HTTPMultipartUploadBody: Sendable {
     public let boundary: String
     let segments: [HTTPMultipartStreamSegment]
 
-    public init(boundary: String = "PrismediaBoundary-\(UUID().uuidString)", files: [HTTPMultipartUploadFile]) {
+    public init(
+        boundary: String = "PrismediaBoundary-\(UUID().uuidString)",
+        fields: [String: String] = [:],
+        files: [HTTPMultipartUploadFile]
+    ) {
         self.boundary = boundary
-        segments = files.flatMap { file in
+        let headers = fields.sorted { $0.key < $1.key }.map {
+            HTTPMultipartStreamSegment.data(Self.textField(boundary: boundary, name: $0.key, value: $0.value))
+        }
+        segments = headers + files.flatMap { file in
             var values: [HTTPMultipartStreamSegment] = [
                 .data(Self.fileHeader(boundary: boundary, file: file)),
                 .file(file.sourceURL, sizeBytes: file.sizeBytes),

@@ -10,7 +10,7 @@ public struct FileUploadUseCase {
         _ items: [AdministrativeFileUploadItem],
         rootID: UUID,
         targetPath: String,
-        progress: @MainActor @Sendable (AdministrativeFileUploadProgress) -> Void
+        progress: @escaping @MainActor @Sendable (AdministrativeFileUploadProgress) -> Void
     ) async -> AdministrativeFileUploadResult {
         var successful: [String] = []
         var failures: [AdministrativeFileUploadFailure] = []
@@ -23,7 +23,9 @@ public struct FileUploadUseCase {
                 break
             }
             do {
-                let result = try await service.upload(item: item, rootID: rootID, targetPath: targetPath)
+                let result = try await service.upload(item: item, rootID: rootID, targetPath: targetPath) { fraction in
+                    progress(.init(completed: index, total: items.count, currentPath: item.relativePath, currentFraction: fraction))
+                }
                 successful.append(item.relativePath)
                 scansQueued = max(scansQueued, result.scansQueued)
             } catch is CancellationError {

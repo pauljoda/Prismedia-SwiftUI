@@ -28,7 +28,7 @@ import SwiftUI
                 } header: {
                     Text("Moving")
                 } footer: {
-                    Text("Choose a folder. The name stays the same.")
+                    Text("Destination · \(location.displayPath) / \(entry.name)")
                 }
                 Section {
                     if let error = listing.errorMessage {
@@ -65,7 +65,7 @@ import SwiftUI
                     )
                     .disabled(!canMove || listing.isLoading || listing.errorMessage != nil)
                 } footer: {
-                    if !canMove { Text("This item is already in this folder.") }
+                    if let reason = destinationIssue { Text(reason) }
                 }
             }
             .disabled(isMoving)
@@ -79,8 +79,19 @@ import SwiftUI
             .task(id: location) { await load() }
         }
 
-        private var canMove: Bool {
-            (try? AdministrativeFilePathPolicy.moveTargetPath(for: entry, into: location)) != nil
+        private var canMove: Bool { listing.isReady && destinationIssue == nil }
+
+        private var destinationIssue: String? {
+            guard roots.contains(where: { $0.id == location.rootID && !$0.isReadOnly }) else {
+                return "Choose a writable library."
+            }
+            do {
+                let path = try AdministrativeFilePathPolicy.moveTargetPath(for: entry, into: location)
+                if listing.items.contains(where: { $0.path == path }) {
+                    return "This folder already contains an item with that name."
+                }
+            } catch { return error.localizedDescription }
+            return nil
         }
 
         private func isSourceOrDescendant(_ folder: AdministrativeFileEntry) -> Bool {

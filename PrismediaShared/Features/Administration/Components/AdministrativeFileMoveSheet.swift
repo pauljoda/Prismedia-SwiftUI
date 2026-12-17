@@ -17,7 +17,7 @@ import SwiftUI
             service: any FileAdministrationServicing, onMoved: @escaping @MainActor () -> Void
         ) {
             self.entry = entry
-            self.roots = roots
+            self.roots = roots.filter { !$0.isReadOnly }
             self.service = service
             self.onMoved = onMoved
             _targetRootID = State(initialValue: entry.rootID)
@@ -48,7 +48,8 @@ import SwiftUI
         }
 
         private func move(into destination: AdministrativeFileLocation) async {
-            guard !isMoving else { return }
+            guard !isMoving, roots.contains(where: { $0.id == destination.rootID }),
+                roots.contains(where: { $0.id == entry.rootID }) else { return }
             isMoving = true
             errorMessage = nil
             defer { isMoving = false }

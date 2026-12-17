@@ -473,7 +473,16 @@ final class RequestActivityPresentationPolicyTests: XCTestCase {
 
     func testReleasePickerVisibilityMatchesRecoverableLifecycleStates() {
         XCTAssertTrue(showsReleasePicker(status: "awaiting-selection", hasCandidates: false))
-        XCTAssertTrue(showsReleasePicker(status: "manual-import-required", hasCandidates: false))
+        XCTAssertFalse(showsReleasePicker(status: "manual-import-required", hasCandidates: false))
+        XCTAssertTrue(showsReleasePicker(status: "manual-import-required", hasCandidates: true))
+        for resumable in [false, true] {
+            XCTAssertNil(RequestActivityAcquisitionLifecyclePolicy.primaryAction(
+                for: .manualImportRequired, hasResumableImport: resumable))
+            let secondary = RequestActivityAcquisitionLifecyclePolicy.secondaryActions(
+                for: .manualImportRequired, hasResumableImport: resumable)
+            XCTAssertTrue(secondary.contains(.research))
+            XCTAssertFalse(secondary.contains(.retryImport(allowFormatChange: true)))
+        }
         XCTAssertTrue(showsReleasePicker(status: "failed", hasCandidates: true))
         XCTAssertTrue(showsReleasePicker(status: "failed", hasCandidates: false))
         XCTAssertFalse(
@@ -492,11 +501,12 @@ final class RequestActivityPresentationPolicyTests: XCTestCase {
     private func showsReleasePicker(
         status: String,
         hasResumableImport: Bool = false,
-        hasCandidates _: Bool
+        hasCandidates: Bool
     ) -> Bool {
         RequestActivityAcquisitionLifecyclePolicy.showsReleasePicker(
             for: AcquisitionStatus(rawValue: status),
-            hasResumableImport: hasResumableImport
+            hasResumableImport: hasResumableImport,
+            hasCandidates: hasCandidates
         )
     }
 

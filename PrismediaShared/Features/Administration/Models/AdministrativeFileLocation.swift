@@ -11,3 +11,7 @@ public struct AdministrativeFileLocation: Hashable, Sendable {
         self.path = path
     }
 }
+
+extension AdministrativeFileLocation {
+    var displayPath: String { path.isEmpty ? rootLabel : "\(rootLabel) / \(path)" }
+}

@@ -46,8 +46,6 @@ enum RequestActivityAcquisitionLifecyclePolicy {
             return hasResumableImport
                 ? .retryImport(allowFormatChange: false)
                 : .research
-        case "manual-import-required":
-            return .retryImport(allowFormatChange: true)
         case "cancelled", "waiting-for-release", "manual-search-required":
             return .research
         default:
@@ -93,11 +91,13 @@ enum RequestActivityAcquisitionLifecyclePolicy {
 
     static func showsReleasePicker(
         for status: AcquisitionStatus,
-        hasResumableImport: Bool
+        hasResumableImport: Bool,
+        hasCandidates: Bool = false
     ) -> Bool {
         guard !RequestActivityStatusPolicy.isTransitionLocked(status) else { return false }
+        if status == .manualImportRequired { return hasCandidates && !hasResumableImport }
         switch status.rawValue {
-        case "awaiting-selection", "manual-import-required":
+        case "awaiting-selection":
             return true
         case "failed":
             return !hasResumableImport

@@ -45,6 +45,96 @@ final class AdministrativeFileTransferTests: XCTestCase {
     }
 
     @MainActor
+    func testReviewPrecedesWritesAndRetryKeepsOnlyFailedFileAndOriginalFolder() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let urls = try items.map { item in
+            let file = folder.appending(path: item.relativePath)
+            try Data("test".utf8).write(to: file)
+            return file
+        }
+        let service = FileTransferServiceStub()
+        await service.failUpload(at: 1, error: URLError(.cannotConnectToHost))
+        let destination = AdministrativeFileLocation(rootID: rootID, rootLabel: "Books", path: "Imports/Today")
+        let session = AdministrativeFileTransferSession(request: .upload(urls, destination), service: service)
+        await session.run()
+        XCTAssertEqual(session.phase, .review)
+        let calls = await service.uploadCalls
+        XCTAssertEqual(calls, 0)
+        await session.run()
+        XCTAssertEqual(session.phase, .failed)
+        XCTAssertEqual(session.pendingUploads.map(\.relativePath), ["two.txt"])
+        await session.run()
+        XCTAssertEqual(session.phase, .completed)
+        XCTAssertEqual(session.uploadResult?.successfulPaths, ["one.txt", "three.txt", "two.txt"])
+        let targets = await service.targets
+        XCTAssertEqual(targets, ["one.txt", "two.txt", "three.txt", "two.txt"].map { "Imports/Today/\($0)" })
+    }
+
+    func testUploadPlanSkipsBothAmbiguousNamesAndExistingFiles() throws {
+        let plan = try AdministrativeFileUploadPlan(selection: items + [items[0]], existingNames: ["two.txt"])
+        XCTAssertEqual(plan.items.map(\.relativePath), ["three.txt"])
+        XCTAssertEqual(plan.skippedPaths, ["one.txt", "two.txt"])
+    }
+
+    func testDestinationChecksReadOnlyRootsAndNestedUploadConflicts() async throws {
+        let root = """
+            {"roots":[{"id":"\(rootID)","label":"Books","path":"/books","enabled":true,"isReadOnly":true}]}
+            """
+        let children = """
+            {"rootId":"\(rootID)","path":"","entries":[
+                {"rootId":"\(rootID)","path":"Books","name":"Books","kind":"directory"}
+            ]}
+            """
+        let nested = """
+            {"rootId":"\(rootID)","path":"Books","entries":[
+                {"rootId":"\(rootID)","path":"Books/A.pdf","name":"A.pdf","kind":"file","sizeBytes":"1024"}
+            ]}
+            """
+        let loader = MockHTTPDataLoader(responses: [
+            .json(root), .json(root.replacingOccurrences(of: "\"isReadOnly\":true", with: "\"isReadOnly\":false")),
+            .json(children), .json(nested),
+        ])
+        let service = FileAdministrationService(client: PrismediaAPIClient(
+            serverURL: URL(string: "https://media.example.test")!, accessToken: "token", loader: loader))
+        let location = AdministrativeFileLocation(rootID: rootID, rootLabel: "Books", path: "")
+        let selection = ["Books/A.pdf", "Books/B.pdf"].map {
+            AdministrativeFileUploadItem(localURL: URL(fileURLWithPath: "/fixture/" + $0), relativePath: $0)
+        }
+        do {
+            _ = try await service.uploadConflicts(for: selection, at: location)
+            XCTFail("Read-only destinations must reject transfers.")
+        } catch {
+            XCTAssertEqual(error as? AdministrativeFileValidationError, .destinationUnavailable)
+        }
+        XCTAssertEqual(loader.requests.count, 1)
+        let conflicts = try await service.uploadConflicts(for: selection, at: location)
+        XCTAssertEqual(conflicts, ["Books/A.pdf"])
+        XCTAssertTrue(loader.requests.allSatisfy { $0.httpMethod == "GET" })
+    }
+
+    func testUploadStreamsFileAndDestinationFieldsTogether() async throws {
+        let server = try await LoopbackUploadServer.start(responseJSON: #"{"scansQueued":1}"#)
+        defer { server.stop() }
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data("Fixture content".utf8).write(to: file)
+        let service = FileAdministrationService(client: PrismediaAPIClient(serverURL: server.url, accessToken: "token"))
+        let result = try await service.upload(
+            item: .init(localURL: file, relativePath: "Nested/test.txt"), rootID: rootID, targetPath: "Imports")
+        XCTAssertEqual(result.scansQueued, 1)
+        let head = try XCTUnwrap(server.requestHead)
+        XCTAssertTrue(head.hasPrefix("POST /api/files/upload HTTP/1.1"))
+        let body = String(decoding: server.requestBody, as: UTF8.self)
+        XCTAssertTrue(body.contains("name=\"rootId\"\r\n\r\n\(rootID.uuidString.lowercased())\r\n"))
+        XCTAssertTrue(body.contains("name=\"targetPath\"\r\n\r\nImports\r\n"))
+        XCTAssertTrue(body.contains("name=\"relativePaths\"\r\n\r\nNested/test.txt\r\n"))
+        XCTAssertTrue(body.contains("name=\"files\"; filename="))
+        XCTAssertTrue(body.contains("\r\n\r\nFixture content\r\n"))
+    }
+
+    @MainActor
     func testCancelledSessionDoesNotStartWork() async {
         let service = FileTransferServiceStub()
         let session = AdministrativeFileTransferSession(request: .download(entry), service: service)
@@ -141,6 +231,7 @@ final class AdministrativeFileTransferTests: XCTestCase {
 
 private actor FileTransferServiceStub: FileTransferServicing {
     private(set) var uploadCalls = 0
+    private(set) var targets: [String] = []
     private(set) var downloadCalls = 0
     private(set) var discardedDownloads: [AdministrativeDownloadedFile] = []
     private var uploadFailure: (Int, any Error)?
@@ -161,6 +252,7 @@ private actor FileTransferServiceStub: FileTransferServicing {
     {
         let index = uploadCalls
         uploadCalls += 1
+        targets.append(targetPath + "/" + item.relativePath)
         if let (failureIndex, error) = uploadFailure, index == failureIndex { throw error }
         return .init(scansQueued: 1)
     }

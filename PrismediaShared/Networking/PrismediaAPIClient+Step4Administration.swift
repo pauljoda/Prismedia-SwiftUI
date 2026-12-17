@@ -1,6 +1,11 @@
 import Foundation
 
 extension PrismediaAPIClient {
+    func administrativeFilePreviewURL(for entry: AdministrativeFileEntry) -> URL? {
+        guard !entry.isDirectory else { return nil }
+        return try? url(path: "/api/files/content", queryItems: fileVisibilityItems(rootID: entry.rootID, path: entry.path))
+    }
+
     public func administrativeFileDetail(rootID: UUID, path: String) async throws -> AdministrativeFileDetail {
         try await send(
             AdministrativeFileDetail.self,
@@ -103,6 +108,26 @@ extension PrismediaAPIClient {
         try await send(
             AdministrativeFileArchivePreparation.self,
             path: "/api/files/archives/\(id.uuidString.lowercased())"
+        )
+    }
+
+    /// Streams a single source instead of materializing the file and the multipart body in memory.
+    func uploadAdministrativeFile(
+        rootID: UUID, targetPath: String, relativePath: String, sourceURL: URL, size: Int64,
+        progress: @escaping @MainActor @Sendable (Double) -> Void
+    ) async throws -> AdministrativeFileOperationResponse {
+        try await sendMultipartFiles(
+            AdministrativeFileOperationResponse.self,
+            path: "/api/files/upload",
+            fields: ["rootId": rootID.uuidString.lowercased(), "targetPath": targetPath],
+            files: [
+                HTTPMultipartUploadFile(
+                    fieldName: "files", fileName: sourceURL.lastPathComponent,
+                    contentType: "application/octet-stream", sourceURL: sourceURL, sizeBytes: size,
+                    relativePathFieldName: "relativePaths", relativePath: relativePath
+                )
+            ],
+            progress: { fraction in Task { @MainActor in progress(fraction) } }
         )
     }
 

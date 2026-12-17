@@ -5,6 +5,10 @@ public struct FileAdministrationService: FileAdministrationServicing {
 
     public init(client: PrismediaAPIClient) { self.client = client }
 
+    public func previewURL(for entry: AdministrativeFileEntry) -> URL? {
+        client.administrativeFilePreviewURL(for: entry)
+    }
+
     public func roots() async throws -> [AdministrativeFileRoot] {
         try await client.listAdministrativeFileRoots()
     }
@@ -32,17 +36,25 @@ public struct FileAdministrationService: FileAdministrationServicing {
     public func upload(item: AdministrativeFileUploadItem, rootID: UUID, targetPath: String) async throws
         -> AdministrativeFileOperationResponse
     {
+        try await upload(item: item, rootID: rootID, targetPath: targetPath, progress: { _ in })
+    }
+
+    public func upload(
+        item: AdministrativeFileUploadItem, rootID: UUID, targetPath: String,
+        progress: @escaping @MainActor @Sendable (Double) -> Void
+    ) async throws -> AdministrativeFileOperationResponse {
         try Task.checkCancellation()
         let scoped = item.securityScopeURL?.startAccessingSecurityScopedResource() ?? false
         defer { if scoped { item.securityScopeURL?.stopAccessingSecurityScopedResource() } }
-        let data = try Data(contentsOf: item.localURL, options: .mappedIfSafe)
-        try Task.checkCancellation()
+        let values = try item.localURL.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true, let size = values.fileSize else {
+            throw AdministrativeFileValidationError.invalidSource
+        }
         return try await client.uploadAdministrativeFile(
             rootID: rootID,
             targetPath: try AdministrativeFilePathPolicy.validatedRelativePath(targetPath, allowsEmpty: true),
             relativePath: try AdministrativeFilePathPolicy.validatedRelativePath(item.relativePath),
-            fileName: item.localURL.lastPathComponent,
-            data: data
+            sourceURL: item.localURL, size: Int64(size), progress: progress
         )
     }
 

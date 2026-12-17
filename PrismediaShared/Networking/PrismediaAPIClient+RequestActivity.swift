@@ -199,3 +199,25 @@ extension PrismediaAPIClient {
 }
 
 extension PrismediaAPIClient: RequestActivityServicing {}
+
+extension PrismediaAPIClient: ManualImportServicing {
+    private func manualImportPath(_ id: UUID) -> String {
+        "\(requestActivityAcquisitionPath(id))/manual-import"
+    }
+
+    func manualImportReview(id: UUID) async throws -> ManualImportReview {
+        try await send(ManualImportReview.self, path: manualImportPath(id))
+    }
+
+    func submitManualImport(
+        id: UUID, selections: [ManualImportSelection]
+    ) async throws -> RequestActivityAcquisitionDetail {
+        try await send(
+            RequestActivityAcquisitionDetail.self,
+            path: manualImportPath(id), method: "POST", body: ["selections": selections])
+    }
+
+    func rejectManualImport(id: UUID) async throws {
+        try await sendExpectingNoContent(path: "\(manualImportPath(id))/reject", method: "POST")
+    }
+}

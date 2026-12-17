@@ -15,6 +15,9 @@ final class AdministrativeFileTransferSession: Identifiable {
     private(set) var cleanupError: String?
     private(set) var isCancelling = false
     private(set) var uploadResult: AdministrativeFileUploadResult?
+    private(set) var pendingUploads: [AdministrativeFileUploadItem] = []
+    private(set) var skippedPaths: [String] = []
+    @ObservationIgnored private var attempt = 0
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var isClosed = false
     private let service: any FileTransferServicing
@@ -25,10 +28,11 @@ final class AdministrativeFileTransferSession: Identifiable {
     }
 
     var isWorking: Bool { phase == .idle || phase == .working }
-    var canRetry: Bool { phase == .failed && !request.isUpload }
+    var canRetry: Bool { phase == .failed }
 
     func run() async {
-        guard !isClosed, task == nil, phase == .idle || canRetry else { return }
+        guard !isClosed, task == nil, phase == .idle || phase == .review || canRetry else { return }
+        attempt += 1
         phase = .working
         errorMessage = nil
         progress = nil
@@ -74,44 +78,7 @@ final class AdministrativeFileTransferSession: Identifiable {
         do {
             switch request {
             case .upload(let urls, let location):
-                title = "Preparing Upload"
-                detail = "Reading selected files…"
-                let collection = Task.detached { try AdministrativeUploadItemCollector().collect(urls) }
-                let items = try await withTaskCancellationHandler {
-                    try await collection.value
-                } onCancel: {
-                    collection.cancel()
-                }
-                let result = await FileUploadUseCase(service: service).upload(
-                    items, rootID: location.rootID, targetPath: location.path
-                ) { [self] value in
-                    guard !isClosed else { return }
-                    title = "Uploading Files"
-                    detail = "\(value.completed) of \(value.total) files processed"
-                    if let path = value.currentPath { detail += "\n" + path }
-                    progress = value.total > 1 ? value.fraction : nil
-                }
-                uploadResult = result
-                progress = nil
-                if result.isCancelled {
-                    phase = .cancelled
-                    title = "Upload Cancelled"
-                    detail =
-                        "\(result.successfulPaths.count) of \(items.count) files confirmed uploaded. Check the folder before trying again."
-                } else if !result.failures.isEmpty {
-                    phase = .failed
-                    title = "Some Files Couldn’t Upload"
-                    detail =
-                        "\(result.successfulPaths.count) of \(items.count) files uploaded. Successful files were kept."
-                    errorMessage = result.failures.map { "\($0.relativePath): \($0.message)" }.joined(separator: "\n")
-                } else {
-                    phase = .completed
-                    title = items.isEmpty ? "No Files to Upload" : "Upload Complete"
-                    detail =
-                        items.isEmpty
-                        ? "The selection contains no uploadable files."
-                        : (items.count == 1 ? "1 file uploaded." : "\(items.count) files uploaded.")
-                }
+                try await upload(urls, to: location)
             case .download(let entry):
                 title = "Downloading File"
                 detail = entry.name
@@ -147,6 +114,79 @@ final class AdministrativeFileTransferSession: Identifiable {
                 title = "Transfer Failed"
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+
+    /// Review once, then transfer only unconfirmed files. A retry never resends a success.
+    private func upload(_ urls: [URL], to location: AdministrativeFileLocation) async throws {
+        title = "Preparing Upload"
+        detail = "Checking destination…"
+        let preparing = pendingUploads.isEmpty
+        var selection = pendingUploads
+        if preparing {
+            detail = "Reading selected files…"
+            let collection = Task.detached { try AdministrativeUploadItemCollector().collect(urls) }
+            selection = try await withTaskCancellationHandler {
+                try await collection.value
+            } onCancel: {
+                collection.cancel()
+            }
+        }
+        try Task.checkCancellation()
+        detail = "Checking destination…"
+        let admin = service as? any FileAdministrationServicing
+        let existing = try await admin?.uploadConflicts(for: selection, at: location) ?? []
+        try Task.checkCancellation()
+        let plan = try AdministrativeFileUploadPlan(selection: selection, existingNames: existing)
+        pendingUploads = plan.items
+        skippedPaths += plan.skippedPaths
+        if pendingUploads.isEmpty {
+            title = "No Files to Upload"
+            detail = skippedPaths.isEmpty ? "The selection contains no uploadable files." : "All remaining names are in use."
+            phase = .completed
+            return
+        }
+        if preparing {
+            title = "Review Upload"
+            detail = pendingUploads.count == 1 ? "1 file selected" : "\(pendingUploads.count) files selected"
+            let sizes = pendingUploads.compactMap(\.sizeBytes)
+            if sizes.count == pendingUploads.count {
+                detail += " · " + ByteCountFormatter.string(fromByteCount: sizes.reduce(0, +), countStyle: .file)
+            }
+            phase = .review
+            return
+        }
+        let number = attempt
+        let result = await FileUploadUseCase(service: service).upload(
+            pendingUploads, rootID: location.rootID, targetPath: location.path
+        ) { [weak self] value in
+            guard let self, !isClosed, phase == .working, attempt == number,
+                  value.fraction >= (progress ?? 0) else { return }
+            title = "Uploading Files"
+            detail = "\(value.completed) of \(value.total) files processed"
+            if let path = value.currentPath { detail += "\n" + path }
+            progress = value.fraction
+        }
+        let uploaded = (uploadResult?.successfulPaths ?? []) + result.successfulPaths
+        uploadResult = .init(
+            successfulPaths: uploaded, failures: result.failures,
+            scansQueued: max(uploadResult?.scansQueued ?? 0, result.scansQueued), isCancelled: result.isCancelled)
+        let failed = Set(result.failures.map(\.relativePath))
+        pendingUploads = pendingUploads.filter { failed.contains($0.relativePath) }
+        progress = nil
+        detail = uploaded.count == 1 ? "1 file uploaded." : "\(uploaded.count) files uploaded."
+        if result.isCancelled {
+            phase = .cancelled
+            title = "Upload Cancelled"
+            detail += " Check the folder before trying again."
+        } else if !result.failures.isEmpty {
+            phase = .failed
+            title = "Upload Incomplete"
+            errorMessage = result.failures.map { "\($0.relativePath): \($0.message)" }.joined(separator: "\n")
+        } else {
+            phase = .completed
+            title = "Upload Complete"
+            if (uploadResult?.scansQueued ?? 0) > 0 { detail += " Library scan queued." }
         }
     }
 

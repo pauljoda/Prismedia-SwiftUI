@@ -43,29 +43,10 @@ import SwiftUI
         }
 
         var body: some View {
-            #if os(iOS)
-                if destination == .files, let session, !usesNativePreviewFixtures {
-                    EmbeddedAdminContentView(session: session, path: "/files?nativeContent")
-                } else {
-                    nativeContent
-                }
-            #else
-                nativeContent
-            #endif
-        }
-
-        private var usesNativePreviewFixtures: Bool {
-            #if DEBUG
-                PrismediaUITestBootstrap.usesStep4AdministrationFixtures()
-            #else
-                false
-            #endif
-        }
-
-        private var nativeContent: some View {
             Group {
                 switch destination {
-                case .files: AdministrativeFilesView(service: fileService)
+                case .files:
+                    if showsAdministrativeTools { AdministrativeFilesView(service: fileService) }
                 case .identify:
                     IdentifyView(
                         session: IdentifySession(
@@ -111,6 +92,7 @@ import SwiftUI
                 showsAdministrativeTools: true,
                 fileService: Step4AdministrationPreviewService()
             )
+            .environment(AdministrativeFileWorkspace())
         }
     #endif
 #endif

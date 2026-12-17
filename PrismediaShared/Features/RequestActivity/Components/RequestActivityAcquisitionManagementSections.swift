@@ -15,6 +15,10 @@ import SwiftUI
         @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
         @Environment(\.prismediaPageIsActive) private var pageIsActive
         @Environment(\.scenePhase) private var scenePhase
+        @Environment(PrismediaAppEnvironment.self) private var environment: PrismediaAppEnvironment?
+        @State private var fileReview: RequestActivityAcquisitionSummary?
+        @State private var acceptedImport: RequestActivityAcquisitionDetail?
+        @State private var rejectedImport = false
         @State private var detail: RequestActivityAcquisitionDetail?
         @State private var transfer: RequestActivityTransfer?
         @State private var transferLoadState: RequestActivityTransferLoadState = .preparing
@@ -140,6 +144,13 @@ import SwiftUI
                     listStyleContent
                 case .embedded:
                     embeddedContent
+                }
+            }
+            .sheet(item: $fileReview, onDismiss: finishFileReview) { summary in
+                if let session = environment?.session, session.user.isAdmin, let client = environment?.client {
+                    ManualImportReviewSheet(
+                        summary: summary, service: client, session: session,
+                        onAccepted: { acceptedImport = $0 }, onRejected: { rejectedImport = true })
                 }
             }
             .task(id: liveRefreshTaskIdentity) {
@@ -304,13 +315,15 @@ import SwiftUI
                     onDownload: { target in Task { await queue(target) } },
                     onBlocklist: { target in Task { await blocklist(target) } }
                 )
-                RequestActivityManualTorrentSection(
-                    acquisitionID: acquisitionID,
-                    service: service,
-                    isDisabled: isExternallyDisabled,
-                    isParentBusy: $isActing,
-                    onUploaded: applyManualUploadResult
-                )
+                if detail.summary.status != .manualImportRequired {
+                    RequestActivityManualTorrentSection(
+                        acquisitionID: acquisitionID,
+                        service: service,
+                        isDisabled: isExternallyDisabled,
+                        isParentBusy: $isActing,
+                        onUploaded: applyManualUploadResult
+                    )
+                }
             }
         }
 
@@ -401,6 +414,15 @@ import SwiftUI
                             .font(.caption.monospacedDigit())
                     }
                     .accessibilityLabel("Acquisition progress")
+                }
+                if detail.summary.status == .manualImportRequired, environment?.session?.user.isAdmin == true {
+                    PrismediaButton(
+                        "Review Files", systemImage: "doc.text.magnifyingglass",
+                        variant: .prominent, form: .fill, primaryTint: PrismediaColor.onMedia
+                    ) {
+                        fileReview = detail.summary
+                    }
+                    .disabled(isInteractionDisabled)
                 }
                 let visibleActions = visibleLifecycleActions(for: detail)
                 if !visibleActions.isEmpty {
@@ -552,13 +574,15 @@ import SwiftUI
                     onDownload: { target in Task { await queue(target) } },
                     onBlocklist: { target in Task { await blocklist(target) } }
                 )
-                RequestActivityManualTorrentSection(
-                    acquisitionID: acquisitionID,
-                    service: service,
-                    isDisabled: isExternallyDisabled,
-                    isParentBusy: $isActing,
-                    onUploaded: applyManualUploadResult
-                )
+                if detail.summary.status != .manualImportRequired {
+                    RequestActivityManualTorrentSection(
+                        acquisitionID: acquisitionID,
+                        service: service,
+                        isDisabled: isExternallyDisabled,
+                        isParentBusy: $isActing,
+                        onUploaded: applyManualUploadResult
+                    )
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -566,7 +590,8 @@ import SwiftUI
         private func canPickRelease(_ detail: RequestActivityAcquisitionDetail) -> Bool {
             RequestActivityAcquisitionLifecyclePolicy.showsReleasePicker(
                 for: detail.summary.status,
-                hasResumableImport: detail.summary.hasResumableImport
+                hasResumableImport: detail.summary.hasResumableImport,
+                hasCandidates: !detail.candidates.isEmpty
             )
         }
 
@@ -699,6 +724,7 @@ import SwiftUI
                 }
                 if succeeded { await onCancelled?() }
             case .retryImport(let allowFormatChange):
+                guard let detail, detail.summary.status != .manualImportRequired else { return }
                 await mutateLifecycle(action) {
                     try await service.retryRequestActivityImport(
                         id: acquisitionID,
@@ -722,13 +748,7 @@ import SwiftUI
             }
             do {
                 try await service.removeRequestActivityAcquisition(id: acquisitionID)
-                detail = nil
-                transfer = nil
-                transferLoadState = .preparing
-                filesLoadState = .initialLoading
-                blocklist = []
-                refreshState.recordSuccess()
-                await onReset?()
+                await resetAcquisition()
             } catch {
                 actionErrorMessage = error.localizedDescription
                 failedLifecycleAction = .startOver
@@ -890,6 +910,28 @@ import SwiftUI
                 confirmsCancellation = true
             } else {
                 Task { await performLifecycleAction(action) }
+            }
+        }
+
+        private func resetAcquisition() async {
+            detail = nil
+            transfer = nil
+            transferLoadState = .preparing
+            filesLoadState = .initialLoading
+            blocklist = []
+            refreshState.recordSuccess()
+            await onReset?()
+        }
+
+        private func finishFileReview() {
+            if rejectedImport {
+                rejectedImport = false
+                Task { await resetAcquisition() }
+            } else if let result = acceptedImport {
+                acceptedImport = nil
+                Task { await applyManualUploadResult(result) }
+            } else {
+                requestRefresh()
             }
         }
 

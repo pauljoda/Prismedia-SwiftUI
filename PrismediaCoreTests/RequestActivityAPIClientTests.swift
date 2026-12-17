@@ -356,6 +356,50 @@ final class RequestActivityAPIClientTests: XCTestCase {
         XCTAssertFalse(outcome.entityPruned)
     }
 
+    func testManualImportValidatesMappingsAndSubmitsOnlySafePaths() async throws {
+        let reviewJSON = """
+            {"available":true,"targets":[
+                {"entityId":"\(entityID)","title":"Part 1","position":"1"},
+                {"entityId":"\(candidateID)","title":"Part 2","position":2}
+            ],"files":[
+                {"sourceRelativePath":"Show/Double.mkv","sizeBytes":"3123","canMap":true,"suggestedTargetEntityId":"\(entityID)"},
+                {"sourceRelativePath":"First.mkv","sizeBytes":2048,"canMap":true,"suggestedTargetEntityId":"\(candidateID)"},
+                {"sourceRelativePath":"Second.mkv","sizeBytes":2048,"canMap":true,"suggestedTargetEntityId":"\(candidateID)"},
+                {"sourceRelativePath":"Setup.exe","sizeBytes":1024,"canMap":true,"isDangerous":true,"suggestedTargetEntityId":"\(entityID)"}
+            ]}
+            """
+        let loader = MockHTTPDataLoader(responses: [
+            .json(reviewJSON), .json(acquisitionDetailJSON), .json("", statusCode: 204),
+        ])
+        let client = PrismediaAPIClient(serverURL: serverURL, accessToken: "token", loader: loader)
+        let review = try await client.manualImportReview(id: acquisitionID)
+        let path = "Show/Double.mkv"
+        XCTAssertNotNil(review.confirmationWarning)
+        XCTAssertEqual(review.reconciled([:]), [entityID: path, candidateID: ""])
+        XCTAssertEqual(review.reconciled([entityID: "", candidateID: "Missing.mkv"]), [entityID: "", candidateID: ""])
+        let blocked = ManualImportPlan(review: review, choices: [entityID: "Setup.exe"], kind: .movie)
+        XCTAssertFalse(blocked.ready)
+        XCTAssertTrue(blocked.selections.isEmpty)
+        let shared = [entityID: path, candidateID: path]
+        let album = ManualImportPlan(review: review, choices: shared, kind: .audioLibrary)
+        XCTAssertFalse(album.ready)
+        XCTAssertEqual(album.conflicts, [path])
+        let episodes = ManualImportPlan(review: review, choices: shared, kind: .videoSeason)
+        XCTAssertTrue(episodes.ready)
+        XCTAssertEqual(episodes.used, [path])
+        _ = try await client.submitManualImport(id: acquisitionID, selections: episodes.selections)
+        try await client.rejectManualImport(id: acquisitionID)
+        let endpoint = "/api/acquisitions/\(acquisitionID.uuidString.lowercased())/manual-import"
+        XCTAssertEqual(loader.requests.map(\.url?.path), [endpoint, endpoint, endpoint + "/reject"])
+        XCTAssertEqual(loader.requests.map(\.httpMethod), ["GET", "POST", "POST"])
+        let body = try XCTUnwrap(loader.requests[1].httpBody)
+        let payload = try JSONDecoder().decode([String: [[String: String]]].self, from: body)
+        XCTAssertEqual(payload["selections"], [entityID, candidateID].map {
+            ["targetEntityId": $0.uuidString, "sourceRelativePath": path]
+        })
+        XCTAssertNil(loader.requests[2].httpBody)
+    }
+
     private var acquisitionDetailJSON: String {
         """
         {

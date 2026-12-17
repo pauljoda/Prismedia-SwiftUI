@@ -917,10 +917,11 @@ public struct PrismediaAPIClient: Sendable {
     func sendMultipartFiles<T: Decodable>(
         _ type: T.Type,
         path: String,
+        fields: [String: String] = [:],
         files: [HTTPMultipartUploadFile],
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> T {
-        let body = HTTPMultipartUploadBody(files: files)
+        let body = HTTPMultipartUploadBody(fields: fields, files: files)
         var request = URLRequest(url: try url(path: path))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
