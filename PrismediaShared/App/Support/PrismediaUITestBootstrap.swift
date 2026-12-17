@@ -65,8 +65,14 @@
             let destinationID: String
             switch kind {
             case .collection:
-                mode = ModeCatalog.browse
-                destinationID = "collections"
+                #if os(tvOS)
+                    // Exercise drill-in navigation without a dedicated Collections tab.
+                    mode = ModeCatalog.video
+                    destinationID = "movies"
+                #else
+                    mode = ModeCatalog.browse
+                    destinationID = "collections"
+                #endif
             case .movie:
                 mode = ModeCatalog.video
                 destinationID = "movies"

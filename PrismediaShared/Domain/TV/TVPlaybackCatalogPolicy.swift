@@ -6,11 +6,10 @@ enum TVPlaybackCatalogPolicy {
     static let videoKinds: Set<EntityKind> = [.movie, .video, .videoEpisode, .videoSeason, .videoSeries]
     static let musicKinds: [EntityKind] = [.musicArtist, .audioLibrary, .audioTrack]
 
-    static let relatedKinds = videoKinds.sorted { $0.rawValue < $1.rawValue } + [.gallery] + musicKinds
-    static let profileKinds: Set<EntityKind> = [.person, .studio, .tag]
+    static let relatedKinds = videoKinds.sorted { $0.rawValue < $1.rawValue } + musicKinds
 
     static func accepts(_ item: EntityThumbnail) -> Bool {
-        item.hasSourceMedia && (item.kind == .gallery || videoKinds.contains(item.kind) || musicKinds.contains(item.kind))
+        item.hasSourceMedia && (videoKinds.contains(item.kind) || musicKinds.contains(item.kind))
     }
 
     /// Images are available inside a gallery only. Personal photos never become a TV library or search result.

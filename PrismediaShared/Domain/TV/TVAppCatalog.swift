@@ -17,23 +17,11 @@ public enum TVAppCatalog {
         title: "Search",
         systemImage: "magnifyingglass",
         query: EntityListQuery(
-            kinds: [.movie, .video, .videoSeries, .gallery, .collection] + TVPlaybackCatalogPolicy.musicKinds,
+            kinds: [.movie, .video, .videoSeries] + TVPlaybackCatalogPolicy.musicKinds,
             sort: PrismediaContractCodes.EntityListSort.dateAdded,
             sortDescending: true
         )
     )
-
-    static let searchSections = [
-        TVAppTab(id: search.id, title: "Titles", systemImage: search.systemImage, query: search.query)
-    ] + ModeCatalog.browse.destinations.compactMap { destination -> TVAppTab? in
-        guard case .entityList(let list) = destination.content,
-            let kind = list.query.kind, TVPlaybackCatalogPolicy.profileKinds.contains(kind)
-        else { return nil }
-        return TVAppTab(
-            id: destination.id, title: destination.title, systemImage: destination.systemImage,
-            query: EntityListQuery(kind: kind, sort: PrismediaContractCodes.EntityListSort.title, sortDescending: false)
-        )
-    }
 
     public static let tabs = [
         TVAppTab(id: "home", title: "Home", systemImage: "house"),
@@ -56,18 +44,6 @@ public enum TVAppCatalog {
             query: EntityListQuery(kind: .video, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
         ),
         music,
-        TVAppTab(
-            id: "galleries",
-            title: "Galleries",
-            systemImage: "photo.on.rectangle.angled",
-            query: EntityListQuery(kind: .gallery, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
-        ),
-        TVAppTab(
-            id: "collections",
-            title: "Collections",
-            systemImage: "square.stack.3d.up",
-            query: EntityListQuery(kind: .collection, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
-        ),
         search,
         TVAppTab(
             id: "account",

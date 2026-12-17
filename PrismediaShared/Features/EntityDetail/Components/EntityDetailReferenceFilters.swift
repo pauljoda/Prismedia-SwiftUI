@@ -8,11 +8,11 @@ struct EntityDetailReferenceFilters: View {
     let select: (EntityKind?) -> Void
 
     var body: some View {
-        GlassEffectContainer(spacing: PrismediaSpacing.small) {
+        GlassEffectContainer(spacing: 0) {
             #if os(tvOS)
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal) {
-                        HStack(spacing: PrismediaSpacing.small) {
+                        HStack(spacing: PrismediaSpacing.extraExtraLarge) {
                             filters
                         }
                     }
@@ -28,8 +28,8 @@ struct EntityDetailReferenceFilters: View {
             #else
                 // Flow within the available pane, including when the Duo has a trailing tab bar.
                 EntityTagsFlowLayout(
-                    horizontalSpacing: PrismediaSpacing.small,
-                    verticalSpacing: PrismediaSpacing.small
+                    horizontalSpacing: PrismediaSpacing.medium,
+                    verticalSpacing: PrismediaSpacing.medium
                 ) {
                     filters
                 }

@@ -47,7 +47,7 @@ final class PrismediaTVCollectionDetailUITests: XCTestCase {
     }
 
     @MainActor
-    func testCollectionOpensOnFirstGridItemAndUpMovesToCollectionsTab() {
+    func testCollectionOpensOnFirstGridItemAndUpMovesToOriginatingTab() {
         let app = launchCollectionDetail()
         let firstItem = button(
             "entity.thumbnail.33333333-3333-3333-3333-333333333333",
@@ -64,8 +64,8 @@ final class PrismediaTVCollectionDetailUITests: XCTestCase {
         XCUIRemote.shared.press(.up)
 
         XCTAssertTrue(
-            waitForFocus(on: element(label: "Collections", in: app), timeout: 5),
-            "One Up press from the initial collection card should focus the Collections tab."
+            waitForFocus(on: element(label: "Movies", in: app), timeout: 5),
+            "One Up press from the initial collection card should focus the originating Movies tab."
         )
         XCTAssertTrue(
             element("entity-detail.hero-information", in: app).exists,

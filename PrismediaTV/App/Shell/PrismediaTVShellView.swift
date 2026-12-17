@@ -7,7 +7,6 @@ import SwiftUI
         let user: UserAccount
         let client: PrismediaAPIClient
         @State private var selectedTabID = "home"
-        @State private var searchSection = TVAppCatalog.searchSections[0]
         @State private var musicSection = TVAppCatalog.musicSections[0]
         @State private var hasAdoptedInitialRouterTab = false
         @State private var tabFocusCoordinator = TVTabFocusCoordinator()
@@ -89,15 +88,11 @@ import SwiftUI
             if tab.id == "home" {
                 TVHomeView(client: client) { selectedTabID = $0 }
             } else if tab == TVAppCatalog.music {
-                TVSectionedLibraryView(title: tab.title, sections: TVAppCatalog.musicSections, section: $musicSection) { section in
+                TVMusicLibraryView(section: $musicSection) { section in
                     gridContent(section)
                 }
                 .onChange(of: musicSection) { _, _ in
                     if selectedTabID == tab.id { selectRouterTab(tab.id) }
-                }
-            } else if tab == TVAppCatalog.search {
-                TVSectionedLibraryView(title: tab.title, sections: TVAppCatalog.searchSections, section: $searchSection) { section in
-                    gridContent(section)
                 }
             } else if tab.id == "account" {
                 TVSettingsView(
@@ -115,7 +110,7 @@ import SwiftUI
         @ViewBuilder
         private func gridContent(_ tab: TVAppTab) -> some View {
             if let query = tab.query {
-                let isSearch = TVAppCatalog.searchSections.contains(tab)
+                let isSearch = tab == TVAppCatalog.search
                 let isPlaylist = query.kind == .collection && TVAppCatalog.musicSections.contains(tab)
                 let dependencies = detailDependencies
                 EntityGridView(
@@ -127,7 +122,7 @@ import SwiftUI
                         minimumColumnWidth: PrismediaLayout.televisionGridMinimumWidth
                     ),
                     loader: TVPlaybackCatalogLoader(client: client, playlistsOnly: isPlaylist),
-                    horizontalContentPadding: isSearch || query.kind == .gallery || query.kind == .video || TVAppCatalog.musicSections.contains(tab)
+                    horizontalContentPadding: query.kind == .video || TVAppCatalog.musicSections.contains(tab)
                         ? PrismediaLayout.televisionContentInset : nil,
                     feedMediaDependencies: EntityMediaFeedDependencies(
                         detailLoader: dependencies.detailLoader,
@@ -142,7 +137,7 @@ import SwiftUI
                     },
                     actionPolicy: .library(user: user),
                     mutationService: client,
-                    prefersInitialTVFocus: !isSearch && !TVAppCatalog.musicSections.contains(tab),
+                    prefersInitialTVFocus: !TVAppCatalog.musicSections.contains(tab),
                     topContent: { context in
                         if TVAppCatalog.musicSections.contains(tab), context.visibleItemCount > 0 {
                             MusicLibraryPlaybackActions(context: context)
@@ -193,7 +188,7 @@ import SwiftUI
         private func selectRouterTab(_ tabID: String) {
             if tabID == "account" { return }
 
-            if tabID == "search" {
+            if tabID == TVAppCatalog.search.id {
                 router.select(
                     tab: .search,
                     availableModes: ModeCatalog.modes(for: user)

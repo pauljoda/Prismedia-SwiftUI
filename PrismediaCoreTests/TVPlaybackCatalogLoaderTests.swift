@@ -3,31 +3,6 @@ import XCTest
 @testable import PrismediaCore
 
 final class TVPlaybackCatalogLoaderTests: XCTestCase {
-    func testSearchProfilesFilterLinkedMediaInsteadOfRequiringProfileFiles() async throws {
-        let profiles = TVAppCatalog.searchSections.dropFirst()
-        XCTAssertEqual(profiles.compactMap { $0.query?.kind }, [.person, .studio, .tag])
-        let transport = MockHTTPDataLoader(responses: profiles.map { _ in
-            .json(#"{"items":[],"nextCursor":null,"totalCount":0}"#)
-        })
-        let loader = TVPlaybackCatalogLoader(
-            client: PrismediaAPIClient(
-                serverURL: URL(string: "https://media.example.test")!, accessToken: "token", loader: transport))
-        for profile in profiles {
-            let query = try XCTUnwrap(profile.query)
-            _ = try await loader.load(query: query, limit: 20, search: "Night", cursor: "next")
-            let url = try XCTUnwrap(transport.requests.last?.url)
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            XCTAssertNil(items.first { $0.name == "hasFile" })
-            XCTAssertEqual(items.first { $0.name == "cursor" }?.value, "next")
-            let linked = try XCTUnwrap(items.first { $0.name == "linkedSourceKinds" }?.value)
-            let kinds = Set(linked.components(separatedBy: ","))
-            XCTAssertEqual(kinds, Set(TVPlaybackCatalogPolicy.relatedKinds.map(\.rawValue)))
-            XCTAssertTrue(kinds.contains(EntityKind.movie.rawValue))
-            XCTAssertFalse(kinds.contains(EntityKind.image.rawValue))
-            XCTAssertFalse(kinds.contains(EntityKind.book.rawValue))
-        }
-    }
-
     func testTVMoviePagingRequiresFilesWithoutChangingSharedQueries() async throws {
         let transport = MockHTTPDataLoader(responses: [.json(#"{"items":[],"nextCursor":null,"totalCount":0}"#)])
         let loader = TVPlaybackCatalogLoader(
@@ -112,12 +87,12 @@ final class TVPlaybackCatalogLoaderTests: XCTestCase {
         }
     }
 
-    func testTVExposesGalleriesButNotPersonalPhotos() throws {
+    func testTVNavigationAndSearchStayFocusedOnPlayback() throws {
         let search = try XCTUnwrap(TVAppCatalog.tabs.first { $0.id == "search" }?.query)
-        XCTAssertTrue(search.kinds.contains(.gallery))
-        XCTAssertFalse(search.kinds.contains(.image))
-        XCTAssertTrue(TVAppCatalog.tabs.contains { $0.query?.kind == .gallery })
-        XCTAssertFalse(TVAppCatalog.tabs.contains { $0.id == "photos" || $0.query?.kind == .image })
+        XCTAssertEqual(Set(search.kinds), Set([.movie, .video, .videoSeries] + TVPlaybackCatalogPolicy.musicKinds))
+        XCTAssertEqual(TVAppCatalog.tabs.compactMap { $0.query?.kind }, [.movie, .videoSeries, .video])
+        XCTAssertEqual(Set(TVPlaybackCatalogPolicy.relatedKinds),
+                       TVPlaybackCatalogPolicy.videoKinds.union(TVPlaybackCatalogPolicy.musicKinds))
 
         let images = EntityListQuery(kind: .image)
         let personal = EntityThumbnail(id: UUID(), kind: .image, title: "Personal", hasSourceMedia: true)
@@ -126,7 +101,7 @@ final class TVPlaybackCatalogLoaderTests: XCTestCase {
         XCTAssertFalse(TVPlaybackCatalogPolicy.accepts(personal, in: images))
         XCTAssertFalse(TVPlaybackCatalogPolicy.accepts(member))
         XCTAssertTrue(TVPlaybackCatalogPolicy.accepts(member, in: images))
-        XCTAssertTrue(TVPlaybackCatalogPolicy.accepts(
+        XCTAssertFalse(TVPlaybackCatalogPolicy.accepts(
             EntityThumbnail(id: UUID(), kind: .gallery, title: "Gallery", hasSourceMedia: true)))
     }
 
