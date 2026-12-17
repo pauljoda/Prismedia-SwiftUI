@@ -141,6 +141,11 @@ struct EntityImageViewerPage: View {
                     title: projection.title,
                     showsControls: showsControls && isActive
                 )
+                #if !os(tvOS)
+                    .modifier(StillPictureModifier(
+                        id: item.id, title: projection.title, image: stillImage, active: isActive, showsControls: showsControls
+                    ))
+                #endif
             } else {
                 fallbackArtwork(path: projection.fallbackArtworkPath ?? item.bestCoverPath)
             }

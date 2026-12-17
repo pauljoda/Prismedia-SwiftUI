@@ -58,11 +58,23 @@ import SwiftUI
                     )
                 }
                 VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-                    TVSeasonPicker(
-                        seasons: snapshot.seasons,
-                        selectedSeasonID: snapshot.selectedSeasonID,
-                        onSelect: { season in Task { await selectSeason(id: season.id) } }
-                    )
+                    HStack {
+                        TVSeasonPicker(
+                            seasons: snapshot.seasons,
+                            selectedSeasonID: snapshot.selectedSeasonID,
+                            onSelect: { season in Task { await selectSeason(id: season.id) } }
+                        )
+                        if displayedSeries.kind == .videoSeries {
+                            VisualFilterAction(
+                                id: displayedSeries.id, title: displayedSeries.title,
+                                scope: "series", video: playbackService
+                            )
+                        }
+                        if let season = selectedSeasonDetail {
+                            VisualFilterAction(id: season.id, title: season.title, scope: "season", video: playbackService)
+                                .id(season.id)
+                        }
+                    }
                     TVEpisodeRail(
                         episodes: snapshot.episodes,
                         initialFocusEpisodeID: initialFocusEpisodeID,

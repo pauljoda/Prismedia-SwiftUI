@@ -13,6 +13,8 @@ import SwiftUI
         let onFullscreen: () -> Void
         var onDismiss: (() -> Void)?
 
+        @Environment(\.visualFilterService) private var visualFilterService
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
         @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
         @State private var controlsVisible = true
@@ -41,6 +43,14 @@ import SwiftUI
                 #if os(iOS)
                     .simultaneousGesture(fullscreenDismissGesture)
                 #endif
+                .task(id: controller.visualFilterEntityID) {
+                    guard !controller.isVisualPreview else { return }
+                    await controller.visualFilter.load(visualFilterService, for: controller.visualFilterEntityID)
+                }
+                .onChange(of: controller.visualFilter.isEditing) { _, editing in
+                    if editing && !isExpanded { onFullscreen() }
+                    showControls()
+                }
                 .task(id: autoHideTaskIdentity) { await scheduleAutoHide() }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: controlsVisible)
                 .accessibilityIdentifier("video-player.surface")
@@ -59,40 +69,87 @@ import SwiftUI
                 #endif
         }
 
-        /// Half closed on a table, iPhone Duo's fold runs across the full-screen player:
-        /// the video takes the raised half and the controls become a panel that stays
-        /// on the flat half. Otherwise the controls overlay the video and hide.
-        @ViewBuilder
+        /// The player stays attached across layout changes. Its bounds follow the
+        /// media pane, while Playback and Picture share the other side of a fold.
         private var playerLayout: some View {
-            if let fold = tabletopFold, isExpanded, isInteractive {
+            dockLayout
+                .overlayPreferenceValue(VideoStageBounds.self) { anchor in
+                    GeometryReader { proxy in
+                        let frame = anchor.map { proxy[$0] } ?? CGRect(origin: .zero, size: proxy.size)
+                        videoStage(
+                            rotation: usesTabletop ? VideoPictureRotation() : rotation,
+                            subtitleBottomInset: isExpanded && controlsVisible && !docked
+                                ? VideoPlayerControlMetrics.utilityHitSize * 1.5 : 0
+                        )
+                        .frame(width: frame.width, height: frame.height)
+                        .clipped()
+                        .position(x: frame.midX, y: frame.midY)
+                    }
+                }
+                .overlay {
+                    if !docked {
+                        chrome
+                            .opacity(controlsVisible || !isInteractive ? 1 : 0)
+                            .allowsHitTesting(controlsVisible || !isInteractive)
+                    }
+                }
+        }
+
+        private var usesTabletop: Bool { tabletopFold != nil && isExpanded && isInteractive }
+        private var docked: Bool { usesTabletop || (isExpanded && controller.visualFilter.isEditing) }
+
+        private var mediaPane: some View {
+            Color.clear
+                .anchorPreference(key: VideoStageBounds.self, value: .bounds) { $0 }
+                .accessibilityHidden(true)
+        }
+
+        @ViewBuilder
+        private var dockLayout: some View {
+            if let fold = tabletopFold, usesTabletop {
                 VStack(spacing: 0) {
-                    videoStage(subtitleBottomInset: 0)
-                        .frame(height: max(0, fold.minY))
-                    Color.black
-                        .frame(height: fold.height)
-                        .accessibilityHidden(true)
-                    VideoTabletopControlPanel(
-                        controller: controller,
-                        title: title,
-                        trickplayPlaylistPath: trickplayPlaylistPath,
-                        trickplayFrameLoader: trickplayFrameLoader,
-                        onExitFullscreen: onFullscreen,
-                        onDismiss: onDismiss
-                    )
+                    mediaPane.frame(height: max(0, fold.minY))
+                    Color.black.frame(height: fold.height).accessibilityHidden(true)
+                    if controller.visualFilter.isEditing {
+                        filterPanel
+                    } else {
+                        VideoTabletopControlPanel(
+                            controller: controller,
+                            title: title,
+                            trickplayPlaylistPath: trickplayPlaylistPath,
+                            trickplayFrameLoader: trickplayFrameLoader,
+                            onExitFullscreen: onFullscreen,
+                            onDismiss: onDismiss
+                        )
+                    }
+                }
+            } else if !docked {
+                mediaPane
+            } else if horizontalSizeClass == .compact {
+                GeometryReader { proxy in
+                    if verticalSizeClass == .compact {
+                        HStack(spacing: 0) {
+                            mediaPane
+                            filterPanel.frame(width: proxy.size.width * 0.44)
+                        }
+                    } else {
+                        VStack(spacing: 0) {
+                            mediaPane.frame(height: proxy.size.height * 0.38)
+                            filterPanel
+                        }
+                    }
                 }
             } else {
-                ZStack {
-                    videoStage(
-                        rotation: rotation,
-                        subtitleBottomInset: isExpanded && controlsVisible
-                            ? VideoPlayerControlMetrics.utilityHitSize * 1.5 : 0
-                    )
-
-                    chrome
-                        .opacity(controlsVisible || !isInteractive ? 1 : 0)
-                        .allowsHitTesting(controlsVisible || !isInteractive)
+                PrismediaArrangedPanes {
+                    mediaPane
+                } secondary: {
+                    filterPanel
                 }
             }
+        }
+
+        private var filterPanel: some View {
+            VideoFilterPanel(controller: controller, session: controller.visualFilter)
         }
 
         private func videoStage(
@@ -145,7 +202,7 @@ import SwiftUI
         private var fullscreenDismissGesture: some Gesture {
             DragGesture(minimumDistance: 24)
                 .onEnded { value in
-                    guard isExpanded, !isScrubbing,
+                    guard isExpanded, !isScrubbing, !controller.visualFilter.isEditing,
                         VideoPlayerGesturePolicy.shouldDismissFullscreen(translation: value.translation)
                     else { return }
                     onDismiss?()
@@ -263,6 +320,16 @@ import SwiftUI
                 }
                 .foregroundStyle(PrismediaColor.onMedia)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                if isInteractive, controller.visualFilter.available {
+                    Menu {
+                        VideoFilterChoices(session: controller.visualFilter, onInteraction: showControls)
+                    } label: {
+                        utilityIcon(systemImage: controller.visualFilter.active ? "camera.filters" : "slider.horizontal.3")
+                    }
+                    .accessibilityLabel("Picture Settings")
+                    .accessibilityValue(controller.visualFilter.active ? "On" : "Off")
+                    .accessibilityIdentifier("video-player.filters")
+                }
                 if isInteractive, !controller.markers.isEmpty {
                     Menu {
                         VideoMarkerChoices(controller: controller, onSelection: showControls)
@@ -323,6 +390,11 @@ import SwiftUI
 
         private var playbackOptionsMenu: some View {
             Menu {
+                if !showsExpandedChrome, controller.visualFilter.available {
+                    Menu("Picture Settings", systemImage: "camera.filters") {
+                        VideoFilterChoices(session: controller.visualFilter, onInteraction: showControls)
+                    }
+                }
                 if !showsExpandedChrome, !controller.markers.isEmpty {
                     Menu("Markers", systemImage: "bookmark") {
                         VideoMarkerChoices(controller: controller, onSelection: showControls)
@@ -441,7 +513,7 @@ import SwiftUI
             guard !voiceOverEnabled,
                 VideoPlayerChromePolicy.shouldAutoHide(
                     isPlaying: controller.isPlaying,
-                    optionsPresented: false,
+                    optionsPresented: controller.visualFilter.isEditing,
                     isScrubbing: isScrubbing
                 )
             else {
@@ -456,7 +528,7 @@ import SwiftUI
             guard !Task.isCancelled,
                 VideoPlayerChromePolicy.shouldAutoHide(
                     isPlaying: controller.isPlaying,
-                    optionsPresented: false,
+                    optionsPresented: controller.visualFilter.isEditing,
                     isScrubbing: isScrubbing
             )
             else { return }
@@ -485,6 +557,10 @@ import SwiftUI
             }
 
             private func dismissFromKeyboard() -> KeyPress.Result {
+                if controller.visualFilter.isEditing {
+                    controller.visualFilter.cancel()
+                    return .handled
+                }
                 guard isExpanded, let onDismiss else { return .ignored }
                 onDismiss()
                 return .handled

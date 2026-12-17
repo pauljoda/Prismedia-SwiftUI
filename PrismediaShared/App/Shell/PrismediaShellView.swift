@@ -13,6 +13,7 @@ public struct PrismediaShellView: View {
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
+        @State private var pictureEditor: VisualFilterPresentation?
         @State private var photosContinuity = PhotosContinuity()
     #endif
 
@@ -534,6 +535,16 @@ public struct PrismediaShellView: View {
             }
             // Both playback hosts are replaced when the size class changes.
             .photosPresentations()
+            .environment(\.visualFilterPresentation, $pictureEditor)
+            .fullScreenCover(item: $pictureEditor) { request in
+                VisualFilterEditor(
+                    session: request.session, title: request.title, scope: request.scope,
+                    video: request.video, images: request.images
+                )
+                .onDisappear { request.session.cancel() }
+            }
+            // Photo covers are presented outside the video host as well.
+            .environment(\.visualFilterService, client)
         }
     #endif
 

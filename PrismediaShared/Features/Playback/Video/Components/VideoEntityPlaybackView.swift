@@ -446,6 +446,7 @@ struct VideoEntityPlaybackView: View {
                 service: playbackService,
                 sidecarSubtitles: subtitles
             )
+            controller.setVisualFilterOwner(activationOwnerLink ?? ownerLink, source: activationOwnerLink == nil ? detail : nil)
             controller.loadMarkers(from: resolved)
             Task {
                 await controller.load(resumeAt: resumeAt)

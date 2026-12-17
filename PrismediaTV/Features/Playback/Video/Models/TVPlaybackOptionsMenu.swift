@@ -3,6 +3,7 @@
         case audio
         case subtitles
         case speed
+        case filters
         case markers
 
         var id: Self { self }
@@ -12,6 +13,7 @@
             case .audio: "Audio Tracks"
             case .subtitles: "Subtitles"
             case .speed: "Playback Speed"
+            case .filters: "Picture Settings"
             case .markers: "Markers"
             }
         }

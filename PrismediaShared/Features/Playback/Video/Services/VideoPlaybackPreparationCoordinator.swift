@@ -192,6 +192,7 @@ final class VideoPlaybackPreparationCoordinator {
             service: request.playbackService,
             subtitles: Self.subtitles(in: resolved)
         )
+        controller.setVisualFilterOwner(request.ownerLink, source: request.detail)
         controller.loadMarkers(from: resolved)
         await controller.load(resumeAt: resumeAt)
         return controller

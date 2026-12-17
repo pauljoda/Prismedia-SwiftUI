@@ -4,7 +4,7 @@
         case audio
         case subtitles
         case speed
-        case rotate
+        case filters
         case markers
     }
 #endif

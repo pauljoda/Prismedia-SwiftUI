@@ -54,6 +54,23 @@ final class VideoPlaybackSessionTests: XCTestCase {
         XCTAssertTrue(refreshed.markers.isEmpty)
     }
 
+    func testFilterTargetFollowsThePlayingEntityAcrossContainerLaunchAndReuse() throws {
+        let session = VideoPlaybackSession(service: SessionVideoPlaybackService())
+        let video = try detail(id: UUID())
+        let season = EntityLink(entityID: UUID(), kind: .videoSeason)
+        let player = session.activate(ownerLink: season, videoDetail: video, resumeAt: 0)
+        XCTAssertEqual(player.visualFilterEntityID, video.id)
+        let filter = player.visualFilter
+        let episode = EntityLink(entityID: UUID(), kind: .videoEpisode)
+        let reused = session.activate(ownerLink: episode, videoDetail: video, resumeAt: 0)
+        XCTAssertTrue(player === reused)
+        XCTAssertFalse(reused.visualFilter === filter)
+        XCTAssertEqual(reused.visualFilterEntityID, episode.entityID)
+        let movie = EntityLink(entityID: UUID(), kind: .movie)
+        _ = session.activate(ownerLink: movie, videoDetail: video, resumeAt: 0)
+        XCTAssertEqual(reused.visualFilterEntityID, movie.entityID)
+    }
+
     func testReactivatingTheSameVideoReusesControllerAndNegotiatesOnce() async throws {
         let service = SessionVideoPlaybackService()
         let session = VideoPlaybackSession(service: service)

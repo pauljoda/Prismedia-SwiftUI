@@ -107,6 +107,7 @@ struct VideoFullscreenHostedRoot: View {
                 height: geometry.size.height
             )
             playerContent
+                .environment(\.verticalSizeClass, rotatesContent ? .compact : verticalSizeClass)
                 .frame(
                     width: rotatesContent ? geometry.size.height : geometry.size.width,
                     height: rotatesContent ? geometry.size.width : geometry.size.height

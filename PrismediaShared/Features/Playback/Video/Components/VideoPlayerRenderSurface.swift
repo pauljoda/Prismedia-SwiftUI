@@ -9,8 +9,10 @@
                 #if canImport(VLCKit)
                     CompatibilityVideoSurface(
                         controller: controller,
-                        request: request
+                        request: request,
+                        adjustments: controller.visualAdjustments
                     )
+                    .compatibilityWarmth(controller.visualAdjustments.warmth)
                 #else
                     Color.black
                 #endif
@@ -19,6 +21,7 @@
                     controller: controller,
                     scalingMode: controller.videoScalingMode
                 )
+                .adjustedPlayback(controller)
             }
         }
     }

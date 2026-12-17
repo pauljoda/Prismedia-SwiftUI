@@ -9,13 +9,16 @@
             if let compatibilityRequest {
                 TVVLCPlayerController(
                     request: compatibilityRequest,
-                    controller: controller
+                    controller: controller,
+                    adjustments: controller.visualAdjustments
                 )
+                .compatibilityWarmth(controller.visualAdjustments.warmth)
             } else {
                 NativeVideoSurface(
                     controller: controller,
                     scalingMode: controller.videoScalingMode
                 )
+                .adjustedPlayback(controller)
             }
         }
     }

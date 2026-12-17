@@ -38,6 +38,8 @@
         @ViewBuilder
         private var menuActions: some View {
             switch menu {
+            case .filters:
+                VideoFilterChoices(session: controller.visualFilter, onInteraction: onInteraction)
             case .markers:
                 VideoMarkerChoices(controller: controller, onSelection: onInteraction)
             case .audio:

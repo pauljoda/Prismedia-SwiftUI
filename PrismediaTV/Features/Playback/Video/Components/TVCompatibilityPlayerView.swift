@@ -9,10 +9,10 @@
         let trickplayFrameLoader: (any TrickplayFrameLoading)?
         let onRequestDismiss: () -> Void
 
+        @Environment(\.visualFilterService) private var visualFilterService
         @Environment(\.artworkPrimaryAccent) private var artworkPrimaryAccent
         @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
-        @State private var rotation = VideoPictureRotation()
         @State private var controlsVisible = true
         @State private var controlsDismissGeneration = 0
         @State private var optionsFocusEnabled = false
@@ -28,47 +28,26 @@
         @FocusState private var focusedControl: TVCompatibilityPlayerFocusTarget?
 
         var body: some View {
-            ZStack {
-                Color.black
-                VideoPicture(rotation: rotation) {
-                    TVPlayerRenderSurface(
-                        controller: controller,
-                        compatibilityRequest: compatibilityRequest
-                    )
-                }
-                .ignoresSafeArea()
-                VideoSubtitlePlaybackOverlay(
-                    assContents: compatibilityRequest == nil ? controller.activeAssSubtitleContents : nil,
-                    content: controller.activeSubtitleContent,
-                    appearance: controller.subtitleAppearance,
-                    player: controller.player,
-                    additionalBottomInset: controlsVisible ? 240 : 0
-                )
-                .allowsHitTesting(false)
-                .ignoresSafeArea()
-
-                if controlsVisible {
-                    chrome
-                        .transition(.opacity)
-                } else {
-                    hiddenPlaybackInteractionSurface
-                }
-
-                if controller.isWaiting {
-                    ProgressView()
-                        .controlSize(.large)
-                        .tint(artworkPrimaryAccent)
-                        .accessibilityLabel("Buffering")
-                }
-
-                if let scanSide {
-                    TVPlaybackScanIndicator(side: scanSide, rate: scanRate)
+            HStack(spacing: 0) {
+                playbackStage
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if controller.visualFilter.isEditing {
+                    VideoFilterPanel(controller: controller, session: controller.visualFilter)
+                        .containerRelativeFrame(.horizontal) { width, _ in width * 0.43 }
+                        .prismediaFocusSection()
                 }
             }
             .background(Color.black)
             .prismediaFocusSection()
             .onPlayPauseCommand(perform: handlePlayPauseCommand)
             .onExitCommand(perform: handleExitCommand)
+            .task(id: controller.visualFilterEntityID) {
+                guard !controller.isVisualPreview else { return }
+                await controller.visualFilter.load(visualFilterService, for: controller.visualFilterEntityID)
+            }
+            .onChange(of: controller.visualFilter.isEditing) { _, editing in
+                if !editing { handlePlaybackOptionSelection() }
+            }
             .onChange(of: controller.isPlaying) { wasPlaying, isPlaying in
                 if isPlaying {
                     resetControlsDismissTimer()
@@ -77,7 +56,6 @@
                 }
             }
             .onChange(of: ObjectIdentifier(controller), initial: true) {
-                rotation = VideoPictureRotation()
                 resetPlaybackChrome()
             }
             .onAppear {
@@ -102,6 +80,47 @@
                 await loadTrickplayFrames()
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: controlsVisible)
+        }
+
+        private var playbackStage: some View {
+            ZStack {
+                Color.black
+                TVPlayerRenderSurface(
+                    controller: controller,
+                    compatibilityRequest: compatibilityRequest
+                )
+                .ignoresSafeArea(edges: controller.visualFilter.isEditing ? [] : .all)
+                .allowsHitTesting(false)
+                VideoSubtitlePlaybackOverlay(
+                    assContents: compatibilityRequest == nil ? controller.activeAssSubtitleContents : nil,
+                    content: controller.activeSubtitleContent,
+                    appearance: controller.subtitleAppearance,
+                    player: controller.player,
+                    additionalBottomInset: controlsVisible && !controller.visualFilter.isEditing ? 240 : 0
+                )
+                .allowsHitTesting(false)
+                .ignoresSafeArea(edges: controller.visualFilter.isEditing ? [] : .all)
+
+                if !controller.visualFilter.isEditing {
+                    if controlsVisible {
+                        chrome
+                            .transition(.opacity)
+                    } else {
+                        hiddenPlaybackInteractionSurface
+                    }
+                }
+
+                if controller.isWaiting {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(artworkPrimaryAccent)
+                        .accessibilityLabel("Buffering")
+                }
+
+                if let scanSide {
+                    TVPlaybackScanIndicator(side: scanSide, rate: scanRate)
+                }
+            }
         }
 
         private var chrome: some View {
@@ -228,23 +247,9 @@
                 optionButton(.audio, target: .audio, systemImage: "waveform")
                 optionButton(.subtitles, target: .subtitles, systemImage: "captions.bubble")
                 optionButton(.speed, target: .speed, systemImage: "speedometer")
-                Button {
-                    rotation.turnClockwise()
-                    revealControls()
-                } label: {
-                    Label("Rotate Video", systemImage: "rotate.right")
-                        .labelStyle(.iconOnly)
-                        .font(.body.weight(.semibold))
-                        .frame(width: 22, height: 22)
-                        .padding(10)
+                if controller.visualFilter.available {
+                    optionButton(.filters, target: .filters, systemImage: "camera.filters")
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .focused($focusedControl, equals: .rotate)
-                .accessibilityValue("\(rotation.degrees)°")
-                .accessibilityHint("Turns the picture clockwise by 90 degrees")
-                .accessibilityIdentifier("video-player.rotate")
-                .onMoveCommand { handlePlaybackOptionsMove(from: .rotate, direction: $0) }
                 if !controller.markers.isEmpty {
                     optionButton(.markers, target: .markers, systemImage: "bookmark")
                 }
@@ -297,7 +302,7 @@
         private var canAutoDismissControls: Bool {
             VideoPlayerChromePolicy.shouldAutoHide(
                 isPlaying: controller.isPlaying,
-                optionsPresented: optionsFocusEnabled || voiceOverEnabled
+                optionsPresented: optionsFocusEnabled || voiceOverEnabled || controller.visualFilter.isEditing
             )
         }
 
@@ -399,10 +404,11 @@
             case (.speed, .left): target = .subtitles
             case (_, .down): target = .timeline
             case (.audio, .left): target = .audio
-            case (.speed, .right): target = .rotate
-            case (.rotate, .left): target = .speed
-            case (.rotate, .right): target = controller.markers.isEmpty ? .rotate : .markers
-            case (.markers, .left): target = .rotate
+            case (.speed, .right):
+                target = controller.visualFilter.available ? .filters : (controller.markers.isEmpty ? .speed : .markers)
+            case (.filters, .left): target = .speed
+            case (.filters, .right): target = controller.markers.isEmpty ? .filters : .markers
+            case (.markers, .left): target = controller.visualFilter.available ? .filters : .speed
             case (.markers, .right): target = .markers
             default: target = nil
             }
@@ -446,6 +452,10 @@
         }
 
         private func handlePlayPauseCommand() {
+            if controller.visualFilter.isEditing {
+                controller.togglePlayback()
+                return
+            }
             revealControls()
             moveFocus(to: .timeline)
             if scanSide != nil {
@@ -460,6 +470,10 @@
         }
 
         private func handleExitCommand() {
+            if controller.visualFilter.isEditing {
+                controller.visualFilter.cancel()
+                return
+            }
             guard controlsVisible else {
                 onRequestDismiss()
                 return

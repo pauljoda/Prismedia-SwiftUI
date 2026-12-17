@@ -7,6 +7,7 @@
         struct CompatibilityVideoSurface: UIViewRepresentable {
             let controller: VideoPlaybackController
             let request: VideoCompatibilityPlaybackRequest
+            var adjustments = VisualAdjustments.neutral
 
             func makeCoordinator() -> VLCPlaybackAdapter {
                 VLCPlaybackAdapter(controller: controller)
@@ -21,6 +22,7 @@
 
             func updateUIView(_ view: UIView, context: Context) {
                 context.coordinator.update(request, controller: controller, drawable: view)
+                context.coordinator.apply(adjustments)
             }
 
             static func dismantleUIView(_ view: UIView, coordinator: VLCPlaybackAdapter) {
@@ -33,6 +35,7 @@
         struct CompatibilityVideoSurface: NSViewRepresentable {
             let controller: VideoPlaybackController
             let request: VideoCompatibilityPlaybackRequest
+            var adjustments = VisualAdjustments.neutral
 
             func makeCoordinator() -> VLCPlaybackAdapter {
                 VLCPlaybackAdapter(controller: controller)
@@ -48,6 +51,7 @@
 
             func updateNSView(_ view: NSView, context: Context) {
                 context.coordinator.update(request, controller: controller, drawable: view)
+                context.coordinator.apply(adjustments)
             }
 
             static func dismantleNSView(_ view: NSView, coordinator: VLCPlaybackAdapter) {

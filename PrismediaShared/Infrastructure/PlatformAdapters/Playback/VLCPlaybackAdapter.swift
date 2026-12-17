@@ -6,6 +6,7 @@
     final class VLCPlaybackAdapter: NSObject, VLCMediaPlayerDelegate {
         private weak var controller: VideoPlaybackController?
         private var mediaPlayer: VLCMediaPlayer?
+        private var appliedAdjustments = VisualAdjustments.neutral
         private var request: VideoCompatibilityPlaybackRequest?
         private var openingState = VideoCompatibilityPlaybackOpeningState()
         private var stateFilter = VideoCompatibilityPlaybackStateFilter()
@@ -83,6 +84,22 @@
                 hasRequestedPlayback: controller?.hasRequestedPlayback == true
             )
             player.play()
+        }
+
+        func apply(_ values: VisualAdjustments) {
+            guard values != appliedAdjustments, let player = mediaPlayer else { return }
+            let filter = player.adjustFilter
+            appliedAdjustments = values
+            guard values != .neutral else {
+                filter.isEnabled = false
+                return
+            }
+            filter.isEnabled = true
+            filter.gamma.value = NSNumber(value: 1 / values.gamma)
+            filter.brightness.value = NSNumber(value: values.brightnessScale)
+            filter.contrast.value = NSNumber(value: values.contrastScale)
+            filter.saturation.value = NSNumber(value: values.saturationScale)
+            filter.hue.value = NSNumber(value: values.hue)
         }
 
         func update(
@@ -319,6 +336,7 @@
             mediaPlayer?.stop()
             mediaPlayer?.drawable = nil
             mediaPlayer = nil
+            appliedAdjustments = .neutral
             openingState = VideoCompatibilityPlaybackOpeningState()
             stateFilter = VideoCompatibilityPlaybackStateFilter()
             audioSelectionState = VideoCompatibilityAudioSelectionState()

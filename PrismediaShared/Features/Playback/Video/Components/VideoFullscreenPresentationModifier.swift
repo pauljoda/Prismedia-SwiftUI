@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct VideoFullscreenPresentationModifier: ViewModifier {
+    @Environment(\.visualFilterService) private var visualFilterService
     @Binding var isPresented: Bool
     let controller: VideoPlaybackController?
     let title: String
@@ -37,6 +38,7 @@ struct VideoFullscreenPresentationModifier: ViewModifier {
                         MacVideoFullscreenPresentationBridge(
                             isPresented: isPresented,
                             fullscreenContent: expandedPlayer
+                                .environment(\.visualFilterService, visualFilterService)
                                 .environment(\.artworkPrimaryAccent, artworkPrimaryAccent)
                                 .preferredColorScheme(.dark),
                             windowController: macFullscreenWindowController,
@@ -59,7 +61,7 @@ struct VideoFullscreenPresentationModifier: ViewModifier {
                     .background {
                         VideoFullscreenPresentationBridge(
                             isPresented: isPresented,
-                            fullscreenContent: hostedRoot,
+                            fullscreenContent: hostedRoot.environment(\.visualFilterService, visualFilterService),
                             contentID: nil,
                             presentationController: fullscreenPresentationController,
                             onDismiss: iOSPresentationDidDismiss

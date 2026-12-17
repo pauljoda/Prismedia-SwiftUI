@@ -47,6 +47,30 @@ public final class VideoPlaybackController {
     }
 
     private let videoID: UUID
+    let isVisualPreview: Bool
+    private(set) var visualFilterEntityID: UUID
+    private(set) var visualFilter = VisualFilterSession()
+    private var previewAdjustments = VisualAdjustments.neutral
+    var visualAdjustments: VisualAdjustments {
+        get { isVisualPreview ? previewAdjustments : visualFilter.applied }
+        set { previewAdjustments = newValue }
+    }
+
+    /// A series or season page launches its child. A movie or episode may own a backing file.
+    func setVisualFilterOwner(_ owner: EntityLink, source: EntityDetail?) {
+        let id: UUID
+        if owner.kind == .movie || owner.kind == .videoEpisode {
+            id = owner.entityID
+        } else if let source, source.kind == .videoEpisode || source.kind == .movie {
+            id = source.id
+        } else {
+            id = videoID
+        }
+        guard id != visualFilterEntityID else { return }
+        visualFilterEntityID = id
+        visualFilter = VisualFilterSession()
+    }
+
     private let service: any VideoPlaybackServicing
     private let preferredEngine: VideoPlaybackEngine
     private let vlcNetworkCachingSeconds: Int
@@ -115,7 +139,8 @@ public final class VideoPlaybackController {
         videoID: UUID,
         service: any VideoPlaybackServicing,
         sidecarSubtitles: [EntitySubtitle] = [],
-        preferredEngine: VideoPlaybackEngine = .automatic
+        preferredEngine: VideoPlaybackEngine = .automatic,
+        isVisualPreview: Bool = false
     ) {
         self.init(
             videoID: videoID,
@@ -123,7 +148,8 @@ public final class VideoPlaybackController {
             audioSession: SystemVideoAudioSession(),
             sidecarSubtitles: sidecarSubtitles,
             preferredEngine: preferredEngine,
-            vlcNetworkCachingSeconds: VLCNetworkCachingSettings.defaultSeconds
+            vlcNetworkCachingSeconds: VLCNetworkCachingSettings.defaultSeconds,
+            isVisualPreview: isVisualPreview
         )
     }
 
@@ -134,9 +160,12 @@ public final class VideoPlaybackController {
         sidecarSubtitles: [EntitySubtitle] = [],
         displayCriteria: VideoDisplayCriteriaIntegration = .inactive,
         preferredEngine: VideoPlaybackEngine = .automatic,
-        vlcNetworkCachingSeconds: Int = VLCNetworkCachingSettings.defaultSeconds
+        vlcNetworkCachingSeconds: Int = VLCNetworkCachingSettings.defaultSeconds,
+        isVisualPreview: Bool = false
     ) {
         self.videoID = videoID
+        self.visualFilterEntityID = videoID
+        self.isVisualPreview = isVisualPreview
         self.service = service
         self.preferredEngine = preferredEngine
         self.vlcNetworkCachingSeconds = VLCNetworkCachingSettings.normalizedSeconds(
@@ -146,7 +175,7 @@ public final class VideoPlaybackController {
         self.displayCriteria = displayCriteria
         self.sidecarSubtitles = sidecarSubtitles
         playbackReporter = VideoPlaybackReporter(
-            service: service as? any VideoPlaybackReporting
+            service: isVisualPreview ? nil : service as? any VideoPlaybackReporting
         )
         configureSidecarChoices()
         timeObserver = player.addPeriodicTimeObserver(

@@ -77,6 +77,18 @@ extension EntityDetailView {
             .padding(.horizontal, detailHorizontalPadding)
         }
 
+        #if !os(tvOS)
+            if detail.kind == .gallery || detail.kind == .videoSeries || detail.kind == .videoSeason {
+                VisualFilterAction(
+                    id: detail.id, title: detail.title,
+                    scope: detail.kind == .gallery ? "gallery" : (detail.kind == .videoSeason ? "season" : "series"),
+                    video: detail.kind == .gallery ? nil : dependencies.videoPlaybackService,
+                    images: detail.kind == .gallery ? dependencies.imageSourceLoader : nil
+                )
+                .padding(.horizontal, detailHorizontalPadding)
+            }
+        #endif
+
         if detail.kind == .collection {
             CollectionMembersView(
                 collectionID: detail.id,

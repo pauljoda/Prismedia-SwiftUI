@@ -3,6 +3,7 @@ import SwiftUI
 struct VideoPlaybackHost<Content: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var session: VideoPlaybackSession
+    private let filters: any VisualFilterServicing
     private let content: (VideoPlaybackSession) -> Content
     private let onRestore: (EntityLink) -> Void
 
@@ -31,12 +32,14 @@ struct VideoPlaybackHost<Content: View>: View {
             )
         )
         self.onRestore = onRestore
+        self.filters = client
         self.content = content
     }
 
     var body: some View {
         content(session)
             .environment(\.videoPlaybackSession, session)
+            .environment(\.visualFilterService, filters)
             .onAppear { session.onRestoreNavigation = onRestore }
             .onChange(of: scenePhase) { _, newPhase in
                 guard newPhase == .background else { return }

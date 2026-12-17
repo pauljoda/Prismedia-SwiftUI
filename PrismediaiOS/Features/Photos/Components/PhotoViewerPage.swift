@@ -31,6 +31,10 @@
                     .onTapGesture(perform: onTap)
                 } else if let image = original ?? preview {
                     ZoomableImage(image: image, isActive: isActive, onTap: onTap)
+                        .modifier(StillPictureModifier(
+                            id: photo.id, title: photo.title, image: Image(decorative: image, scale: 1),
+                            active: isActive && original != nil, showsControls: showsControls
+                        ))
                         .accessibilityElement()
                         .accessibilityLabel(photo.title)
                         .accessibilityAddTraits(.isImage)

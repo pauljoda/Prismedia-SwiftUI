@@ -54,6 +54,16 @@
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
 
+                if controller.visualFilter.available {
+                    Menu {
+                        VideoFilterChoices(session: controller.visualFilter, onInteraction: {})
+                    } label: {
+                        tileLabel("Picture Settings", systemImage: "camera.filters")
+                    }
+                    .buttonStyle(.glass)
+                    .frame(width: PrismediaLayout.minimumHitTarget * 1.5)
+                }
+
                 #if os(iOS)
                     if controller.renderer == .native {
                         Button(action: controller.startPictureInPicture) {

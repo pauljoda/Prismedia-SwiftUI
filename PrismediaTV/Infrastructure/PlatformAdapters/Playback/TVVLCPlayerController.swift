@@ -5,6 +5,7 @@
     struct TVVLCPlayerController: UIViewControllerRepresentable {
         let request: VideoCompatibilityPlaybackRequest
         let controller: VideoPlaybackController
+        var adjustments = VisualAdjustments.neutral
 
         func makeCoordinator() -> VLCPlaybackAdapter {
             VLCPlaybackAdapter(controller: controller)
@@ -26,6 +27,7 @@
                 controller: controller,
                 drawable: viewController.view
             )
+            context.coordinator.apply(adjustments)
         }
 
         static func dismantleUIViewController(
