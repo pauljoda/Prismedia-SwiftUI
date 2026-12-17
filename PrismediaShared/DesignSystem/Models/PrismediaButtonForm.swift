@@ -7,6 +7,8 @@ enum PrismediaButtonForm: Hashable, Sendable {
     case splitLabel
     case fillIcon
     case compactIcon
+    /// A circular accessory aligned with full-height fields and actions.
+    case actionIcon
 
     var buttonBorderShape: ButtonBorderShape {
         switch self {
@@ -14,14 +16,14 @@ enum PrismediaButtonForm: Hashable, Sendable {
             .automatic
         case .fill, .splitLabel, .fillIcon:
             .capsule
-        case .compactIcon:
+        case .compactIcon, .actionIcon:
             .circle
         }
     }
 
     var requiresSystemImage: Bool {
         switch self {
-        case .fillIcon, .compactIcon:
+        case .fillIcon, .compactIcon, .actionIcon:
             true
         case .automatic, .fill, .splitLabel:
             false

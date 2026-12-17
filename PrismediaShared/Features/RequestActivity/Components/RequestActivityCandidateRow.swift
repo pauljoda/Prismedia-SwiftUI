@@ -63,9 +63,11 @@ import SwiftUI
 
         private var identity: some View {
             HStack(alignment: .top, spacing: PrismediaSpacing.small) {
-                Image(systemName: RequestActivityReleasePolicy.categorySystemImage(for: category))
-                    .foregroundStyle(PrismediaColor.textMuted)
-                    .accessibilityHidden(true)
+                if layout == .dense {
+                    Image(systemName: RequestActivityReleasePolicy.categorySystemImage(for: category))
+                        .foregroundStyle(PrismediaColor.textMuted)
+                        .accessibilityHidden(true)
+                }
 
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                     Text(RequestActivityReleasePolicy.displayTitle(for: candidate))
@@ -106,15 +108,16 @@ import SwiftUI
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(PrismediaColor.textSecondary)
                 .padding(.horizontal, PrismediaSpacing.small)
-                .padding(.vertical, PrismediaSpacing.extraSmall / 2)
+                .padding(.vertical, PrismediaSpacing.extraExtraSmall)
                 .background(PrismediaColor.controlFill, in: .capsule)
         }
 
         private var dispositionLabel: some View {
-            Label(
-                RequestActivityReleasePolicy.statusLabel(for: candidate),
-                systemImage: RequestActivityReleasePolicy.statusSystemImage(for: candidate)
-            )
+            HStack(spacing: PrismediaSpacing.extraSmall) {
+                Image(systemName: RequestActivityReleasePolicy.statusSystemImage(for: candidate))
+                    .accessibilityHidden(true)
+                Text(RequestActivityReleasePolicy.statusLabel(for: candidate))
+            }
             .font(.caption2.weight(.semibold))
             .foregroundStyle(dispositionForegroundStyle)
         }
@@ -133,13 +136,13 @@ import SwiftUI
         private var actions: some View {
             if hasActions {
                 if layout == .card {
-                    HStack(spacing: PrismediaSpacing.medium) {
+                    PrismediaGlassButtonGroup(spacing: PrismediaSpacing.medium) {
                         actionButtons(form: .fill)
                     }
                     .frame(maxWidth: .infinity)
                     .prismediaCompactActionControlSize()
                 } else {
-                    HStack(spacing: PrismediaSpacing.medium) {
+                    PrismediaGlassButtonGroup(spacing: PrismediaSpacing.medium) {
                         actionButtons(form: .compactIcon)
                     }
                     .prismediaCompactActionControlSize()
@@ -168,7 +171,7 @@ import SwiftUI
                 PrismediaButton(
                     "Blocklist release",
                     systemImage: "hand.raised",
-                    form: .compactIcon,
+                    form: layout == .card ? .actionIcon : .compactIcon,
                     isLoading: true,
                     loadingTitle: "Blocking…"
                 ) {}
@@ -176,7 +179,7 @@ import SwiftUI
                 PrismediaButton(
                     "More Actions",
                     systemImage: "ellipsis",
-                    form: .compactIcon
+                    form: layout == .card ? .actionIcon : .compactIcon
                 ) {
                     if let infoURL {
                         Link(destination: infoURL) {

@@ -114,7 +114,7 @@ struct PrismediaButton: View {
 
     private var paddedButtonLabel: some View {
         buttonLabel
-            .padding(.horizontal, form == .splitLabel ? 0 : PrismediaSpacing.small)
+            .padding(.horizontal, form == .splitLabel || form == .actionIcon ? 0 : PrismediaSpacing.small)
             .padding(
                 .vertical,
                 form == .compactIcon
@@ -145,6 +145,10 @@ struct PrismediaButton: View {
             compactIconLabel
                 .font(.headline.weight(.bold))
                 .frame(maxWidth: .infinity)
+        case .actionIcon:
+            compactIconLabel
+                .font(.body.weight(.medium))
+                .frame(minWidth: PrismediaLayout.actionIconLabelSide, minHeight: PrismediaLayout.actionIconLabelSide)
         case .compactIcon:
             compactIconLabel
         }

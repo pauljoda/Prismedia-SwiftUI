@@ -13,7 +13,7 @@ import SwiftUI
             PrismediaButton(
                 "Acquisition actions",
                 systemImage: "ellipsis",
-                form: .compactIcon,
+                form: .actionIcon,
                 menuContent: {
                     if !lifecycleActions.isEmpty {
                         Section("Acquisition") {

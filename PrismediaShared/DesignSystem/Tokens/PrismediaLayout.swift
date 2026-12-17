@@ -3,6 +3,12 @@ import CoreGraphics
 public enum PrismediaLayout {
     /// Keep side-by-side text controls level with an icon and headline primary action.
     public static let splitLabelHeight: CGFloat = 24
+    /// Square label inside the native circular glass bezel, aligned with the neighboring action.
+    #if os(macOS)
+        public static let actionIconLabelSide: CGFloat = 16
+    #else
+        public static let actionIconLabelSide: CGFloat = 30
+    #endif
     public static let hairline: CGFloat = 1
     public static let focusRing: CGFloat = 3
     public static let selectionBorder: CGFloat = 2

@@ -142,16 +142,19 @@ import SwiftUI
         private var headerCount: some View {
             Text("\(eligibleCount) eligible · \(candidates.count) total")
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(PrismediaColor.textMuted)
+                .foregroundStyle(PrismediaColor.textSecondary)
         }
 
         private var controls: some View {
             VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-                HStack(spacing: PrismediaSpacing.medium) {
-                    TextField("Filter releases or indexers", text: $query)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityLabel("Filter releases or indexers")
+                PrismediaGlassButtonGroup(spacing: PrismediaSpacing.medium) {
+                    PrismediaFilterField(
+                        label: "Filter releases or indexers",
+                        prompt: dynamicType.isAccessibilitySize ? "Filter" : "Filter releases",
+                        text: $query
+                    )
                     sortMenu
+                        .fixedSize()
                 }
                 relevanceToggle
             }
@@ -161,13 +164,9 @@ import SwiftUI
         private var relevanceToggle: some View {
             if rejectedCount > 0 {
                 Toggle(isOn: $showsOnlyRelevant) {
-                    VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-                        Text("Show Only Relevant")
-                        if hiddenCount > 0 {
-                            Text("\(hiddenCount) hidden")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(PrismediaColor.textMuted)
-                        }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.small) { relevanceLabel }
+                        VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) { relevanceLabel }
                     }
                 }
                 .font(.subheadline)
@@ -175,11 +174,21 @@ import SwiftUI
             }
         }
 
+        @ViewBuilder
+        private var relevanceLabel: some View {
+            Text("Show Only Relevant")
+            if hiddenCount > 0 {
+                Text("\(hiddenCount) hidden")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(PrismediaColor.textSecondary)
+            }
+        }
+
         private var sortMenu: some View {
             PrismediaButton(
                 "Sort releases: \(sort.title)",
                 systemImage: "arrow.up.arrow.down",
-                form: .compactIcon
+                form: .actionIcon
             ) {
                 ForEach(RequestActivityReleaseSort.allCases, id: \.self) { option in
                     Button {
@@ -285,7 +294,7 @@ import SwiftUI
                     .gridColumnAlignment(.trailing)
             }
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(PrismediaColor.textMuted)
+            .foregroundStyle(PrismediaColor.textSecondary)
             .textCase(.uppercase)
             .padding(.vertical, PrismediaSpacing.small)
         }
