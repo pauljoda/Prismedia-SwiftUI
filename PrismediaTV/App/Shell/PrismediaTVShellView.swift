@@ -67,13 +67,7 @@ import SwiftUI
 
         @ViewBuilder
         private func tabNavigationContent(_ tab: TVAppTab) -> some View {
-            if tab == TVAppCatalog.photos {
-                NavigationStack {
-                    TVPhotosView(service: PhotosService(client: client), dependencies: detailDependencies)
-                        .ignoresSafeArea(.container, edges: .horizontal)
-                }
-                .id(environment.allowsNsfwContent)
-            } else if tab.id == "account" {
+            if tab.id == "account" {
                 NavigationStack(path: $settingsPath) {
                     tabContent(tab)
                         .ignoresSafeArea(.container, edges: .horizontal)
@@ -125,10 +119,10 @@ import SwiftUI
                         title: tab.title,
                         query: query,
                         supportsSearch: isSearch,
-                        minimumColumnWidth: 270
+                        minimumColumnWidth: PrismediaLayout.televisionGridMinimumWidth
                     ),
                     loader: TVPlaybackCatalogLoader(client: client, playlistsOnly: isPlaylist),
-                    horizontalContentPadding: TVAppCatalog.musicSections.contains(tab)
+                    horizontalContentPadding: query.kind == .gallery || TVAppCatalog.musicSections.contains(tab)
                         ? PrismediaLayout.televisionContentInset : nil,
                     feedMediaDependencies: EntityMediaFeedDependencies(
                         detailLoader: dependencies.detailLoader,

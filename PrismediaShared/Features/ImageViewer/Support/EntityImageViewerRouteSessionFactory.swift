@@ -8,8 +8,10 @@ enum EntityImageViewerRouteSessionFactory {
     ) -> EntityImageViewerSession? {
         guard link.kind == .image, link.intent != .metadata else { return nil }
 
+        let sequence = link.mediaPosition?.sequence ?? link.mediaSequence
+        let selectedID = link.mediaPosition?.selectedID ?? link.entityID
         let selected =
-            link.mediaSequence?.items.first { $0.id == link.entityID }
+            sequence?.items.first { $0.id == selectedID }
             ?? link.sourceThumbnail.flatMap { $0.id == link.entityID ? $0 : nil }
             ?? EntityThumbnail(
                 id: link.entityID,
@@ -20,10 +22,12 @@ enum EntityImageViewerRouteSessionFactory {
                 parentKind: link.parentKind,
                 coverURL: link.thumbnailPreview?.artworkPath
             )
-        return EntityImageViewerSession(
+        let session = EntityImageViewerSession(
             selected: selected,
-            sequence: link.mediaSequence,
+            sequence: sequence,
             sequenceLoader: sequenceLoader
         )
+        session.routePosition = link.mediaPosition
+        return session
     }
 }

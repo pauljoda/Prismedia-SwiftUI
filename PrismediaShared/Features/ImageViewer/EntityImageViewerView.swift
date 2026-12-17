@@ -3,6 +3,8 @@ import SwiftUI
 public struct EntityImageViewerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var contentLoader: EntityMediaContentLoader
     @State private var exportStore: EntityImageExportStore
     @State private var chrome = EntityImageViewerChromeState()
@@ -10,6 +12,10 @@ public struct EntityImageViewerView: View {
     @State private var metadataLink: EntityLink?
     @State private var consumptionReporter: EntityConsumptionReporter
     @GestureState private var dismissDragTranslation = CGSize.zero
+
+    #if os(tvOS)
+        @State private var playing = false
+    #endif
 
     private let session: EntityImageViewerSession
     private let initialDetail: EntityDetail?
@@ -84,6 +90,36 @@ public struct EntityImageViewerView: View {
             viewerContent
                 .suppressesMusicMiniPlayer()
                 .toolbarVisibility(chrome.isVisible ? .visible : .hidden)
+        #elseif os(tvOS)
+            viewerContent
+                .toolbarVisibility(.hidden, for: .tabBar)
+                .focusable()
+                .focusEffectDisabled()
+                .onMoveCommand { direction in
+                    guard direction == .left || direction == .right else { return }
+                    playing = false
+                    moveCommand(direction)
+                    revealPosition()
+                }
+                .onPlayPauseCommand {
+                    guard session.sequence.items.count > 1 else { return }
+                    playing.toggle()
+                    revealPosition()
+                }
+                .onTapGesture(perform: contentTapped)
+                .task(id: playing && scenePhase == .active ? session.currentEntityID : nil) {
+                    guard playing, scenePhase == .active else { return }
+                    do { try await Task.sleep(for: .seconds(6)) } catch { return }
+                    let previous = session.currentEntityID
+                    move(.next)
+                    if previous == session.currentEntityID {
+                        playing = false
+                        revealPosition()
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if chrome.isVisible { televisionCaption }
+                }
         #else
             viewerContent
         #endif
@@ -93,7 +129,15 @@ public struct EntityImageViewerView: View {
         GeometryReader { viewport in
             ZStack {
                 Color.black.ignoresSafeArea()
-                pager(viewportSize: viewport.size)
+                #if os(tvOS)
+                    if let item = session.currentItem {
+                        mediaPage(item)
+                            .frame(width: viewport.size.width, height: viewport.size.height)
+                            .id(item.id)
+                    }
+                #else
+                    pager(viewportSize: viewport.size)
+                #endif
             }
         }
         .ignoresSafeArea()
@@ -112,6 +156,27 @@ public struct EntityImageViewerView: View {
         .scaleEffect(dismissScale)
         #if !os(tvOS)
             .simultaneousGesture(dismissGesture)
+            .overlay(alignment: .bottom) {
+                if chrome.isVisible, session.sequence.items.count > 1 {
+                    EntityImageFilmstrip(session: session) { interacting in
+                        if interacting {
+                            chromeTask?.cancel()
+                        } else {
+                            scheduleChromeHide()
+                        }
+                    }
+                    .background {
+                        LinearGradient(
+                            colors: [.clear, PrismediaColor.background.opacity(0.75)],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .onChange(of: voiceOverEnabled) { scheduleChromeHide() }
         #endif
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Image viewer")
@@ -163,18 +228,54 @@ public struct EntityImageViewerView: View {
         .prismediaEntityDestination(item: $metadataLink, dependencies: dependencies)
     }
 
+    private func mediaPage(_ item: EntityThumbnail) -> some View {
+        EntityImageViewerPage(
+            item: item,
+            initialDetail: item.id == initialDetail?.id ? initialDetail : nil,
+            contentLoader: contentLoader,
+            exportStore: exportStore,
+            isActive: item.id == session.currentEntityID,
+            showsControls: chrome.isVisible
+        )
+    }
+
+    #if os(tvOS)
+        private func revealPosition() {
+            if !chrome.isVisible { chrome.contentTapped() }
+            scheduleChromeHide()
+        }
+
+        private var televisionCaption: some View {
+            HStack(spacing: PrismediaSpacing.extraLarge) {
+                Text(session.currentItem?.title ?? "Image")
+                    .font(.headline)
+                Spacer()
+                if session.sequence.items.count > 1 {
+                    Label(playing ? "Pause slideshow" : "Play slideshow", systemImage: "playpause.fill")
+                        .font(.caption)
+                        .foregroundStyle(PrismediaColor.textSecondary)
+                    Text(positionLabel)
+                        .font(.callout.monospacedDigit())
+                        .fixedSize()
+                }
+            }
+            .foregroundStyle(PrismediaColor.onMedia)
+            .padding(.horizontal, PrismediaLayout.televisionContentInset)
+            .padding(.bottom, PrismediaSpacing.section)
+            .padding(.top, PrismediaLayout.televisionContentInset)
+            .background {
+                LinearGradient(colors: [.clear, PrismediaColor.background.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            }
+            .allowsHitTesting(false)
+        }
+    #endif
+
     private func pager(viewportSize: CGSize) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(session.sequence.items) { item in
-                    EntityImageViewerPage(
-                        item: item,
-                        initialDetail: item.id == initialDetail?.id ? initialDetail : nil,
-                        contentLoader: contentLoader,
-                        exportStore: exportStore,
-                        isActive: item.id == session.currentEntityID,
-                        showsControls: chrome.isVisible
-                    )
+                    mediaPage(item)
                     .frame(width: viewportSize.width, height: viewportSize.height)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: contentTapped)
@@ -241,7 +342,7 @@ public struct EntityImageViewerView: View {
         let paging = EntityImageViewerPaging(entityIDs: session.sequence.items.map(\.id))
         guard let destination = paging.destination(from: currentEntityID, direction: direction)
         else { return }
-        withAnimation(.snappy) { session.select(destination) }
+        withAnimation(reduceMotion ? nil : .snappy) { session.select(destination) }
     }
 
     #if os(macOS) || os(tvOS)
@@ -261,7 +362,7 @@ public struct EntityImageViewerView: View {
 
     private func scheduleChromeHide() {
         chromeTask?.cancel()
-        guard chrome.shouldScheduleHide else { return }
+        guard chrome.shouldScheduleHide, !voiceOverEnabled else { return }
         chromeTask = Task { @MainActor in
             try? await Task.sleep(for: EntityImageViewerChromeState.autoHideDelay)
             guard !Task.isCancelled else { return }

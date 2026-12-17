@@ -7,6 +7,12 @@ enum TVPlaybackCatalogPolicy {
     static let musicKinds: [EntityKind] = [.musicArtist, .audioLibrary, .audioTrack]
 
     static func accepts(_ item: EntityThumbnail) -> Bool {
-        item.hasSourceMedia && (videoKinds.contains(item.kind) || musicKinds.contains(item.kind))
+        item.hasSourceMedia && (item.kind == .gallery || videoKinds.contains(item.kind) || musicKinds.contains(item.kind))
+    }
+
+    /// Images are available inside a gallery only. Personal photos never become a TV library or search result.
+    static func accepts(_ item: EntityThumbnail, in query: EntityListQuery) -> Bool {
+        if query.kind == .image { return item.kind == .image && item.hasSourceMedia && item.parentKind == .gallery }
+        return accepts(item)
     }
 }

@@ -9,6 +9,7 @@ public final class EntityImageViewerSession {
     public private(set) var isLoadingNextPage = false
     public private(set) var paginationErrorMessage: String?
 
+    @ObservationIgnored var routePosition: EntityMediaPosition?
     @ObservationIgnored private let sequenceLoader: (any EntityMediaSequenceLoading)?
     @ObservationIgnored private let pagingPolicy: EntityImageViewerPagingPolicy
     @ObservationIgnored private var requestedCursors = Set<String>()
@@ -38,6 +39,8 @@ public final class EntityImageViewerSession {
     public func select(_ entityID: UUID) {
         guard sequence.index(of: entityID) != nil else { return }
         currentEntityID = entityID
+        routePosition?.selectedID = entityID
+        routePosition?.sequence = sequence
     }
 
     public func loadNextPageIfNeeded() async {

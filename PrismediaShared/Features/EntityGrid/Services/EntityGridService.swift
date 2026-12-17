@@ -22,6 +22,19 @@ public struct EntityGridService {
         self.loader = loader
     }
 
+    /// Local offsets must never be sent to the server as cursors for the entire image library.
+    func mediaSequence(
+        for snapshot: EntityGridSnapshot, configuration: EntityGridConfiguration, pageSize: Int
+    ) -> EntityMediaSequence {
+        if let local = loader as? StaticEntityGridLoader, snapshot.hasNextPage {
+            return local.imageSequence(
+                query: snapshot.controls.applying(to: configuration.query),
+                search: snapshot.activeSearch
+            )
+        }
+        return snapshot.mediaSequence(configuration: configuration, pageSize: pageSize)
+    }
+
     public func loadFirstPage(_ request: EntityGridPageRequest) async throws -> EntityGridPage {
         let response = try await loadResponse(for: request, cursor: nil)
         try Task.checkCancellation()

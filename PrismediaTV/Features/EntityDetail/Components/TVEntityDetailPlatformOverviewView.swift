@@ -57,6 +57,8 @@
                     }
                     if presentation.detail.kind == .movie {
                         defaultOverview()
+                    } else if presentation.detail.kind == .gallery {
+                        GalleryViewingAction(detail: presentation.detail)
                     }
                 }
                 .frame(maxWidth: 960, alignment: .topLeading)

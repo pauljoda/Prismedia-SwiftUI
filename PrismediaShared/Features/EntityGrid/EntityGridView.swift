@@ -540,8 +540,8 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
         {
             EntityMediaFeedView(
                 items: snapshot.items,
-                mediaSequence: snapshot.mediaSequence(
-                    configuration: configuration,
+                mediaSequence: service.mediaSequence(
+                    for: snapshot, configuration: configuration,
                     pageSize: pageSize
                 ),
                 dependencies: feedMediaDependencies,
@@ -553,8 +553,8 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
         } else {
             EntityThumbnailGrid(
                 items: snapshot.items,
-                mediaSequence: snapshot.mediaSequence(
-                    configuration: configuration,
+                mediaSequence: service.mediaSequence(
+                    for: snapshot, configuration: configuration,
                     pageSize: pageSize
                 ),
                 minimumColumnWidth: configuration.minimumColumnWidth,

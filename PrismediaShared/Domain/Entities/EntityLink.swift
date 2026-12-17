@@ -9,6 +9,8 @@ public struct EntityLink: Hashable, Sendable {
     public let sourceThumbnail: EntityThumbnail?
     public let thumbnailPreview: EntityLinkPreview?
     public let mediaSequence: EntityMediaSequence?
+    // The selected page changes without changing navigation identity.
+    let mediaPosition: EntityMediaPosition?
     public var previewSubtitle: String? { thumbnailPreview?.subtitle }
 
     public init(
@@ -29,6 +31,7 @@ public struct EntityLink: Hashable, Sendable {
         self.sourceThumbnail = sourceThumbnail
         self.thumbnailPreview = thumbnailPreview
         self.mediaSequence = mediaSequence
+        mediaPosition = kind == .image && intent != .metadata ? EntityMediaPosition() : nil
     }
 
     public init(

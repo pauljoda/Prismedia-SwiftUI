@@ -30,6 +30,36 @@ final class StaticEntityGridLoaderTests: XCTestCase {
         XCTAssertEqual(page.totalCount, 1)
     }
 
+    @MainActor
+    func testGalleryViewerKeepsVisibleOrderPastTheFirstLocalPage() async throws {
+        let first = thumbnail(id: 3, title: "West", isFavorite: true, sortOrder: 1)
+        let second = thumbnail(id: 2, title: "East", isFavorite: true, sortOrder: 2)
+        let last = thumbnail(id: 1, title: "South", isFavorite: false)
+        let hidden = EntityThumbnail(id: UUID(), kind: .image, title: "North", isFavorite: true, isNsfw: true)
+        let presentation = GalleryChildGroupsPresentation(
+            galleryID: UUID(),
+            groups: [
+                EntityGroup(kind: .image, label: "Images", entities: [last, second, first, hidden, first], code: nil)
+            ]
+        )
+        XCTAssertEqual(presentation.viewingSequence(allowsNsfwContent: false).items, [first, second, last])
+
+        let configuration = presentation.imageGridConfiguration
+        let service = EntityGridService(loader: StaticEntityGridLoader(items: presentation.images))
+        var controls = configuration.defaultControls()
+        controls.filters.favoriteOnly = true
+        controls.sort = .title
+        var snapshot = EntityGridSnapshot(configuration: configuration, restoredControls: controls)
+        let request = snapshot.beginFirstPage(configuration: configuration, pageSize: 1, preservingContent: false)
+        let page = try await service.loadFirstPage(request)
+        XCTAssertTrue(snapshot.receiveFirstPage(page, for: request))
+        XCTAssertEqual(snapshot.items, [second])
+        XCTAssertTrue(snapshot.hasNextPage)
+        let sequence = service.mediaSequence(for: snapshot, configuration: configuration, pageSize: 1)
+        XCTAssertEqual(sequence.items, [second, first])
+        XCTAssertNil(sequence.nextPageRequest)
+    }
+
     func testStaticLoaderAppliesGallerySearchFiltersAndTitleSort() async throws {
         let favorite = thumbnail(id: 1, title: "Amber", isFavorite: true)
         let otherFavorite = thumbnail(id: 2, title: "Azure", isFavorite: true)

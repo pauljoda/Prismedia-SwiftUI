@@ -407,6 +407,9 @@ final class AppShellNavigationTests: XCTestCase {
 
         XCTAssertEqual(router.path(for: "images").last?.entityID, second.id)
         XCTAssertEqual(router.path(for: "images").last?.mediaSequence, sequence)
+        XCTAssertTrue(router.needsWholeDisplay)
+        XCTAssertTrue(router.navigateBack(in: "images"))
+        XCTAssertFalse(router.needsWholeDisplay)
     }
 
     @MainActor
@@ -430,6 +433,12 @@ final class AppShellNavigationTests: XCTestCase {
         XCTAssertEqual(path, [routeLink])
         XCTAssertEqual(session.currentEntityID, third.id)
         XCTAssertEqual(session.currentItem, third)
+
+        // A shell swap reconstructs the viewer from the same path, unlike a fresh tap.
+        let restored = EntityImageViewerRouteSessionFactory.make(for: path[0], sequenceLoader: nil)
+        XCTAssertEqual(restored?.currentItem, third)
+        let fresh = EntityLink(thumbnail: first, mediaSequence: routeLink.mediaSequence)
+        XCTAssertEqual(EntityImageViewerRouteSessionFactory.make(for: fresh, sequenceLoader: nil)?.currentItem, first)
     }
 
     func testEntityDeepLinksParseEveryGeneratedDetailTemplate() throws {

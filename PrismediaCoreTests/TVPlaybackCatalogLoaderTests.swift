@@ -87,6 +87,24 @@ final class TVPlaybackCatalogLoaderTests: XCTestCase {
         }
     }
 
+    func testTVExposesGalleriesButNotPersonalPhotos() throws {
+        let search = try XCTUnwrap(TVAppCatalog.tabs.first { $0.id == "search" }?.query)
+        XCTAssertTrue(search.kinds.contains(.gallery))
+        XCTAssertFalse(search.kinds.contains(.image))
+        XCTAssertTrue(TVAppCatalog.tabs.contains { $0.query?.kind == .gallery })
+        XCTAssertFalse(TVAppCatalog.tabs.contains { $0.id == "photos" || $0.query?.kind == .image })
+
+        let images = EntityListQuery(kind: .image)
+        let personal = EntityThumbnail(id: UUID(), kind: .image, title: "Personal", hasSourceMedia: true)
+        let member = EntityThumbnail(
+            id: UUID(), kind: .image, title: "Gallery member", parentKind: .gallery, hasSourceMedia: true)
+        XCTAssertFalse(TVPlaybackCatalogPolicy.accepts(personal, in: images))
+        XCTAssertFalse(TVPlaybackCatalogPolicy.accepts(member))
+        XCTAssertTrue(TVPlaybackCatalogPolicy.accepts(member, in: images))
+        XCTAssertTrue(TVPlaybackCatalogPolicy.accepts(
+            EntityThumbnail(id: UUID(), kind: .gallery, title: "Gallery", hasSourceMedia: true)))
+    }
+
     func testTVShelvesRejectPendingAndNonVideoEntries() {
         let shelf = TVAppCatalog.homeShelves[0]
         XCTAssertTrue(TVAppCatalog.homeShelves.allSatisfy { $0.query.hasFile == true })

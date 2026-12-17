@@ -25,7 +25,11 @@ public final class PrismediaAppRouter {
 
     /// Whether the sidebar steps aside, as the tab bar does on a narrow screen.
     public var needsWholeDisplay: Bool {
-        guard case .destination(let destinationID) = selectedTab else { return false }
+        let destinationID = switch selectedTab {
+        case .search: Self.searchPathID
+        case .destination(let id): id
+        }
+        if navigationPaths[destinationID]?.last?.mediaPosition != nil { return true }
         return wholeDisplayDepths[destinationID]?.contains(pagePath(for: destinationID).count) ?? false
     }
 
@@ -215,6 +219,9 @@ public final class PrismediaAppRouter {
             }
         if Self.leadsToPages(destinationID) {
             pagePaths[destinationID, default: NavigationPath()].append(link)
+            if link.mediaPosition != nil {
+                wholeDisplayDepths[destinationID, default: []].insert(pagePath(for: destinationID).count)
+            }
             return
         }
         var path = path(for: destinationID)

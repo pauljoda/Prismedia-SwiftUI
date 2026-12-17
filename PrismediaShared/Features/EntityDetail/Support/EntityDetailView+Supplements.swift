@@ -86,7 +86,7 @@ extension EntityDetailView {
                     Task { await reloadCollectionMembers() }
                 }
             )
-        } else if !visibleChildGroups(in: detail).isEmpty {
+        } else if detail.kind == .gallery || !visibleChildGroups(in: detail).isEmpty {
             childGroupsView(for: detail)
         }
     }

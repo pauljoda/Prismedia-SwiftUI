@@ -27,7 +27,10 @@ struct EntityDetailSectionContentView<Actions: View>: View {
                     horizontalPadding: horizontalPadding,
                     support: support
                 ) {
-                    sectionPanel(section: .details)
+                    // Gallery contents follow the picker even when no related entities have been tagged.
+                    if presentation.detail.kind != .gallery || !presentation.detail.relationships.isEmpty {
+                        sectionPanel(section: .details)
+                    }
                 }
             }
         )

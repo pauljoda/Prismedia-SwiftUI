@@ -66,7 +66,10 @@ struct EntityDetailPresentation {
     var usesReadingHeader: Bool { isComic || usesBookCover }
 
     var sections: [EntityDetailSection] {
-        sections(mainTitle: "Main", mainSystemImage: "square.text.square")
+        if detail.kind == .gallery {
+            return sections(mainTitle: "Gallery", mainSystemImage: "photo.on.rectangle.angled")
+        }
+        return sections(mainTitle: "Main", mainSystemImage: "square.text.square")
     }
 
     func sections(

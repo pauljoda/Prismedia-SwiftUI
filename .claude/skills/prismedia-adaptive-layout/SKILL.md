@@ -116,6 +116,11 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   side.** `PrismediaVerticalBarReader` reports the preference; the dashboard's
   account menu then shows a titled symbol on the shared glass instead of the
   initials avatar, so it joins the side bar.
+- **Keep scrolling controls clear of the vertical toolbar.** A horizontal
+  scroll view can draw beyond its safe width. Clip the filmstrip at its
+  frame and match its hit area to that rectangle. In book posture, apply
+  the fold clearance outside the clipped strip. Verify the selected item
+  survives both opening the device and returning to the outer display.
 - **Shared files must not end in a top-level `#if os(...)` block.**
   `ModernArchitectureGuardTests` treats that as a single-platform file; put a
   platform-only private helper above the shared type.

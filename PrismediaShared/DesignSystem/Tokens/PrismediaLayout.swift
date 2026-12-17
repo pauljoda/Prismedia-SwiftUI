@@ -51,8 +51,7 @@ public enum PrismediaLayout {
     public static let paneBrandMark: CGFloat = 160
     public static let televisionBrandMark: CGFloat = 148
     public static let televisionContentInset: CGFloat = 72
-    public static let televisionPhotoHeight: CGFloat = 250
-    public static let televisionAlbumMinimumWidth: CGFloat = 360
+    public static let televisionGridMinimumWidth: CGFloat = 270
     /// Reserves an aligned summary band above a television detail page's browsing rail.
     public static let televisionDetailSummaryMinimumHeight: CGFloat = 320
 }

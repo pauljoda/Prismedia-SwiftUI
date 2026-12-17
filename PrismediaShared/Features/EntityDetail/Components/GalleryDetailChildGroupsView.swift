@@ -88,7 +88,7 @@ struct GalleryDetailChildGroupsView: View {
     private var subGalleriesGrid: some View {
         EntityThumbnailGrid(
             items: presentation.subGalleries,
-            minimumColumnWidth: minimumColumnWidth
+            minimumColumnWidth: presentation.minimumColumnWidth
         ) { item in
             EntityThumbnailNavigationSurface(item: item)
                 .accessibilityIdentifier("entity-detail.sub-gallery.\(item.id.uuidString)")
@@ -119,14 +119,6 @@ struct GalleryDetailChildGroupsView: View {
 
     private func openImage(_ item: EntityThumbnail, _ sequence: EntityMediaSequence) {
         router.open(entity: item, within: sequence)
-    }
-
-    private var minimumColumnWidth: CGFloat {
-        #if os(tvOS)
-            240
-        #else
-            150
-        #endif
     }
 }
 

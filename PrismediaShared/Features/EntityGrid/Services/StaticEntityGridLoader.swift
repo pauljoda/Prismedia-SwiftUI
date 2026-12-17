@@ -30,13 +30,20 @@ struct StaticEntityGridLoader: EntityGridLoading {
         )
     }
 
+    /// A static grid's cursor is a local offset. Its complete visible sequence is already in memory.
+    func imageSequence(query: EntityListQuery, search: String?) -> EntityMediaSequence {
+        let matches = filtered(items, query: query, search: search)
+        let visible = allowsNsfwContent ? matches : matches.filter { !$0.isNsfw }
+        return EntityMediaSequence(items: sorted(visible, query: query))
+    }
+
     private func filtered(
         _ candidates: [EntityThumbnail],
         query: EntityListQuery,
         search: String?
     ) -> [EntityThumbnail] {
         #if os(tvOS)
-            let candidates = candidates.filter(TVPlaybackCatalogPolicy.accepts)
+            let candidates = candidates.filter { TVPlaybackCatalogPolicy.accepts($0, in: query) }
         #endif
         let kinds = query.kind.map { [$0] } ?? query.kinds
         let normalizedSearch = EntityGridSnapshot.normalizedSearch(search ?? "")

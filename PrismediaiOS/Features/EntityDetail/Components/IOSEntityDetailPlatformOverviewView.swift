@@ -11,7 +11,7 @@
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         var body: some View {
-            if presentation.detail.kind == .movie || presentation.usesBookCover
+            if presentation.detail.kind == .movie || presentation.detail.kind == .gallery || presentation.usesBookCover
                 || (horizontalSizeClass == .compact && presentation.usesCompactCover)
             {
                 ZStack(alignment: .bottomLeading) {
@@ -74,6 +74,7 @@
         }
 
         private var formatSymbol: String {
+            if presentation.detail.kind == .gallery { return "photo.on.rectangle.angled" }
             if presentation.detail.kind == .movie { return "movieclapper" }
             if presentation.isTelevisionContainer { return "tv" }
             return presentation.detail.bookFormat == .audio ? "headphones" : "book.pages"
@@ -85,6 +86,7 @@
                 if presentation.detail.bookFormat == .audio { return "Audiobook" }
                 let format = presentation.detail.bookFormat == .pdf ? "PDF" : "EPUB"
                 return AudiobookPlaybackProjection(detail: presentation.detail) == nil ? format : "\(format) + Audio"
+            case .gallery: return "Gallery"
             case .movie: return "Movie"
             case .videoSeries: return "TV Series"
             case .videoSeason: return "TV Season"

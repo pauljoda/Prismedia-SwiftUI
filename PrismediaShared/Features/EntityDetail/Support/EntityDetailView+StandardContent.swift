@@ -330,6 +330,15 @@ extension EntityDetailView {
                         )
                         #endif
                     }
+                    #if !os(tvOS)
+                        if detail.kind == .gallery {
+                            GalleryViewingAction(detail: detail)
+                                .padding(.horizontal, detailHorizontalPadding)
+                            #if os(iOS)
+                                coverMetadata(presentation)
+                            #endif
+                        }
+                    #endif
                     #if os(iOS)
                         if horizontalSizeClass == .regular, detail.kind == .movie {
                             VStack(alignment: .leading, spacing: PrismediaSpacing.extraLarge) {
