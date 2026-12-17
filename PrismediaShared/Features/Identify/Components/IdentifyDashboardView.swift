@@ -8,225 +8,173 @@ import SwiftUI
         let onReviewItem: (AdministrativeIdentifyQueueItem) -> Void
         let onReviewAll: () -> Void
 
-        var body: some View {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraLarge) {
-                    browseSection
-                    queueSection
+        @State private var confirmsRemoval = false
 
+        var body: some View {
+            let items = session.visibleQueue
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: PrismediaSpacing.large) {
+                    controls
                     IdentifyBulkStatusView(session: session)
+                    if items.isEmpty {
+                        emptyQueue
+                    } else {
+                        ForEach(items) { item in
+                            queueRow(item)
+                            Divider()
+                        }
+                    }
                 }
-                .padding(PrismediaSpacing.extraExtraLarge)
+                .padding(PrismediaSpacing.large)
+                .accessibilityIdentifier("identify.dashboard-queue")
             }
-            .overlay {
-                if session.isLoading && session.queue.isEmpty && session.kindSummaries.isEmpty {
-                    PrismediaLoadingView("Loading identify workspace…")
+            .searchable(text: $session.queueSearch, prompt: "Search titles, matches or providers")
+            .refreshable { await PrismediaRefreshAction.perform { await session.load() } }
+            .confirmationDialog(
+                "Remove \(session.selectedQueueIDs.count) selected items from Identify?",
+                isPresented: $confirmsRemoval,
+                titleVisibility: .visible
+            ) {
+                Button("Remove from Queue", role: .destructive) {
+                    Task { await session.rejectSelected() }
                 }
+            } message: {
+                Text("This discards their proposed changes. Your library items and files stay in place.")
             }
             .accessibilityIdentifier("identify.dashboard")
         }
 
-        private var browseSection: some View {
+        private var controls: some View {
             VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-                sectionHeading(
-                    title: "Browse by kind",
-                    subtitle: "Find unorganized library items and queue them with the right metadata source."
-                )
-
-                if session.kindSummaries.isEmpty, !session.isLoading {
-                    ContentUnavailableView(
-                        "No Identify Providers",
-                        systemImage: "puzzlepiece.extension",
-                        description: Text("Enable an authenticated metadata provider to browse supported media kinds.")
-                    )
-                    .frame(maxWidth: .infinity, minHeight: 150)
-                    .prismediaPanel()
-                } else {
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: PrismediaSpacing.medium)],
-                        alignment: .leading,
-                        spacing: PrismediaSpacing.medium
-                    ) {
-                        ForEach(Array(session.kindSummaries.enumerated()), id: \.element.id) { index, summary in
-                            kindCard(summary, accent: PrismediaColor.materialSpectrumColor(at: index + 1))
-                        }
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        heading.fixedSize()
+                        Spacer()
+                        actions.fixedSize()
                     }
+                    VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
+                        heading
+                        actions
+                    }
+                }
+                if !session.queue.isEmpty || session.queueFilter != nil {
+                    filterMenu
+                }
+                if session.kindSummaries.isEmpty, !session.isLoading {
+                    Label("Enable a metadata provider to add items.", systemImage: "puzzlepiece.extension")
+                        .font(.subheadline)
+                        .foregroundStyle(PrismediaColor.textSecondary)
                 }
             }
         }
 
-        private var queueSection: some View {
-            VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-                HStack(alignment: .bottom) {
-                    sectionHeading(
-                        title: "Review queue",
-                        subtitle: "Compare provider matches before applying metadata to your library."
-                    )
+        private var heading: some View {
+            Text("Review queue")
+                .font(.title2.bold())
+                .fixedSize(horizontal: false, vertical: true)
+        }
 
-                    Spacer(minLength: PrismediaSpacing.large)
-
-                    if !session.selectedQueueIDs.isEmpty {
+        private var actions: some View {
+            HStack(spacing: PrismediaSpacing.medium) {
+                if !session.selectedQueueIDs.isEmpty {
+                    Menu {
                         Button("Accept Selected", systemImage: "checkmark") {
                             Task { await session.acceptSelected() }
                         }
                         .disabled(!session.canAcceptQueueSelection)
-
-                        Button("Reject Selected", systemImage: "trash", role: .destructive) {
-                            Task { await session.rejectSelected() }
+                        Button("Remove Selected", systemImage: "trash", role: .destructive) {
+                            confirmsRemoval = true
                         }
+                        Button("Clear Selection", systemImage: "xmark") {
+                            session.selectedQueueIDs.removeAll()
+                        }
+                    } label: {
+                        Label("\(session.selectedQueueIDs.count) selected", systemImage: "checkmark.circle")
                     }
-
+                } else {
                     Button("Review All", systemImage: "rectangle.stack", action: onReviewAll)
                         .disabled(session.reviewableIDs.isEmpty)
-                }
-
-                if session.queue.isEmpty, !session.isLoading {
-                    ContentUnavailableView(
-                        "Queue Is Clear",
-                        systemImage: "checkmark.circle",
-                        description: Text("Items needing metadata review will appear here.")
-                    )
-                    .frame(maxWidth: .infinity, minHeight: 180)
-                    .prismediaPanel()
-                } else {
-                    queueTable
-                }
-            }
-        }
-
-        private var queueTable: some View {
-            VStack(spacing: 0) {
-                queueHeader
-
-                Divider()
-
-                ForEach(session.queue) { item in
-                    queueRow(item)
-                    if item.id != session.queue.last?.id {
-                        Divider()
-                    }
-                }
-            }
-            .prismediaPanel()
-            .accessibilityIdentifier("identify.dashboard-queue")
-        }
-
-        private var queueHeader: some View {
-            HStack(spacing: PrismediaSpacing.medium) {
-                Text("Select").frame(width: 42, alignment: .leading)
-                Text("State").frame(width: 72, alignment: .leading)
-                Text("Name").frame(maxWidth: .infinity, alignment: .leading)
-                Text("Provider").frame(width: 110, alignment: .leading)
-                Text("Kind").frame(width: 88, alignment: .leading)
-                Text("Action").frame(width: 76, alignment: .trailing)
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(PrismediaColor.textMuted)
-            .padding(.horizontal, PrismediaSpacing.large)
-            .frame(minHeight: 36)
-            .background(PrismediaColor.elevatedContentBackground.opacity(0.72))
-        }
-
-        private func queueRow(_ item: AdministrativeIdentifyQueueItem) -> some View {
-            let state = IdentifyQueueState(rawServerValue: item.state)
-
-            return HStack(spacing: PrismediaSpacing.medium) {
-                IdentifyQueueSelectionButton(
-                    isSelected: selectionBinding(for: item.entityID),
-                    title: item.title
-                )
-                .frame(width: 42, alignment: .leading)
-
-                Text(state.label)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(stateColor(state))
-                    .frame(width: 72, alignment: .leading)
-
-                VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
-                    Text(item.proposal?.patch.title ?? item.title)
-                        .font(.callout.weight(.medium))
-                        .lineLimit(1)
-                    if item.proposal?.patch.title != nil, item.proposal?.patch.title != item.title {
-                        Text(item.title)
-                            .font(.caption)
-                            .foregroundStyle(PrismediaColor.textMuted)
-                            .lineLimit(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Text(item.provider ?? "—")
-                    .lineLimit(1)
-                    .frame(width: 110, alignment: .leading)
-
-                Text(item.entityKind.displayLabel)
-                    .lineLimit(1)
-                    .frame(width: 88, alignment: .leading)
-
-                Button("Review") {
-                    onReviewItem(item)
-                }
-                .disabled(!state.isReviewable)
-                .frame(width: 76, alignment: .trailing)
-            }
-            .font(.callout)
-            .padding(.horizontal, PrismediaSpacing.large)
-            .frame(minHeight: 48)
-            .contentShape(.rect)
-            .contextMenu {
-                Button("Review", systemImage: "rectangle.and.text.magnifyingglass") {
-                    onReviewItem(item)
-                }
-                .disabled(!state.isReviewable)
-            }
-        }
-
-        private func kindCard(_ summary: IdentifyKindSummary, accent: Color) -> some View {
-            Button {
-                onOpenKind(summary.kind)
-            } label: {
-                VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-                    HStack {
-                        Image(systemName: summary.kind.thumbnailFallbackSystemImage)
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(accent)
-                        Spacer(minLength: 0)
-                        if summary.pendingCount > 0 {
-                            Text(summary.pendingCount, format: .number)
-                                .font(.caption.monospacedDigit().weight(.semibold))
-                                .foregroundStyle(accent)
+                    Menu {
+                        ForEach(session.kindSummaries) { summary in
+                            let title = summary.pendingCount > 0
+                                ? "\(summary.kind.groupLabel) · \(summary.pendingCount) queued"
+                                : summary.kind.groupLabel
+                            Button(title, systemImage: summary.kind.thumbnailFallbackSystemImage) {
+                                onOpenKind(summary.kind)
+                            }
+                            .accessibilityIdentifier("identify.kind.\(summary.kind.rawValue)")
                         }
+                    } label: {
+                        Label("Find Items", systemImage: "plus")
                     }
+                    .disabled(session.kindSummaries.isEmpty)
+                }
+            }
+            .buttonStyle(.glass)
+            .disabled(session.isMutatingQueue)
+        }
 
-                    VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
-                        Text(summary.kind.displayLabel)
-                            .font(.headline)
-                        Text(summary.kind.rawValue)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(PrismediaColor.textMuted)
+        private var filterMenu: some View {
+            let counts = Dictionary(grouping: session.queue) { IdentifyQueueState(rawServerValue: $0.state) }
+            let states = Set(counts.keys).union([session.queueFilter].compactMap { $0 })
+            return Menu {
+                Picker("Queue status", selection: $session.queueFilter) {
+                    Text("All (\(session.queue.count))").tag(IdentifyQueueState?.none)
+                    ForEach(states.sorted { $0.label < $1.label }, id: \.self) { state in
+                        Text("\(state.label) (\(counts[state]?.count ?? 0))").tag(Optional(state))
                     }
                 }
-                .padding(PrismediaSpacing.large)
-                .frame(maxWidth: .infinity, minHeight: 108, alignment: .leading)
-                .background(PrismediaColor.groupedContentBackground, in: .rect(cornerRadius: PrismediaRadius.control))
-                .overlay {
-                    RoundedRectangle(cornerRadius: PrismediaRadius.control)
-                        .stroke(accent.opacity(0.46), lineWidth: PrismediaLayout.hairline)
+            } label: {
+                HStack(spacing: PrismediaSpacing.small) {
+                    Label(session.queueFilter?.label ?? "All statuses", systemImage: "line.3.horizontal.decrease")
+                    Text(session.visibleQueue.count, format: .number).monospacedDigit()
+                    Image(systemName: "chevron.down")
                 }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(PrismediaColor.textSecondary)
+                .frame(minHeight: PrismediaLayout.minimumHitTarget)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Browse \(summary.kind.displayLabel.lowercased()) items")
+            .accessibilityIdentifier("identify.status")
         }
 
-        private func sectionHeading(title: String, subtitle: String) -> some View {
-            VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
-                Text(title)
-                    .font(.headline)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(PrismediaColor.textSecondary)
+        @ViewBuilder private var emptyQueue: some View {
+            if session.isLoading {
+                PrismediaLoadingView("Loading queue…")
+            } else if session.queueFilter != nil || !session.queueSearch.isEmpty {
+                ContentUnavailableView {
+                    Label("No Matches", systemImage: "magnifyingglass")
+                } actions: {
+                    Button("Clear Filters") {
+                        session.queueSearch = ""
+                        session.queueFilter = nil
+                    }
+                    .buttonStyle(.glass)
+                }
+            } else {
+                ContentUnavailableView(
+                    "Queue Is Clear", systemImage: "checkmark.circle",
+                    description: Text("Choose Find Items to match unorganized media.")
+                )
             }
+        }
+
+        private func queueRow(_ item: AdministrativeIdentifyQueueItem) -> some View {
+            HStack(spacing: PrismediaSpacing.small) {
+                IdentifyQueueSelectionButton(
+                    isSelected: selectionBinding(for: item.entityID), title: item.title)
+                Button {
+                    onReviewItem(item)
+                } label: {
+                    IdentifyQueueRow(item: item)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(!IdentifyQueueState(rawServerValue: item.state).isReviewable)
+            }
+            .disabled(session.isMutatingQueue)
         }
 
         private func selectionBinding(for entityID: UUID) -> Binding<Bool> {
@@ -240,16 +188,6 @@ import SwiftUI
                     }
                 }
             )
-        }
-
-        private func stateColor(_ state: IdentifyQueueState) -> Color {
-            switch state {
-            case .done: PrismediaColor.success
-            case .error, .deleted: PrismediaColor.destructive
-            case .proposal, .choice: PrismediaColor.materialSpectrumViolet
-            case .queued, .searching, .applying: PrismediaColor.materialSpectrumCyan
-            case .unknown: PrismediaColor.textSecondary
-            }
         }
 
     }

@@ -23,6 +23,12 @@ import Observation
         private(set) var entityDetailLoadingIDs = Set<UUID>()
         var selectedItemID: UUID?
         var selectedQueueIDs = Set<UUID>()
+        var queueSearch = "" {
+            didSet { if queueSearch != oldValue { selectedQueueIDs.removeAll() } }
+        }
+        var queueFilter: IdentifyQueueState? {
+            didSet { if queueFilter != oldValue { selectedQueueIDs.removeAll() } }
+        }
         var selectedKind: EntityKind?
         var selectedProviderID = ""
         var searchValues: [String: String] = [:]
@@ -114,8 +120,19 @@ import Observation
             return entityDetailLoadingIDs.contains(selectedItemID)
         }
 
+        var visibleQueue: [AdministrativeIdentifyQueueItem] {
+            let query = queueSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+            return queue.filter { item in
+                if let queueFilter, IdentifyQueueState(rawServerValue: item.state) != queueFilter { return false }
+                if query.isEmpty { return true }
+                let labels = [item.title, item.proposal?.patch.title, item.provider ?? item.proposal?.provider, item.entityKind.displayLabel]
+                return labels.contains { $0?.localizedStandardContains(query) == true }
+                    || item.candidates.contains { $0.title.localizedStandardContains(query) }
+            }
+        }
+
         var reviewableIDs: [UUID] {
-            queue.filter { IdentifyQueueState(rawServerValue: $0.state).isReviewable }.map(\.entityID)
+            visibleQueue.filter { IdentifyQueueState(rawServerValue: $0.state).isReviewable }.map(\.entityID)
         }
 
         var providersForSelectedItem: [AdministrativePlugin] {
@@ -178,7 +195,10 @@ import Observation
                 )
                 guard !isMutatingQueue else { return }
                 if providers != nextProviders { providers = nextProviders }
-                if queue != nextQueue { queue = nextQueue }
+                if queue != nextQueue {
+                    queue = nextQueue
+                    selectedQueueIDs.formIntersection(visibleQueue.map(\.entityID))
+                }
                 retainReviewDrafts(for: nextQueue)
                 if let nextDefaults, defaultProviderIDs != nextDefaults {
                     defaultProviderIDs = nextDefaults
@@ -259,6 +279,7 @@ import Observation
 
         func open(entityID: UUID) async {
             cancelPolling()
+            errorMessage = nil
             do {
                 let item: AdministrativeIdentifyQueueItem
                 do {
@@ -739,6 +760,12 @@ import Observation
             return []
         }
 
+        func protectedFields(for entityID: UUID) async -> Set<MetadataReviewField> {
+            // Older servers can still review proposals without lock information.
+            guard let fields = try? await browser.fieldProtection(entityID: entityID) else { return [] }
+            return MetadataReviewField.protectedFields(in: fields)
+        }
+
         func loadSelectedEntityDetail() async {
             guard let item = selectedItem,
                 entityDetailsByID[item.entityID] == nil,
@@ -864,7 +891,7 @@ import Observation
             queue = nextQueue
             retainReviewDrafts(for: nextQueue)
 
-            let validSelection = selectedQueueIDs.intersection(Set(nextQueue.map(\.entityID)))
+            let validSelection = selectedQueueIDs.intersection(Set(visibleQueue.map(\.entityID)))
             if selectedQueueIDs != validSelection { selectedQueueIDs = validSelection }
 
             guard let selectedItemID,

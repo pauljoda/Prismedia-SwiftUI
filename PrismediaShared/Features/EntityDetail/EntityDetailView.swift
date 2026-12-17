@@ -45,6 +45,9 @@ public struct EntityDetailView: View {
     @State var videoProgressErrorMessage: String?
     @State var artworkPalette: ArtworkPalette?
     @State var acquisitionStatus: AcquisitionStatus?
+    #if os(iOS)
+        @Environment(MetadataSheetPresenter.self) var metadataPresenter: MetadataSheetPresenter?
+    #endif
     @State var editPresentation: EntityDetailEditPresentation?
     @State var collectionSheetPresented = false
     @State var consumptionReporter: EntityConsumptionReporter
@@ -154,6 +157,13 @@ public struct EntityDetailView: View {
                     \.artworkPrimaryAccent,
                     artworkPalette?.primary.color ?? PrismediaColor.accent
                 )
+            }
+        #endif
+        #if os(iOS)
+            .onChange(of: metadataPresenter?.detail?.id) { previous, current in
+                // Refresh the currently visible copy, even when the initiating tab was replaced.
+                guard previous == link.entityID, current == nil else { return }
+                Task { await loadDetail() }
             }
         #endif
         .task(id: link) {

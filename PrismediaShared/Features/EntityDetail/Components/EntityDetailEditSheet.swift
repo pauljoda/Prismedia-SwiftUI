@@ -6,6 +6,7 @@ struct EntityDetailEditSheet: View {
     @State private var draft: EntityDetailEditDraft
     @State private var selectedSection = EntityDetailEditSection.main
     @State private var isSaving = false
+    @State private var confirmsDiscard = false
     @State private var errorMessage: String?
 
     private let presentation: EntityDetailEditPresentation
@@ -41,6 +42,19 @@ struct EntityDetailEditSheet: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("entity-detail.edit.section-picker")
+                } footer: {
+                    if isDirty {
+                        VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
+                            Label(changes.labels.joined(separator: " · "), systemImage: "pencil")
+                                .accessibilityLabel("Unsaved changes, \(changes.labels.joined(separator: ", "))")
+                            if !changes.protectedLabels.isEmpty {
+                                Label("Protected after saving · \(changes.protectedLabels.joined(separator: ", "))", systemImage: "lock")
+                            }
+                        }
+                        .foregroundStyle(PrismediaColor.textSecondary)
+                    } else {
+                        Text(presentation.detail.title)
+                    }
                 }
 
                 switch selectedSection {
@@ -59,11 +73,19 @@ struct EntityDetailEditSheet: View {
                 }
             }
             .prismediaScreenBackground(palette: artworkPalette)
-            .navigationTitle("Edit Entity")
+            .disabled(isSaving)
+            .navigationTitle("Edit \(presentation.detail.kind.displayLabel)")
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .confirmationDialog("Discard unsaved changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                Button("Discard Changes", role: .destructive) { dismiss() }
+                Button("Keep Editing", role: .cancel) {}
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PrismediaToolbarActionButton("Cancel", systemImage: "xmark", role: .cancel) {
-                        dismiss()
+                        if isDirty { confirmsDiscard = true } else { dismiss() }
                     }
                     .disabled(isSaving)
                 }
@@ -184,9 +206,11 @@ struct EntityDetailEditSheet: View {
         }
     }
 
-    private var isDirty: Bool {
-        draft != originalDraft
+    private var changes: EntityDetailEditChanges {
+        EntityDetailEditChanges(draft, comparedTo: originalDraft)
     }
+
+    private var isDirty: Bool { !changes.labels.isEmpty }
 
     private var studioSelection: Binding<[EntityDetailReferenceDraft]> {
         Binding(

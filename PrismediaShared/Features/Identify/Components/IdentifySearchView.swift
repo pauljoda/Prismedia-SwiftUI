@@ -9,7 +9,6 @@ import SwiftUI
         var body: some View {
             PluginSearchSurface(
                 title: "Find Metadata",
-                description: "Search installed plugins and choose the correct match.",
                 entityKind: item.entityKind.rawValue,
                 seedTitle: item.title,
                 providers: session.providersForSelectedItem,
@@ -57,15 +56,14 @@ import SwiftUI
                     Task { await session.seek() }
                 },
                 isSeeking: session.isSeeking
-            )
-            .safeAreaInset(edge: .top, spacing: 0) {
+            ) {
                 IdentifyTargetContextBar(
                     item: item,
                     thumbnail: session.selectedEntityThumbnail,
                     isLoading: session.isLoadingSelectedEntityDetail
                 )
-                .padding(.horizontal)
-                .padding(.bottom, PrismediaSpacing.small)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             }
             .task(id: item.entityID) {
                 await session.loadSelectedEntityDetail()

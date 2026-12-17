@@ -49,6 +49,7 @@ public struct PrismediaShellView: View {
             }
         }
         #if os(iOS) || os(macOS)
+            .modifier(MetadataSheetHost())
             .modifier(BulkEditHost())
             .modifier(MusicPlaylistEditHost())
         #endif

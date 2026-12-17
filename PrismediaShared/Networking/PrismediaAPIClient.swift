@@ -183,6 +183,14 @@ public struct PrismediaAPIClient: Sendable {
         )
     }
 
+    /// Returns the protection state for fields a metadata provider may propose.
+    public func metadataFieldProtection(id: UUID) async throws -> [EntityMetadataFieldProtection] {
+        try await send(
+            [EntityMetadataFieldProtection].self,
+            path: "/api/entities/\(id.uuidString.lowercased())/metadata-fields"
+        )
+    }
+
     public func deleteEntityFiles(id: UUID) async throws -> EntityDeleteResponse {
         try await send(
             EntityDeleteResponse.self,

@@ -6,18 +6,24 @@ import SwiftUI
         let proposal: AdministrativeEntityMetadataProposal
         let selection: Binding<MetadataReviewSelection>?
         let currentValues: [MetadataReviewField: String]
+        let protectedFields: Set<MetadataReviewField>
         let excludedFields: Set<MetadataReviewField>
-        @State private var isExpanded = false
+        @State private var isExpanded: Bool
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         init(
             proposal: AdministrativeEntityMetadataProposal,
             selection: Binding<MetadataReviewSelection>?,
             currentValues: [MetadataReviewField: String],
+            protectedFields: Set<MetadataReviewField> = [],
             excludedFields: Set<MetadataReviewField> = []
         ) {
             self.proposal = proposal
             self.selection = selection
+            _isExpanded = State(initialValue: !currentValues.isEmpty)
             self.currentValues = currentValues
+            self.protectedFields = protectedFields
             self.excludedFields = excludedFields
         }
 
@@ -47,12 +53,16 @@ import SwiftUI
         private var selectionSummary: String {
             guard let selection else { return "\(visibleFields.count) fields" }
             let selected = selection.wrappedValue.selectedFieldsByProposal[proposal.proposalID] ?? []
-            return "\(selected.intersection(visibleFields).count) of \(visibleFields.count) selected"
+            return "\(selected.intersection(visibleFields).subtracting(protectedFields).count) of \(visibleFields.count) selected"
         }
 
         private func fieldRow(_ field: MetadataReviewField) -> some View {
             VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-                if let selection {
+                if protectedFields.contains(field) {
+                    Label("\(field.label) · Protected", systemImage: "lock.fill")
+                        .font(.subheadline.weight(.medium))
+                    fieldDescription(field)
+                } else if let selection {
                     Toggle(isOn: fieldBinding(field, selection: selection)) {
                         Text(field.label)
                             .font(.subheadline.weight(.medium))
@@ -75,25 +85,42 @@ import SwiftUI
                     Text(field.label)
                         .font(.subheadline.weight(.medium))
                 }
+                let proposed = MetadataReviewPolicy.fieldValue(field, in: proposal)
                 if let current = currentValues[field], !current.isEmpty {
-                    Text("Current")
-                        .font(.caption)
-                        .foregroundStyle(PrismediaColor.textSecondary)
-                    Text(current).font(.callout)
-                        .foregroundStyle(PrismediaColor.textSecondary)
-                    Text("Proposed")
-                        .font(.caption)
-                        .foregroundStyle(PrismediaColor.textSecondary)
-                    Text(MetadataReviewPolicy.fieldValue(field, in: proposal))
-                        .font(.callout)
+                    if current == proposed {
+                        value("Unchanged", current)
+                    } else {
+                        comparisonLayout {
+                            value("Current", current)
+                            value("Proposed", proposed, emphasized: !protectedFields.contains(field))
+                        }
+                    }
                 } else {
-                    Text(MetadataReviewPolicy.fieldValue(field, in: proposal))
-                        .font(.callout)
-                        .foregroundStyle(PrismediaColor.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    value("Proposed", proposed, emphasized: !protectedFields.contains(field))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        private var comparisonLayout: AnyLayout {
+            if horizontalSizeClass == .compact || dynamicTypeSize.isAccessibilitySize {
+                return AnyLayout(VStackLayout(alignment: .leading, spacing: PrismediaSpacing.small))
+            }
+            return AnyLayout(HStackLayout(alignment: .top, spacing: PrismediaSpacing.large))
+        }
+
+        private func value(_ title: String, _ text: String, emphasized: Bool = false) -> some View {
+            VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
+                Text(title).font(.caption.weight(.medium))
+                    .foregroundStyle(PrismediaColor.textSecondary)
+                Text(text)
+                    .font(.callout)
+                    .foregroundStyle(emphasized ? PrismediaColor.textPrimary : PrismediaColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
 
         private func fieldBinding(

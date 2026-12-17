@@ -4,6 +4,7 @@ import SwiftUI
     struct IdentifyReviewView: View {
         @Environment(\.prismediaPageIsActive) private var pageIsActive
         @Environment(\.scenePhase) private var scenePhase
+        @Environment(\.dismiss) private var dismiss
         @Bindable var session: IdentifySession
 
         var body: some View {
@@ -14,7 +15,11 @@ import SwiftUI
                             session: session,
                             item: item,
                             proposal: proposal,
-                            isRoot: true
+                            isRoot: true,
+                            onApplied: {
+                                if session.selectedItemID == item.entityID || session.selectedItem == nil { dismiss() }
+                            },
+                            onRejected: { if session.selectedItem == nil { dismiss() } }
                         )
                     } else {
                         IdentifySearchView(session: session, item: item)
@@ -35,6 +40,7 @@ import SwiftUI
                 ContentUnavailableView(
                     "Choose an Item", systemImage: "checklist",
                     description: Text("Select an identify queue item to search or review metadata."))
+                .toolbar { closeButton }
             }
         }
 
@@ -59,7 +65,15 @@ import SwiftUI
             }
         }
 
+        @ToolbarContentBuilder private var closeButton: some ToolbarContent {
+            ToolbarItem(placement: .cancellationAction) {
+                PrismediaToolbarActionButton("Close", systemImage: "xmark") { dismiss() }
+                    .disabled(session.isMutatingQueue)
+            }
+        }
+
         @ToolbarContentBuilder private var reviewNavigation: some ToolbarContent {
+            closeButton
             if session.showsSearchForProposal, session.selectedItem?.proposal != nil {
                 ToolbarItem {
                     Button("Review Match", systemImage: "checklist", action: session.returnToReview)
@@ -74,14 +88,14 @@ import SwiftUI
                             .labelStyle(.iconOnly)
                     }
                     .accessibilityLabel("Previous")
-                    .disabled(session.isMutatingQueue)
+                    .disabled(session.isSearchBusy || session.isMutatingQueue)
 
                     Button(action: session.selectNext) {
                         Label("Next", systemImage: "chevron.right")
                             .labelStyle(.iconOnly)
                     }
                     .accessibilityLabel("Next")
-                    .disabled(session.isMutatingQueue)
+                    .disabled(session.isSearchBusy || session.isMutatingQueue)
                 }
             }
         }

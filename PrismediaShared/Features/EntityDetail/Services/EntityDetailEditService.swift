@@ -19,33 +19,33 @@ struct EntityDetailEditService {
         detail: EntityDetail
     ) async -> EntityDetailEditOutcome {
         var savedPartialChanges = false
-        for section in EntityDetailEditSection.allCases
-        where hasChanges(
-            in: section,
-            draft: draft,
-            original: original
-        ) {
-            do {
-                let request = try metadataRequest(
-                    draft: draft,
-                    detail: detail,
-                    section: section
-                )
-                _ = try await metadataMutator.updateMetadata(
-                    id: detail.id,
-                    kind: detail.kind,
-                    request: request
-                )
-                savedPartialChanges = true
-            } catch {
-                return .failed(
-                    message: error.localizedDescription,
-                    savedPartialChanges: savedPartialChanges
-                )
+        let changes = EntityDetailEditChanges(draft, comparedTo: original)
+        do {
+            if let rating = draft.rating, !(0...5).contains(rating) {
+                throw EntityDetailEditValidationError.invalidRating
             }
+            // Validate both tabs before the first write.
+            let requests = try EntityDetailEditSection.allCases.compactMap { section -> EntityDetailMetadataUpdateRequest? in
+                let mask = changes.fields(in: section)
+                guard !mask.isEmpty else { return nil }
+                let request = try metadataRequest(draft: draft, detail: detail, section: section)
+                let fields = request.fields.filter(mask.contains)
+                guard !fields.isEmpty else { return nil }
+                return EntityDetailMetadataUpdateRequest(fields: fields, patch: request.patch)
+            }
+            for request in requests {
+                _ = try await metadataMutator.updateMetadata(id: detail.id, kind: detail.kind, request: request)
+                savedPartialChanges = true
+            }
+        } catch {
+            return .failed(
+                message: savedPartialChanges
+                    ? "Some changes were saved. \(error.localizedDescription)" : error.localizedDescription,
+                savedPartialChanges: savedPartialChanges
+            )
         }
 
-        guard hasMainChanges(draft: draft, original: original), let userMetadataMutator else {
+        guard !changes.userChanges.isEmpty, let userMetadataMutator else {
             return .saved
         }
 
@@ -55,6 +55,7 @@ struct EntityDetailEditService {
                     id: detail.id,
                     value: draft.rating
                 )
+                savedPartialChanges = true
             }
 
             if draft.isFavorite != original.isFavorite
@@ -71,8 +72,8 @@ struct EntityDetailEditService {
             return .saved
         } catch {
             return .failed(
-                message:
-                    "Some entity details were saved, but user metadata could not be updated: \(error.localizedDescription)",
+                message: savedPartialChanges
+                    ? "Some changes were saved. \(error.localizedDescription)" : error.localizedDescription,
                 savedPartialChanges: savedPartialChanges
             )
         }
@@ -221,38 +222,5 @@ struct EntityDetailEditService {
             guard !value.isEmpty else { return false }
             return seen.insert(value.lowercased()).inserted
         }
-    }
-
-    private func hasChanges(
-        in section: EntityDetailEditSection,
-        draft: EntityDetailEditDraft,
-        original: EntityDetailEditDraft
-    ) -> Bool {
-        switch section {
-        case .main:
-            hasMainChanges(draft: draft, original: original)
-        case .metadata:
-            draft.urls != original.urls
-                || draft.externalIDs != original.externalIDs
-                || draft.dates != original.dates
-                || draft.stats != original.stats
-                || draft.positions != original.positions
-                || draft.classification != original.classification
-        }
-    }
-
-    private func hasMainChanges(
-        draft: EntityDetailEditDraft,
-        original: EntityDetailEditDraft
-    ) -> Bool {
-        draft.title != original.title
-            || draft.description != original.description
-            || draft.rating != original.rating
-            || draft.isFavorite != original.isFavorite
-            || draft.isNsfw != original.isNsfw
-            || draft.isOrganized != original.isOrganized
-            || draft.tags != original.tags
-            || draft.studio != original.studio
-            || draft.credits != original.credits
     }
 }

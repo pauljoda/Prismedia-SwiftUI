@@ -44,7 +44,7 @@ import SwiftUI
 
         var body: some View {
             #if os(iOS)
-                if let session, !usesNativePreviewFixtures {
+                if destination != .identify, let session, !usesNativePreviewFixtures {
                     EmbeddedAdminContentView(session: session, path: embeddedPath)
                 } else {
                     nativeContent

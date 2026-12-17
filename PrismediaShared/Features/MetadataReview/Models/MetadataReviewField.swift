@@ -14,6 +14,10 @@ public enum MetadataReviewField: String, CaseIterable, Hashable, Sendable {
     case classification
     case images
 
+    static func protectedFields(in response: [EntityMetadataFieldProtection]) -> Set<Self> {
+        Set(response.compactMap { $0.isLocked ? Self(rawValue: $0.field) : nil })
+    }
+
     public var label: String {
         switch self {
         case .title: "Title"

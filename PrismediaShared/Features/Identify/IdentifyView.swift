@@ -2,13 +2,23 @@ import SwiftUI
 
 #if os(iOS) || os(macOS)
     struct IdentifyView: View {
-        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         @Environment(\.prismediaPageIsActive) private var pageIsActive
         @Environment(\.scenePhase) private var scenePhase
         @State private var session: IdentifySession
         @State private var hasLoaded = false
-        @State private var compactNavigationPath = NavigationPath()
-        @State private var showsReview = false
+        @State private var openingItem = false
+        @Environment(MetadataSheetPresenter.self) private var presenter: MetadataSheetPresenter?
+        @State private var localReview = false
+
+        private var showsReview: Bool { localReview || presenter?.session != nil }
+
+        private func presentReview() {
+            if let presenter {
+                presenter.session = session
+            } else {
+                localReview = true
+            }
+        }
 
         private let automaticallyLoads: Bool
 
@@ -18,17 +28,34 @@ import SwiftUI
         }
 
         var body: some View {
-            Group {
-                if usesWideWorkspace {
-                    wideWorkspace
-                } else {
-                    compactWorkspace
+            @Bindable var session = session
+            NavigationStack {
+                IdentifyDashboardView(
+                    session: session,
+                    onOpenKind: openKind,
+                    onReviewItem: review,
+                    onReviewAll: reviewAll
+                )
+                .disabled(openingItem)
+                .overlay { if openingItem { ProgressView() } }
+                .navigationTitle("Identify")
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .navigationDestination(item: $session.selectedKind) { kind in
+                    IdentifyKindBrowseView(session: session, kind: kind)
                 }
             }
             .prismediaScreenBackground()
             .task(id: liveRefreshIsActive) {
                 guard automaticallyLoads, liveRefreshIsActive else {
                     session.cancelPolling()
+                    return
+                }
+                // A replacement dashboard joins the live review without reseeding its choices.
+                if let active = presenter?.session {
+                    self.session = active
+                    hasLoaded = true
                     return
                 }
                 if hasLoaded {
@@ -39,6 +66,13 @@ import SwiftUI
                     hasLoaded = true
                 }
             }
+            .task(id: liveRefreshIsActive && !showsReview) {
+                guard automaticallyLoads, liveRefreshIsActive, !showsReview else { return }
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                    await session.refreshQueue()
+                }
+            }
             .onReceive(
                 NotificationCenter.default.publisher(
                     for: AdministrativeProviderCatalogEvent.didChange
@@ -46,13 +80,8 @@ import SwiftUI
             ) { _ in
                 Task { await session.refreshProviders() }
             }
-            .onDisappear { session.cancelPolling() }
-            .sheet(isPresented: $showsReview) {
-                NavigationStack {
-                    IdentifyReviewView(session: session)
-                }
-                .frame(minWidth: reviewSheetMinimumWidth, minHeight: reviewSheetMinimumHeight)
-            }
+            .onDisappear { if !showsReview { session.cancelPolling() } }
+            .sheet(isPresented: $localReview) { IdentifyReviewSheet(session: session) }
             .alert(
                 "Identify Unavailable",
                 isPresented: Binding(
@@ -67,75 +96,8 @@ import SwiftUI
             .accessibilityIdentifier("identify.root")
         }
 
-        private var compactWorkspace: some View {
-            NavigationStack(path: $compactNavigationPath) {
-                IdentifySidebarList(
-                    session: session,
-                    usesNavigationLinks: true
-                )
-                .navigationDestination(for: EntityKind.self) { kind in
-                    IdentifyKindBrowseView(session: session, kind: kind)
-                }
-            }
-        }
-
-        private var wideWorkspace: some View {
-            VStack(spacing: 0) {
-                PrismediaWorkspaceHeaderView(
-                    title: "Identify",
-                    subtitle:
-                        "Match unorganized media with provider metadata and review every proposed change.",
-                    systemImage: "sparkles.rectangle.stack.fill",
-                    accent: PrismediaColor.materialSpectrumViolet
-                )
-
-                IdentifyDestinationBar(session: session, onOpenKind: openKind)
-
-                Divider()
-
-                Group {
-                    if let kind = session.selectedKind {
-                        IdentifyKindBrowseView(session: session, kind: kind)
-                    } else {
-                        IdentifyDashboardView(
-                            session: session,
-                            onOpenKind: openKind,
-                            onReviewItem: review,
-                            onReviewAll: reviewAll
-                        )
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .navigationTitle(session.selectedKind?.displayLabel ?? "Identify")
-        }
-
-        private var usesWideWorkspace: Bool {
-            #if os(macOS)
-                true
-            #else
-                horizontalSizeClass == .regular
-            #endif
-        }
-
         private var liveRefreshIsActive: Bool {
             pageIsActive && scenePhase == .active
-        }
-
-        private var reviewSheetMinimumWidth: CGFloat? {
-            #if os(macOS)
-                760
-            #else
-                nil
-            #endif
-        }
-
-        private var reviewSheetMinimumHeight: CGFloat? {
-            #if os(macOS)
-                640
-            #else
-                nil
-            #endif
         }
 
         private func openKind(_ kind: EntityKind) {
@@ -143,15 +105,18 @@ import SwiftUI
         }
 
         private func review(_ item: AdministrativeIdentifyQueueItem) {
+            guard !openingItem else { return }
+            openingItem = true
             Task {
+                defer { openingItem = false }
                 await session.open(entityID: item.entityID)
-                showsReview = true
+                if session.errorMessage == nil, session.selectedItemID == item.entityID { presentReview() }
             }
         }
 
         private func reviewAll() {
             session.reviewAll()
-            showsReview = session.selectedItem != nil
+            if session.selectedItem != nil { presentReview() }
         }
     }
 

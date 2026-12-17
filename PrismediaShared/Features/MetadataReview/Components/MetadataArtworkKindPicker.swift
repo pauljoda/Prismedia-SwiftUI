@@ -35,6 +35,10 @@ import SwiftUI
                     }
                 }
                 .padding(.top, PrismediaSpacing.small)
+                if selectedURL != nil {
+                    Button("Clear Selection", systemImage: "xmark.circle") { selectedURL = nil }
+                        .accessibilityLabel("Clear \(kind) selection")
+                }
             } label: {
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                     Text(kind.capitalized)

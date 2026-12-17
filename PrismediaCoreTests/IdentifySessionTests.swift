@@ -5,6 +5,28 @@ import XCTest
 #if os(iOS) || os(macOS)
     final class IdentifySessionTests: XCTestCase {
         @MainActor
+        func testFilteringScopesReviewNavigationAndClearsHiddenBulkSelection() throws {
+            let first = try queueItem(
+                state: "proposal", proposal: proposal(id: "first", title: "First", description: nil))
+            let other = try queueItem(state: "search")
+            let session = IdentifySession(
+                service: OpenIdentifyServiceSpy(item: first), browser: IdentifyPreviewEntityBrowser(),
+                initialQueue: [first, other])
+            session.selectedQueueIDs = [first.entityID, other.entityID]
+
+            session.queueSearch = " FIRST "
+            XCTAssertEqual(session.reviewableIDs, [first.entityID])
+            XCTAssertTrue(session.selectedQueueIDs.isEmpty)
+
+            session.selectedQueueIDs = [first.entityID]
+            session.queueFilter = .choice
+            XCTAssertTrue(session.visibleQueue.isEmpty)
+            XCTAssertTrue(session.selectedQueueIDs.isEmpty)
+            session.queueSearch = ""
+            XCTAssertEqual(session.reviewableIDs, [other.entityID])
+        }
+
+        @MainActor
         func testBulkApplyPreventsOverlappingRemovalAndKeepsCancelledRemainderSelected() async throws {
             let first = try queueItem(
                 state: "proposal", proposal: proposal(id: "first", title: "First", description: nil))

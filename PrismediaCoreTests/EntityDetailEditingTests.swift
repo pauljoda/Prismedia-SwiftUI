@@ -137,11 +137,23 @@ final class EntityDetailEditingTests: XCTestCase {
         XCTAssertEqual(outcome, .saved)
         let requests = await mutator.recordedRequests()
         XCTAssertEqual(requests.count, 2)
-        XCTAssertEqual(requests[0].fields, ["title", "description", "tags", "studio", "credits"])
-        XCTAssertEqual(
-            requests[1].fields,
-            ["urls", "externalIds", "dates", "stats", "positions", "classification"]
-        )
+        XCTAssertEqual(requests[0].fields, ["title"])
+        XCTAssertEqual(requests[1].fields, ["urls"])
+        XCTAssertEqual(EntityDetailEditChanges(draft, comparedTo: original).protectedLabels, ["Title"])
+    }
+
+    func testInvalidSecondTabDoesNotCommitFirstTab() async throws {
+        let detail = try makeDetail()
+        let original = EntityDetailEditDraft(detail: detail)
+        var draft = original
+        draft.title = "Revised"
+        draft.urls.append(EntityDetailStringDraft(value: "bad URL"))
+        let mutator = RecordingMetadataMutatorStub(detail: detail)
+        let service = EntityDetailEditService(metadataMutator: mutator, userMetadataMutator: nil)
+        let outcome = await service.save(draft: draft, original: original, detail: detail)
+        guard case .failed(_, false) = outcome else { return XCTFail("Expected validation before saving") }
+        let requests = await mutator.recordedRequests()
+        XCTAssertTrue(requests.isEmpty)
     }
 
     func testReferenceSearchUsesATypeFilteredEntityQuery() async throws {

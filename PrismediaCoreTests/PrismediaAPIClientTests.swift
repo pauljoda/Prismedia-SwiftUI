@@ -65,6 +65,23 @@ final class PrismediaAPIClientTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer opaque-session-token")
     }
 
+    func testMetadataProtectionKeepsKnownLocksWhenServerAddsNewFields() async throws {
+        let id = UUID()
+        let loader = MockHTTPDataLoader(responses: [
+            .json("""
+                [
+                  {"field":"title","isLocked":true,"revision":"4"},
+                  {"field":"description","isLocked":false},
+                  {"field":"futureField","isLocked":true}
+                ]
+                """)
+        ])
+        let client = PrismediaAPIClient(serverURL: serverURL, loader: loader)
+        let fields = try await client.metadataFieldProtection(id: id)
+        XCTAssertEqual(loader.requests.first?.url?.path, "/api/entities/\(id.uuidString.lowercased())/metadata-fields")
+        XCTAssertEqual(MetadataReviewField.protectedFields(in: fields), [.title])
+    }
+
     func testListEntitiesBuildsWebParityQuery() async throws {
         let loader = MockHTTPDataLoader(responses: [
             .json(

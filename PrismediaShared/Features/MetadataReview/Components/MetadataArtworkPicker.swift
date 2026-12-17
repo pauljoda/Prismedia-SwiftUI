@@ -43,8 +43,8 @@ import SwiftUI
         }
 
         private var selectionSummary: String {
-            let selectedCount = imageKinds.count { selectedURL(for: $0) != nil }
-            return "\(selectedCount) of \(imageKinds.count) kinds selected"
+            let selected = imageKinds.filter { selectedURL(for: $0) != nil }.map { $0.capitalized }
+            return selected.isEmpty ? "No artwork selected" : selected.joined(separator: " · ")
         }
 
         private func selectedURLBinding(for kind: String) -> Binding<String?> {

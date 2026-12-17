@@ -14,80 +14,51 @@ import SwiftUI
         var body: some View {
             HStack(spacing: PrismediaSpacing.small) {
                 Button(action: onActivate) {
-                    HStack(alignment: .top, spacing: PrismediaSpacing.medium) {
-                        EntityThumbnailCardView(
-                            item: PluginCandidateThumbnailPolicy.thumbnail(
-                                for: candidate,
-                                entityKind: entityKind
-                            ),
-                            layout: .compact,
-                            preferredWidth: 64
-                        )
-
-                        VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-                            HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.small) {
+                    VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
+                        HStack(alignment: .top, spacing: PrismediaSpacing.medium) {
+                            EntityThumbnailCardView(
+                                item: PluginCandidateThumbnailPolicy.thumbnail(
+                                    for: candidate,
+                                    entityKind: entityKind
+                                ),
+                                layout: .compact,
+                                preferredWidth: 56
+                            )
+                            VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                                 Text(candidate.title)
                                     .font(.headline)
                                     .foregroundStyle(PrismediaColor.textPrimary)
-                                    .multilineTextAlignment(.leading)
-                                if let year = candidate.year {
-                                    Text(year.formatted(.number.grouping(.never)))
+                                if !summary.isEmpty {
+                                    Text(summary)
                                         .font(.subheadline)
                                         .foregroundStyle(PrismediaColor.textSecondary)
                                 }
-                                if isBestMatch {
-                                    Label("Best", systemImage: "star.fill")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(PrismediaColor.accent)
-                                        .labelStyle(.titleAndIcon)
-                                        .fixedSize()
-                                        .layoutPriority(1)
+                                if let reason = candidate.matchReason, !reason.isEmpty {
+                                    Text(reason)
+                                        .font(.caption)
+                                        .foregroundStyle(PrismediaColor.textMuted)
                                 }
                             }
-
-                            if let overview = candidate.overview, !overview.isEmpty {
-                                Text(overview)
-                                    .font(.caption)
-                                    .foregroundStyle(PrismediaColor.textMuted)
-                                    .lineLimit(4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            if isActive {
+                                ProgressView().controlSize(.small).accessibilityHidden(true)
                             } else {
-                                Text("No provider description available.")
-                                    .font(.caption.italic())
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(PrismediaColor.textMuted)
+                                    .accessibilityHidden(true)
                             }
-
-                            HStack(spacing: PrismediaSpacing.medium) {
-                                if let detail, !detail.isEmpty {
-                                    Text(detail)
-                                }
-                                if let matchReason = candidate.matchReason, !matchReason.isEmpty {
-                                    Label(matchReason, systemImage: "puzzlepiece.extension")
-                                } else if let source = candidate.source, !source.isEmpty {
-                                    Label(source, systemImage: "puzzlepiece.extension")
-                                }
-                                if let confidence = candidate.confidence {
-                                    Label(confidenceLabel(confidence), systemImage: "scope")
-                                }
-                            }
-                            .font(.caption2)
-                            .foregroundStyle(PrismediaColor.textMuted)
                         }
-
-                        Spacer(minLength: 8)
-
-                        if isActive {
-                            ProgressView()
-                                .controlSize(.small)
-                                .accessibilityHidden(true)
-                        } else {
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(PrismediaColor.textMuted)
-                                .accessibilityHidden(true)
+                        if let overview = candidate.overview, !overview.isEmpty {
+                            Text(overview)
+                                .font(.callout)
+                                .foregroundStyle(PrismediaColor.textSecondary)
                         }
                     }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .disabled(isDisabled)
@@ -109,12 +80,18 @@ import SwiftUI
         }
 
         private var accessibilityLabel: String {
-            var parts = [candidate.title]
+            [candidate.title, summary, candidate.matchReason, candidate.overview]
+                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        }
+
+        private var summary: String {
+            var parts: [String] = []
             if isBestMatch { parts.append("Best match") }
             if let year = candidate.year { parts.append(year.formatted(.number.grouping(.never))) }
-            if let source = candidate.source, !source.isEmpty { parts.append("Provider \(source)") }
-            if let matchReason = candidate.matchReason, !matchReason.isEmpty { parts.append(matchReason) }
-            return parts.joined(separator: ", ")
+            if let confidence = candidate.confidence { parts.append(confidenceLabel(confidence)) }
+            if let detail, !detail.isEmpty { parts.append(detail) }
+            if let source = candidate.source, !source.isEmpty { parts.append(source) }
+            return parts.joined(separator: " · ")
         }
 
         private func confidenceLabel(_ confidence: Decimal) -> String {

@@ -39,7 +39,7 @@ import SwiftUI
             } label: {
                 HStack(spacing: PrismediaSpacing.small) {
                     Text(tag)
-                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
                         .minimumScaleFactor(0.85)
                         .allowsTightening(true)
                         .multilineTextAlignment(.leading)

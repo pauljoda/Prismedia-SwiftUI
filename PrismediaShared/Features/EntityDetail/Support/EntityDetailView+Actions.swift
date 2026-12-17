@@ -173,7 +173,7 @@ extension EntityDetailView {
                 dependencies.metadataMutator != nil,
                 dependencies.entityGridLoader != nil
             else { return }
-            editPresentation = EntityDetailEditPresentation(detail: detail)
+            presentEditor(EntityDetailEditPresentation(detail: detail))
         case .identify:
             #if os(iOS) || os(macOS)
                 guard case .content(let detail) = state.phase,
@@ -194,6 +194,15 @@ extension EntityDetailView {
                     initialProviders: identifyAvailability.initialProviders,
                     initialEntityDetail: detail
                 )
+                #if os(iOS)
+                    if let metadataPresenter {
+                        metadataPresenter.detail = DetailMetadataPresentation(
+                            action: .identify(IdentifyEntryPresentation(entityID: detail.id, session: session)),
+                            dependencies: dependencies, palette: artworkPalette
+                        )
+                        return
+                    }
+                #endif
                 identifyPresentation = IdentifyEntryPresentation(
                     entityID: detail.id,
                     session: session
@@ -326,6 +335,19 @@ extension EntityDetailView {
             dependencies.metadataMutator != nil,
             dependencies.entityGridLoader != nil
         else { return }
-        editPresentation = EntityDetailEditPresentation(detail: detail, initialSection: .metadata)
+        presentEditor(EntityDetailEditPresentation(detail: detail, initialSection: .metadata))
+    }
+
+    private func presentEditor(_ presentation: EntityDetailEditPresentation) {
+        #if os(iOS)
+            if let metadataPresenter {
+                guard metadataPresenter.detail == nil else { return }
+                metadataPresenter.detail = DetailMetadataPresentation(
+                    action: .edit(presentation), dependencies: dependencies, palette: artworkPalette
+                )
+                return
+            }
+        #endif
+        editPresentation = presentation
     }
 }

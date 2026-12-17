@@ -15,6 +15,10 @@ import Foundation
             )
         }
 
+        func fieldProtection(entityID: UUID) async throws -> [EntityMetadataFieldProtection] {
+            try await client.metadataFieldProtection(id: entityID)
+        }
+
         public func detail(
             entityID: UUID,
             kind _: EntityKind

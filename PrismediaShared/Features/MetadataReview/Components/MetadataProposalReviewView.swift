@@ -8,6 +8,7 @@ import SwiftUI
         let fallbackArtworkPath: String?
         let selection: Binding<MetadataReviewSelection>?
         let currentValues: [MetadataReviewField: String]
+        let protectedFields: Set<MetadataReviewField>
         let selectedProposalIDs: Set<String>
         let selectableProposalIDs: Set<String>
         let identifyingProposalIDs: Set<String>
@@ -24,6 +25,7 @@ import SwiftUI
             fallbackArtworkPath: String? = nil,
             selection: Binding<MetadataReviewSelection>? = nil,
             currentValues: [MetadataReviewField: String] = [:],
+            protectedFields: Set<MetadataReviewField> = [],
             selectedProposalIDs: Set<String> = [],
             selectableProposalIDs: Set<String> = [],
             identifyingProposalIDs: Set<String> = [],
@@ -39,6 +41,7 @@ import SwiftUI
             self.fallbackArtworkPath = fallbackArtworkPath
             self.selection = selection
             self.currentValues = currentValues
+            self.protectedFields = protectedFields
             self.selectedProposalIDs = selectedProposalIDs
             self.selectableProposalIDs = selectableProposalIDs
             self.identifyingProposalIDs = identifyingProposalIDs
@@ -62,6 +65,7 @@ import SwiftUI
                     proposal: proposal,
                     selection: selection,
                     currentValues: currentValues,
+                    protectedFields: protectedFields,
                     excludedFields: separatelyReviewedFields
                 )
                 if !MetadataReviewPolicy.proposedDates(in: proposal).isEmpty {
@@ -120,7 +124,9 @@ import SwiftUI
         }
 
         private var relationships: [AdministrativeEntityMetadataProposal] {
-            MetadataReviewPolicy.relationships(of: proposal)
+            MetadataReviewPolicy.relationships(of: proposal).filter {
+                $0.targetKind != .person || !protectedFields.contains(.credits)
+            }
         }
 
         private var reviewableImages: [AdministrativeImageCandidate] {

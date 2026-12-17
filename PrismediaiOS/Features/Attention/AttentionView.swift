@@ -107,7 +107,9 @@
                     )
                     present(.identify(.init(entityID: id, session: session)))
                 } else {
-                    present(.admin(title: String(localized: "Identify"), path: "/identify?nativeContent"))
+                    let mode = ModeCatalog.manage
+                    guard let destination = mode.destination(id: ManageDestination.identify.rawValue) else { return }
+                    router.select(mode: mode, destination: destination)
                 }
             case .download(let id):
                 let query = id.map { "&acquisitionId=\($0.uuidString.lowercased())" } ?? ""

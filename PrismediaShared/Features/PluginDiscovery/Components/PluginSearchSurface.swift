@@ -255,7 +255,6 @@ import SwiftUI
                             .accessibilityIdentifier("plugin-search.status")
                     }
 
-                    providerActions
                 } else {
                     ContentUnavailableView {
                         Label("No Search Providers", systemImage: "puzzlepiece.extension")
@@ -283,47 +282,28 @@ import SwiftUI
             }
         }
 
-        @ViewBuilder
-        private var providerActions: some View {
-            if onRescan != nil || onSeek != nil {
-                VStack(spacing: PrismediaSpacing.medium) {
-                    if let onRescan {
-                        PrismediaButton(
-                            isRescanning ? "Rescanning" : "Rescan Provider",
-                            systemImage: "arrow.clockwise",
-                            form: .fill,
-                            isLoading: isRescanning,
-                            loadingTitle: "Rescanning…",
-                            action: onRescan
-                        )
-                        .disabled(isBusy)
-                    }
-                    if let onSeek {
-                        PrismediaButton(
-                            isSeeking ? "Trying Providers" : "Try All Providers",
-                            systemImage: "sparkles",
-                            form: .fill,
-                            isLoading: isSeeking,
-                            loadingTitle: "Trying Providers…",
-                            action: onSeek
-                        )
-                        .disabled(isBusy)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-
         private var actionRow: some View {
-            VStack(spacing: PrismediaSpacing.medium) {
+            HStack(spacing: PrismediaSpacing.medium) {
+                if onRescan != nil || onSeek != nil {
+                    PrismediaButton("More search options", systemImage: "ellipsis", form: .compactIcon) {
+                        if let onRescan {
+                            Button("Rescan Provider", systemImage: "arrow.clockwise", action: onRescan)
+                        }
+                        if let onSeek {
+                            Button("Try All Providers", systemImage: "sparkles", action: onSeek)
+                        }
+                    }
+                    .disabled(isBusy)
+                }
+
                 PrismediaButton(
                     "Search",
                     systemImage: "magnifyingglass",
                     variant: .prominent,
                     form: .fill,
                     primaryTint: artworkPrimaryAccent,
-                    isLoading: isSearching,
-                    loadingTitle: "Searching…"
+                    isLoading: isSearching || isSeeking || isRescanning,
+                    loadingTitle: isSeeking ? "Trying Providers…" : isRescanning ? "Rescanning…" : "Searching…"
                 ) {
                     onSearch(
                         PluginSearchFieldPolicy.submittedValues(
@@ -335,7 +315,7 @@ import SwiftUI
                 .disabled(!canSearch)
                 .accessibilityIdentifier("plugin-search.submit")
 
-                PrismediaButton("Clear", systemImage: "xmark", form: .fill) {
+                PrismediaButton("Clear", systemImage: "xmark", form: .compactIcon) {
                     values = Dictionary(uniqueKeysWithValues: searchFields.map { ($0.key, "") })
                     touchedFieldKeys.removeAll()
                     onClear?()

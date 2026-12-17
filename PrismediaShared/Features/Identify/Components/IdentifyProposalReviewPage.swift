@@ -13,6 +13,7 @@ import SwiftUI
         var onRejected: @MainActor () -> Void = {}
         @State private var childDestination: AdministrativeEntityMetadataProposal?
         @State private var artworkPalette: ArtworkPalette?
+        @State private var protection: (id: UUID, fields: Set<MetadataReviewField>)?
 
         var body: some View {
             RequestIdentifyReviewPage(
@@ -22,6 +23,8 @@ import SwiftUI
                 proposal: currentProposal,
                 selection: $session.reviewSelection,
                 artworkPalette: $artworkPalette,
+                currentValues: isRoot ? session.selectedEntityDetail?.identifyComparison ?? [.title: currentItem.title] : [:],
+                protectedFields: protection?.id == currentItem.entityID && isRoot ? protection?.fields ?? [] : [],
                 selectedProposalIDs: selectedProposalIDs,
                 selectableProposalIDs: selectableProposalIDs,
                 childrenTitle: newContainersTitle,
@@ -79,6 +82,16 @@ import SwiftUI
                     onApplied: onApplied,
                     onRejected: onRejected
                 )
+            }
+            .task(id: currentItem.entityID) {
+                guard isRoot else { return }
+                let id = currentItem.entityID
+                let fields = await session.protectedFields(for: id)
+                guard !Task.isCancelled, id == currentItem.entityID else { return }
+                protection = (id, fields)
+                if !fields.isEmpty {
+                    session.reviewSelection.selectedFieldsByProposal[currentProposal.proposalID]?.subtract(fields)
+                }
             }
             .task(id: refreshTaskID) {
                 guard liveRefreshIsActive else { return }

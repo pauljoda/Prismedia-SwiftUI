@@ -10,6 +10,7 @@ import SwiftUI
         @Binding var selection: MetadataReviewSelection
         @Binding var artworkPalette: ArtworkPalette?
         let currentValues: [MetadataReviewField: String]
+        let protectedFields: Set<MetadataReviewField>
         let selectedProposalIDs: Set<String>
         let selectableProposalIDs: Set<String>
         let identifyingProposalIDs: Set<String>
@@ -29,6 +30,7 @@ import SwiftUI
             selection: Binding<MetadataReviewSelection>,
             artworkPalette: Binding<ArtworkPalette?>,
             currentValues: [MetadataReviewField: String] = [:],
+            protectedFields: Set<MetadataReviewField> = [],
             selectedProposalIDs: Set<String> = [],
             selectableProposalIDs: Set<String> = [],
             identifyingProposalIDs: Set<String> = [],
@@ -47,6 +49,7 @@ import SwiftUI
             _selection = selection
             _artworkPalette = artworkPalette
             self.currentValues = currentValues
+            self.protectedFields = protectedFields
             self.selectedProposalIDs = selectedProposalIDs
             self.selectableProposalIDs = selectableProposalIDs
             self.identifyingProposalIDs = identifyingProposalIDs
@@ -77,6 +80,7 @@ import SwiftUI
                         fallbackArtworkPath: fallbackArtworkPath,
                         selection: $selection,
                         currentValues: currentValues,
+                        protectedFields: protectedFields,
                         selectedProposalIDs: selectedProposalIDs,
                         selectableProposalIDs: selectableProposalIDs,
                         identifyingProposalIDs: identifyingProposalIDs,

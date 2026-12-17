@@ -64,7 +64,7 @@ import SwiftUI
                     Text(item.title)
                         .font(.headline)
                         .foregroundStyle(PrismediaColor.textPrimary)
-                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Text(item.kind.displayLabel)
                         .font(.caption)
@@ -74,7 +74,7 @@ import SwiftUI
                         Text(summary)
                             .font(.caption)
                             .foregroundStyle(PrismediaColor.textMuted)
-                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
