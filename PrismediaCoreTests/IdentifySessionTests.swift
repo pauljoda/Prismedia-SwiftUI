@@ -184,6 +184,22 @@ import XCTest
         }
 
         @MainActor
+        func testResolvedReviewDoesNotRecreateAQueueItemOrContactTheProvider() async throws {
+            let item = try queueItem()
+            let service = OpenIdentifyServiceSpy(item: item)
+            let session = IdentifySession(service: service, browser: IdentifyPreviewEntityBrowser())
+
+            await session.beginEntry(entityID: item.entityID, createIfMissing: false)
+
+            let counts = await service.callCounts()
+            XCTAssertEqual(counts.get, 1)
+            XCTAssertEqual(counts.add, 0)
+            XCTAssertEqual(counts.search, 0)
+            XCTAssertNil(session.selectedItemID)
+            XCTAssertNotNil(session.errorMessage)
+        }
+
+        @MainActor
         func testBeginningEntityEntryPersistsQueueAndStartsServerProviderSearch() async throws {
             let item = try queueItem(state: "search")
             let service = OpenIdentifyServiceSpy(item: item)

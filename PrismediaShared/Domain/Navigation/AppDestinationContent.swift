@@ -9,6 +9,7 @@ public enum AppDestinationContent: Hashable, Sendable {
         case releaseCalendar
     #endif
     #if os(iOS)
+        case attention
         case photos(PhotosDestination)
     #endif
 }

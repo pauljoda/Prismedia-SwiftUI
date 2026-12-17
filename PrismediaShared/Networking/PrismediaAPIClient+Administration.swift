@@ -23,7 +23,7 @@ extension PrismediaAPIClient {
         )
     }
 
-    private var administrativeNsfwVisibilityQueryItem: URLQueryItem {
+    var administrativeNsfwVisibilityQueryItem: URLQueryItem {
         URLQueryItem(name: "hideNsfw", value: allowsNsfwContent ? "false" : "true")
     }
 

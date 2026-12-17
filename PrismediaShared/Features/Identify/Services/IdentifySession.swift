@@ -273,7 +273,7 @@ import Observation
             } catch { errorMessage = error.localizedDescription }
         }
 
-        func beginEntry(entityID: UUID) async {
+        func beginEntry(entityID: UUID, createIfMissing: Bool = true) async {
             guard openingEntryIDs.insert(entityID).inserted else { return }
             defer { openingEntryIDs.remove(entityID) }
 
@@ -288,6 +288,11 @@ import Observation
                 do {
                     item = try await service.identifyQueueItem(entityID: entityID)
                 } catch PrismediaAPIError.httpStatus(404, _) {
+                    // Another administrator may already have resolved a pending review.
+                    guard createIfMissing else {
+                        errorMessage = String(localized: "This item is no longer in the Identify queue.")
+                        return
+                    }
                     // Persist the queue record before presenting Search so the Identify
                     // dashboard can resume it if this presentation goes away.
                     item = try await service.addIdentifyItem(entityID: entityID)

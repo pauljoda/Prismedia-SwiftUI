@@ -164,17 +164,29 @@ public enum ModeCatalog {
         )
     #endif
 
+    #if os(iOS)
+        static let attention = destination("attention", "Attention", "checklist", content: .attention)
+    #endif
+
+    private static var operationDestinations: [AppDestination] {
+        let tools = [
+            administrativeDestination(.plugins, "Plugins", "puzzlepiece.extension"),
+            administrativeDestination(.jobs, "Jobs", "waveform.path.ecg"),
+            administrativeDestination(.settings, "Settings", "gearshape"),
+        ]
+        #if os(iOS)
+            return [attention] + tools
+        #else
+            return tools
+        #endif
+    }
+
     public static let operate = AppMode(
         id: "operate",
         title: "Operate",
         systemImage: "wrench.and.screwdriver",
         requiresAdmin: true,
-        destinations: [
-            administrativeDestination(.plugins, "Plugins", "puzzlepiece.extension"),
-            administrativeDestination(.jobs, "Jobs", "waveform.path.ecg"),
-            administrativeDestination(.settings, "Settings", "gearshape"),
-        ],
-        preferredTabDestinationIDs: ["plugins", "jobs", "settings"]
+        destinations: operationDestinations
     )
 
     #if os(iOS) || os(macOS)

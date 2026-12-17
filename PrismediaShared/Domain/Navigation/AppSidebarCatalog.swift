@@ -103,10 +103,8 @@ public enum AppSidebarCatalog {
     }
 
     #if os(iOS) || os(macOS)
-        private static let operateSection = AppSidebarSection(
-            id: "operate",
-            title: "Operate",
-            items: [
+        private static var operateSection: AppSidebarSection {
+            let tools = [
                 item(in: ModeCatalog.manage, destinationID: "files"),
                 item(in: ModeCatalog.manage, destinationID: "identify"),
                 item(in: ModeCatalog.manage, destinationID: "request"),
@@ -115,7 +113,13 @@ public enum AppSidebarCatalog {
                 item(in: ModeCatalog.operate, destinationID: "jobs"),
                 item(in: ModeCatalog.operate, destinationID: "settings"),
             ]
-        )
+            #if os(iOS)
+                let attention = item(in: ModeCatalog.operate, destinationID: ModeCatalog.attention.id, title: "Needs Attention")
+                return AppSidebarSection(id: "operate", title: "Operate", items: [attention] + tools)
+            #else
+                return AppSidebarSection(id: "operate", title: "Operate", items: tools)
+            #endif
+        }
 
     #endif
 

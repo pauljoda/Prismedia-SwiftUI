@@ -1547,3 +1547,41 @@ final class MockHTTPDataLoader: HTTPDataLoading, @unchecked Sendable {
         return (response.body, httpResponse)
     }
 }
+
+extension PrismediaAPIClientTests {
+    func testAttentionKeepsReviewReadOnlyAndRetriesOnlyTheSpecifiedRoot() async throws {
+        let root = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        let loader = MockHTTPDataLoader(responses: [
+            .json("""
+                [{"libraryRootId":"\(root)","label":"Films","affectedFiles":"37","partial":true,"empty":false},
+                 {"libraryRootId":"\(UUID())","label":"Music","affectedFiles":5,"empty":false},
+                 {"libraryRootId":"\(UUID())","label":"Books","affectedFiles":0,"empty":true,"partial":true}]
+                """),
+            .json("""
+                {"matches":{"count":"7","previewIds":["\(root)"]},"identifyErrors":{"count":0,"previewIds":[]},
+                 "manualImports":{"count":2,"previewIds":[]},"failedDownloads":{"count":0,"previewIds":[]}}
+                """),
+            .json(#"{"items":[],"totalCount":"23"}"#),
+            .json(#"{"scansQueued":"0"}"#),
+        ])
+        let client = PrismediaAPIClient(serverURL: serverURL, accessToken: "test", loader: loader)
+        let issues = try await client.attentionStorage()
+        XCTAssertEqual(issues.map(\.canRetry), [true, false, false])
+        let issue = try XCTUnwrap(issues.first)
+        XCTAssertEqual(issue.affectedFiles, 37)
+        let work = try await client.attentionWork()
+        XCTAssertEqual(work.matches.count, 7)
+        XCTAssertEqual(work.matches.previewIds, [issue.id])
+        let count = try await client.attentionUnorganizedCount()
+        XCTAssertEqual(count, 23)
+        XCTAssertEqual(loader.requests.map(\.httpMethod), ["GET", "GET", "GET"])
+        let search = try XCTUnwrap(loader.requests.last?.url?.query)
+        XCTAssertTrue(search.contains("hasFile=true"))
+        XCTAssertTrue(search.contains("organized=false"))
+        let jobs = try await client.retryStorageScan(rootID: issue.id)
+        XCTAssertEqual(jobs, 0)
+        XCTAssertEqual(loader.requests.last?.httpMethod, "POST")
+        XCTAssertEqual(loader.requests.last?.url?.path, "/api/attention/storage/\(root)/retry")
+        XCTAssertTrue(loader.requests.allSatisfy { $0.url?.query?.contains("hideNsfw=true") == true })
+    }
+}

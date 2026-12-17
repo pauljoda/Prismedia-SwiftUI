@@ -6,6 +6,7 @@ import SwiftUI
         @Bindable var session: IdentifySession
         let entityID: UUID
         let automaticallyBegins: Bool
+        let createIfMissing: Bool
         let onIdentified: @MainActor () async -> Void
 
         @State private var path: [RequestIdentifyFlowRoute] = []
@@ -15,11 +16,13 @@ import SwiftUI
             session: IdentifySession,
             entityID: UUID,
             automaticallyBegins: Bool = true,
+            createIfMissing: Bool = true,
             onIdentified: @escaping @MainActor () async -> Void
         ) {
             self.session = session
             self.entityID = entityID
             self.automaticallyBegins = automaticallyBegins
+            self.createIfMissing = createIfMissing
             self.onIdentified = onIdentified
         }
 
@@ -40,7 +43,7 @@ import SwiftUI
             }
             .task {
                 if automaticallyBegins {
-                    await session.beginEntry(entityID: entityID)
+                    await session.beginEntry(entityID: entityID, createIfMissing: createIfMissing)
                 }
                 await observeQueuedWork()
             }
@@ -68,7 +71,7 @@ import SwiftUI
                     Text(errorMessage)
                 } actions: {
                     Button("Try Again", systemImage: "arrow.clockwise") {
-                        Task { await session.beginEntry(entityID: entityID) }
+                        Task { await session.beginEntry(entityID: entityID, createIfMissing: createIfMissing) }
                     }
                 }
             } else {

@@ -13,6 +13,8 @@ public struct PrismediaShellView: View {
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
+        @State private var attentionSheet: AttentionPresentation?
+        @State private var scanRetries = AttentionScanSession()
         @State private var pictureEditor: VisualFilterPresentation?
         @State private var photosContinuity = PhotosContinuity()
     #endif
@@ -362,6 +364,18 @@ public struct PrismediaShellView: View {
                 .id(destination.id)
 
             #if os(iOS)
+                case .attention:
+                    if user.isAdmin {
+                        NavigationStack {
+                            AttentionView(
+                                client: client, userID: user.id, retries: scanRetries,
+                                present: { attentionSheet = $0 },
+                                willNavigate: { videoPlaybackSession.inlinePlaybackWillNavigate() }
+                            )
+                            .id(environment.allowsNsfwContent)
+                        }
+                        .id(destination.id)
+                    }
                 case .photos(let page):
                     NavigationStack(
                         path: pagePathBinding(for: destination.id, videoPlaybackSession: videoPlaybackSession)
@@ -535,6 +549,11 @@ public struct PrismediaShellView: View {
             }
             // Both playback hosts are replaced when the size class changes.
             .photosPresentations()
+            .sheet(item: $attentionSheet, onDismiss: { environment.entityDidMutate() }) { sheet in
+                if let session = environment.session, session.user.isAdmin {
+                    AttentionSheet(presentation: sheet, session: session)
+                }
+            }
             .environment(\.visualFilterPresentation, $pictureEditor)
             .fullScreenCover(item: $pictureEditor) { request in
                 VisualFilterEditor(
