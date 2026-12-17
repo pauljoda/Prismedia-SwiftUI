@@ -12,6 +12,7 @@
         var isSelected = false
         var playbackActive: Bool?
         var showsAlbum = true
+        var isPlaylist = false
         let onPlay: () -> Void
         var onShuffle: (() -> Void)?
         let onAddToCollection: (() -> Void)?
@@ -20,7 +21,19 @@
             HStack(spacing: PrismediaSpacing.small) {
                 Button(action: onPlay) {
                     HStack(spacing: PrismediaSpacing.medium) {
-                        if let thumbnail {
+                        if isPlaylist {
+                            MusicNowPlayingArtwork(track: track, cornerRadius: PrismediaRadius.badge)
+                                .frame(width: PrismediaLayout.minimumHitTarget, height: PrismediaLayout.minimumHitTarget)
+                                .overlay {
+                                    if let playbackActive {
+                                        Image(systemName: playbackActive ? "waveform" : "pause.fill")
+                                            .foregroundStyle(PrismediaColor.onMedia)
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                            .background(PrismediaColor.mediaOverlayGlassTint, in: .rect(cornerRadius: PrismediaRadius.badge))
+                                            .accessibilityLabel(playbackActive ? "Now playing" : "Paused")
+                                    }
+                                }
+                        } else if let thumbnail {
                             EntityThumbnailCardView(
                                 item: thumbnail,
                                 layout: .compact,

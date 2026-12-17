@@ -475,7 +475,8 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                 EntityGridTopContentContext(
                     query: snapshot.controls.applying(to: configuration.query),
                     search: snapshot.activeSearch,
-                    visibleItemCount: snapshot.items.count
+                    visibleItemCount: snapshot.items.count,
+                    collectionIDs: configuration.query.kind == .collection ? snapshot.items.map(\.id) : []
                 )
             )
             #if os(tvOS)

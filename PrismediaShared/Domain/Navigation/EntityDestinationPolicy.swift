@@ -14,10 +14,7 @@ public enum EntityDestinationPolicy {
         if intent == .metadata, kind == .image {
             return .standard
         }
-        if intent == .audioCollection,
-            kind == .collection,
-            platform == .iOS || platform == .macOS
-        {
+        if intent == .audioCollection, kind == .collection {
             return .nativeAudioCollection
         }
         return switch (platform, kind) {

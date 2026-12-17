@@ -17,6 +17,7 @@
         @State private var scrubPosition = 0.0
         @State private var isScrubbing = false
         @State private var trackForCollection: MusicTrack?
+        @State private var playlistDraft: MusicPlaylistSnapshot?
         @Binding private var artworkPalette: ArtworkPalette?
 
         private let engine: AVPlayerAudioPlaybackEngine
@@ -107,6 +108,15 @@
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(PrismediaColor.background)
             .accessibilityIdentifier("music.now-playing")
+            // The two queue headers trade places when the Duo folds. Present
+            // above both so the title, captured order and retry target survive.
+            .environment(\.musicPlaylistDraft, $playlistDraft)
+            .sheet(item: $playlistDraft) { snapshot in
+                if let client = environment.client {
+                    MusicSavePlaylistSheet(playlist: snapshot, writer: client)
+                        .environment(environment)
+                }
+            }
         }
 
         /// Compact width switches between the player and the queue. Regular width

@@ -240,17 +240,23 @@ public struct MusicQueue: Equatable, Sendable {
 
     /// Explicit additions allow repeats, unlike background library expansion.
     mutating func enqueue(_ track: MusicTrack, next: Bool) {
-        guard track.isPlayable, currentTrack != nil else { return }
+        enqueue([track], next: next)
+    }
+
+    /// Insert a playlist as a single block so both playback order and unshuffled order stay intact.
+    mutating func enqueue(_ additions: [MusicTrack], next: Bool) {
+        let playable = additions.filter(\.isPlayable)
+        guard !playable.isEmpty, currentTrack != nil else { return }
         promoteRepeatOneToAll()
         // Play Next belongs after the current occurrence in both orders. Otherwise
         // turning shuffle off during the insertion would discard the rest of the album.
         let slot = next ? order[position] + 1 : tracks.count
         if slot < tracks.count {
-            for index in order.indices where order[index] >= slot { order[index] += 1 }
+            for index in order.indices where order[index] >= slot { order[index] += playable.count }
         }
-        order.insert(slot, at: next ? position + 1 : order.count)
-        tracks.insert(track, at: slot)
-        occurrenceIDs.insert(UUID(), at: slot)
+        order.insert(contentsOf: slot..<(slot + playable.count), at: next ? position + 1 : order.count)
+        tracks.insert(contentsOf: playable, at: slot)
+        occurrenceIDs.insert(contentsOf: playable.map { _ in UUID() }, at: slot)
     }
 
     private func upcomingIndex(of entry: MusicQueueEntry) -> Int? {

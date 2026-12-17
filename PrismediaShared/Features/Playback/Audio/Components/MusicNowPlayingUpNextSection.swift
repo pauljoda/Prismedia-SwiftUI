@@ -77,6 +77,10 @@
                         .frame(minHeight: PrismediaLayout.minimumHitTarget)
                         .accessibilityIdentifier("music.queue.show-history")
                 }
+                MusicSavePlaylistButton(player: controller)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
                 if controller.canEditMusicQueue, !entries.isEmpty {
                     Button("Clear Up Next", systemImage: "trash") { confirmsClear = true }
                         .labelStyle(.iconOnly)

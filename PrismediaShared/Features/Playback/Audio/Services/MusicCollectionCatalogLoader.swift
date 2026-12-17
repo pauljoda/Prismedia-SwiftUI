@@ -95,7 +95,7 @@ struct MusicCollectionCatalogLoader: EntityGridLoading, Sendable {
         }
     }
 
-    private static func isAudioMember(_ member: EntityThumbnail) -> Bool {
+    static func isAudioMember(_ member: EntityThumbnail) -> Bool {
         member.kind == .audioTrack || member.kind == .audioLibrary || member.kind == .musicArtist
     }
 }

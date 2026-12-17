@@ -146,12 +146,14 @@ extension EntityDetailView {
 
         #if os(iOS) || os(macOS)
             if detail.kind == .collection,
-                dependencies.collectionItemsLoader != nil
+                dependencies.collectionItemsLoader != nil,
+                case .content(let members) = collectionMembersState.phase,
+                members.contains(where: MusicCollectionCatalogLoader.isAudioMember)
             {
                 actions.append(
                     EntityDetailAction(
                         id: .audio,
-                        title: "Audio",
+                        title: "Open Playlist",
                         systemImage: "music.note.list",
                         isSelected: false,
                         isPrimary: true

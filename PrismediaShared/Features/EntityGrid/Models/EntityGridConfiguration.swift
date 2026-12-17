@@ -144,7 +144,12 @@ extension EntityGridConfiguration {
                 .grid, [.grid, .list], "No eBooks",
                 "No eBooks are in your library yet. Add a library root with EPUB or PDF files and scan to get started."
             )
-        case "collections", "overview-collections", "audio-collections":
+        case "audio-collections":
+            return (
+                .grid, [.grid, .list], "No Playlists",
+                "Save a queue from Now Playing or add songs, albums or artists to a collection."
+            )
+        case "collections", "overview-collections":
             return (
                 .grid, [.grid, .list], "No Collections",
                 "No collections exist yet. Create one to group media across your library."

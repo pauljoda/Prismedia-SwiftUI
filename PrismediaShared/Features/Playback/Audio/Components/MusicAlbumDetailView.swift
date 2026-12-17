@@ -8,6 +8,7 @@
         @State private var collectionPhase = MusicCollectionPlaybackPhase.loading
         @State private var resolvedParentArtist: String?
         @State private var trackForCollection: MusicTrack?
+        @Environment(\.musicPlaylistEditor) private var playlistEditor
         @State private var selectedSection = EntityDetailSectionID.details
         #if os(iOS)
             @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -48,7 +49,7 @@
                 }
             )
             if artists.count == 1, let artist = artists.first { return artist }
-            return artists.isEmpty ? "Audio Collection" : "Various Artists"
+            return artists.isEmpty ? "" : "Various Artists"
         }
 
         private var artworkPath: String? {
@@ -60,20 +61,20 @@
                     ?? images.coverURL
                     ?? images.thumbnail2xURL
                     ?? images.thumbnailURL
-            }
+            } ?? (collectionLoader == nil ? nil : preview?.artworkPath ?? tracks.first?.artworkPath)
         }
 
         private var tracks: [MusicTrack] {
             if collectionLoader != nil {
                 guard case .content(let snapshot) = collectionPhase else { return [] }
-                return snapshot.tracks
+                return snapshot.playlistTracks
             }
             return MusicEntityProjection.tracks(in: detail, artist: artist)
         }
 
         private var trackSections: [MusicTrackSection] {
             if collectionLoader != nil, case .content(let snapshot) = collectionPhase {
-                return snapshot.sections
+                return [MusicTrackSection(title: nil, tracks: snapshot.playlistTracks)]
             }
             return MusicTrackSection.sections(for: tracks)
         }
@@ -87,8 +88,12 @@
             switch collectionPhase {
             case .loading:
                 return "Loading tracks…"
-            case .content:
-                return facts.secondary
+            case .content(let snapshot):
+                let songs = snapshot.playlistTracks
+                let count = songs.count == 1 ? "1 song" : "\(songs.count) songs"
+                let durations = songs.compactMap(\.duration).filter { $0.isFinite && $0 > 0 }
+                guard durations.count == songs.count else { return count }
+                return "\(count) · \(MusicPresentation.clockTime(durations.reduce(0, +)))"
             case .empty:
                 return "No playable audio"
             case .failure:
@@ -132,17 +137,54 @@
                 #endif
             }
             .navigationTitle(selectedTrack?.title ?? detail.title)
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                .sheet(item: $trackForCollection) { track in
-                    AddToCollectionSheet(
-                        items: [CollectionEntityReference(entityType: .audioTrack, entityID: track.id)]
-                    )
-                    .environment(environment)
+            .prismediaInlineNavigationTitle()
+            .toolbar {
+                if collectionLoader != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        playlistActions
+                    }
                 }
-            #endif
+            }
+            .sheet(item: $trackForCollection) { track in
+                AddToCollectionSheet(
+                    items: [CollectionEntityReference(entityType: .audioTrack, entityID: track.id)]
+                )
+                .environment(environment)
+            }
+            .onChange(of: playlistEditor?.wrappedValue?.id) { previous, current in
+                if previous == detail.id, current == nil {
+                    Task { await loadCollectionIfNeeded() }
+                }
+            }
             .task(id: detail.parentEntityID) { await resolveParentArtist() }
             .task(id: detail.id) { await loadCollectionIfNeeded() }
+        }
+
+        private var playlistActions: some View {
+            Menu {
+                if controller.canEditMusicQueue, !tracks.isEmpty {
+                    if controller.currentTrack != nil {
+                        Button("Play Next", systemImage: "text.insert") { controller.playNext(tracks) }
+                    }
+                    Button("Add to Queue", systemImage: "text.append") { controller.addToQueue(tracks) }
+                    Divider()
+                }
+                if case .content(let snapshot) = collectionPhase,
+                    MusicPlaylistMutation.canEdit(detail.capability(EntityCollectionConfigurationCapability.self), snapshot: snapshot),
+                    environment.client != nil, let playlistEditor
+                {
+                    Button("Edit Playlist", systemImage: "list.bullet.indent") {
+                        playlistEditor.wrappedValue = MusicPlaylistEditRequest(id: detail.id, tracks: tracks)
+                    }
+                    .accessibilityIdentifier("music.playlist.edit")
+                }
+                NavigationLink(value: EntityLink(entityID: detail.id, kind: .collection)) {
+                    Label("View Collection", systemImage: "rectangle.stack")
+                }
+            } label: {
+                Label("Playlist Actions", systemImage: "music.note.list")
+            }
+            .accessibilityIdentifier("music.playlist.actions")
         }
 
         private var compactContent: some View {
@@ -205,6 +247,7 @@
                 selectedTrackID: selectedTrackID,
                 player: controller,
                 showsAlbum: collectionLoader != nil,
+                isPlaylist: collectionLoader != nil,
                 onPlay: { track in
                     controller.playMusicDetail(selectedTrackID ?? detail.id, tracks: tracks, startingAt: track.id, queueMode: .ordered)
                 },
@@ -259,30 +302,35 @@
 
         private var musicHeader: some View {
             let song = selectedTrack
-            let albumFacts = [facts.primary, secondaryFacts].filter { !$0.isEmpty }.joined(separator: " · ")
+            let albumFacts = collectionLoader != nil
+                ? secondaryFacts
+                : [facts.primary, secondaryFacts].filter { !$0.isEmpty }.joined(separator: " · ")
             let trackFacts = [song?.album, song?.duration.map(MusicPresentation.clockTime)]
                 .compactMap { $0 }.joined(separator: " · ")
             return MusicDetailHeader(
-                kind: selectedTrackID != nil ? "Track" : collectionLoader == nil ? "Album" : "Collection",
+                kind: selectedTrackID != nil ? "Track" : collectionLoader == nil ? "Album" : playlistKind,
                 title: song?.title ?? detail.title,
                 subtitle: song?.artist ?? artist,
                 facts: song == nil ? albumFacts : trackFacts,
                 artworkPath: song?.artworkPath ?? artworkPath,
                 previewPath: preview?.artworkPath,
                 disabled: tracks.isEmpty || (selectedTrackID != nil && song == nil),
-                identifier: selectedTrackID == nil ? "music.album" : "music.track",
+                identifier: selectedTrackID != nil ? "music.track" : collectionLoader == nil ? "music.album" : "music.playlist",
                 activePlayer: controller.musicDetailID == (selectedTrackID ?? detail.id) ? controller : nil
             ) { mode in
                 controller.playMusicDetail(selectedTrackID ?? detail.id, tracks: tracks, startingAt: selectedTrackID, queueMode: mode)
             }
         }
 
+        private var playlistKind: String {
+            let mode = detail.capability(EntityCollectionConfigurationCapability.self)?.mode
+            if mode == CollectionMode.dynamic.rawValue { return "Smart Playlist" }
+            if mode == CollectionMode.hybrid.rawValue { return "Hybrid Playlist" }
+            return "Playlist"
+        }
+
         private var addTrackToCollection: ((MusicTrack) -> Void)? {
-            #if os(iOS)
-                { trackForCollection = $0 }
-            #else
-                nil
-            #endif
+            { trackForCollection = $0 }
         }
 
         private func loadCollectionIfNeeded() async {

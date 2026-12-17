@@ -393,22 +393,22 @@ public struct PrismediaAPIClient: Sendable {
     }
 
     public func fetchCollectionItems(collectionID: UUID) async throws -> [EntityThumbnail] {
-        let response = try await send(
+        try await collectionMembership(collectionID: collectionID).entities
+    }
+
+    /// Read ordered membership rows, including the identifiers used by collection edits.
+    func collectionMembership(collectionID: UUID) async throws -> CollectionItemsResponse {
+        try await send(
             CollectionItemsResponse.self,
             path: "/api/collections/\(collectionID.uuidString.lowercased())/items",
             queryItems: [nsfwVisibilityQueryItem]
         )
-        return response.entities
     }
 
     public func fetchCollectionMemberIDs(
         collectionID: UUID
     ) async throws -> [UUID: UUID] {
-        let response = try await send(
-            CollectionItemsResponse.self,
-            path: "/api/collections/\(collectionID.uuidString.lowercased())/items",
-            queryItems: [nsfwVisibilityQueryItem]
-        )
+        let response = try await collectionMembership(collectionID: collectionID)
         return response.items.reduce(into: [:]) { result, item in
             guard let itemID = item.id else { return }
             result[item.entityID ?? item.entity.id] = itemID

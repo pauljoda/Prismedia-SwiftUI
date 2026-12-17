@@ -116,7 +116,8 @@ struct EntityDetailSectionPanel: View {
 
     @ViewBuilder
     private var detailsContent: some View {
-        if presentation.detail.relationships.isEmpty,
+        if presentation.detail.kind != .collection,
+            presentation.detail.relationships.isEmpty,
             EntityDetailReferencedContentPresentation(detail: presentation.detail) == nil
         {
             Text("No related details yet.")

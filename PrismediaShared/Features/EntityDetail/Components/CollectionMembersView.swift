@@ -18,6 +18,16 @@ struct CollectionMembersView: View {
             loadingView
         case .content(let members):
             if !members.isEmpty {
+                #if os(tvOS)
+                    if members.contains(where: MusicCollectionCatalogLoader.isAudioMember) {
+                        NavigationLink(value: EntityLink(entityID: collectionID, kind: .collection, intent: .audioCollection)) {
+                            Label("Open Playlist", systemImage: "music.note.list")
+                        }
+                        .accessibilityIdentifier("collection.open-playlist")
+                        .padding(.horizontal, horizontalPadding)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                #endif
                 membersGrid(members)
             } else {
                 emptyView

@@ -13,25 +13,27 @@
         func body(content: Content) -> some View {
             Group {
                 if let controller {
-                    content
-                        .environment(controller)
-                        .safeAreaInset(edge: .bottom) {
-                            if let track = controller.currentTrack {
-                                transport(controller, track: track)
-                            }
+                    // tvOS scroll views can extend under a safe-area inset. Reserve
+                    // the transport's actual height so the focused controls stay visible.
+                    VStack(spacing: PrismediaSpacing.medium) {
+                        content.environment(controller)
+                        if let track = controller.currentTrack {
+                            transport(controller, track: track)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .fullScreenCover(isPresented: $showsPlayer) {
-                            TVMusicNowPlayingView(player: controller)
-                        }
-                        .onChange(of: controller.currentTrack == nil) { _, stopped in
-                            if stopped { showsPlayer = false }
-                        }
-                        .onChange(of: videoSession?.activeController != nil) { _, active in
-                            if active { controller.clearPlayback() }
-                        }
-                        .onChange(of: scenePhase) { _, phase in
-                            if phase == .background { controller.pause() }
-                        }
+                    }
+                    .fullScreenCover(isPresented: $showsPlayer) {
+                        TVMusicNowPlayingView(player: controller)
+                    }
+                    .onChange(of: controller.currentTrack == nil) { _, stopped in
+                        if stopped { showsPlayer = false }
+                    }
+                    .onChange(of: videoSession?.activeController != nil) { _, active in
+                        if active { controller.clearPlayback() }
+                    }
+                    .onChange(of: scenePhase) { _, phase in
+                        if phase == .background { controller.pause() }
+                    }
                 } else {
                     ProgressView()
                 }

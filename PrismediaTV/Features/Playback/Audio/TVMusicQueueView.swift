@@ -17,6 +17,9 @@
                 HStack {
                     Text("Now Playing").font(.title.bold())
                     Spacer()
+                    MusicSavePlaylistButton(player: player)
+                        .font(.callout)
+                        .labelStyle(.iconOnly)
                     if !empty {
                         Button(history ? "Clear History" : "Clear Up Next", systemImage: "trash") {
                             confirmingClear = true

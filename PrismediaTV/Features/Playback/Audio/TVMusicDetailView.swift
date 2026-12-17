@@ -10,11 +10,24 @@
         @State private var errorMessage: String?
         let detail: EntityDetail
         let selectedTrackID: UUID?
+        var playlist: [MusicTrack]?
+
+        private var category: String {
+            if playlist != nil {
+                let mode = detail.capability(EntityCollectionConfigurationCapability.self)?.mode
+                if mode == CollectionMode.dynamic.rawValue { return "Smart Playlist" }
+                if mode == CollectionMode.hybrid.rawValue { return "Hybrid Playlist" }
+                return "Playlist"
+            }
+            if isArtist { return "Artist" }
+            return selectedTrackID == nil ? "Album" : "Track"
+        }
 
         private var isArtist: Bool { detail.kind == .musicArtist }
         private var albums: [EntityThumbnail] { MusicEntityProjection.artistAlbums(detail) }
         private var tracks: [MusicTrack] {
-            isArtist ? MusicEntityProjection.artistTracks(detail) : MusicEntityProjection.tracks(in: detail, artist: parentArtist)
+            if let playlist { return playlist }
+            return isArtist ? MusicEntityProjection.artistTracks(detail) : MusicEntityProjection.tracks(in: detail, artist: parentArtist)
         }
         private var selectedTrack: MusicTrack? {
             guard let selectedTrackID else { return nil }
@@ -25,9 +38,16 @@
             return selectedTrack?.artworkPath
                 ?? presentation.images?.items.first { $0.kind == "portrait" }?.path
                 ?? presentation.posterPath
+                ?? playlist?.first?.artworkPath
                 ?? albums.first?.bestCoverPath
         }
         private var subtitle: String {
+            if let playlist {
+                let count = playlist.count == 1 ? "1 song" : "\(playlist.count) songs"
+                let durations = playlist.compactMap(\.duration).filter { $0.isFinite && $0 > 0 }
+                guard durations.count == playlist.count else { return count }
+                return "\(count) · \(MusicPresentation.clockTime(durations.reduce(0, +)))"
+            }
             if isArtist { return albums.count == 1 ? "1 album" : "\(albums.count) albums" }
             if let track = selectedTrack {
                 return [track.artist, track.album, track.duration.map(MusicPresentation.clockTime)]
@@ -52,12 +72,29 @@
                             .frame(width: 340, height: 340)
                             .clipShape(.rect(cornerRadius: PrismediaRadius.panel))
 
-                            Text(isArtist ? "Artist" : selectedTrackID == nil ? "Album" : "Track")
+                            Text(category)
                                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             Text(selectedTrack?.title ?? detail.title)
                                 .font(.title.bold())
-                            Text(subtitle)
-                                .font(.callout).foregroundStyle(.secondary)
+                            HStack {
+                                Text(subtitle)
+                                    .font(.callout).foregroundStyle(.secondary)
+                                if let playlist, player.canEditMusicQueue {
+                                    Spacer()
+                                    Menu("Playlist actions", systemImage: "ellipsis") {
+                                        if player.currentTrack != nil {
+                                            Button("Play Next", systemImage: "text.insert") {
+                                                player.playNext(playlist)
+                                            }
+                                        }
+                                        Button("Add to Queue", systemImage: "text.append") {
+                                            player.addToQueue(playlist)
+                                        }
+                                    }
+                                    .labelStyle(.iconOnly)
+                                    .accessibilityIdentifier("tv.playlist.actions")
+                                }
+                            }
                             MusicPlaybackButtons(
                                 loadingMode: loading,
                                 isDisabled: (tracks.isEmpty && albums.isEmpty)
@@ -105,13 +142,29 @@
                                         player.playMusicDetail(selectedTrackID ?? detail.id, tracks: tracks, startingAt: track.id, queueMode: .ordered)
                                     } label: {
                                         HStack(spacing: PrismediaSpacing.large) {
-                                            if player.currentTrack?.id == track.id || track.id == selectedTrackID {
+                                            if playlist != nil {
+                                                RemotePosterImage(
+                                                    path: track.artworkPath, fallbackSeed: track.title, systemImage: "music.note"
+                                                )
+                                                .frame(width: 76, height: 76)
+                                                .clipShape(.rect(cornerRadius: PrismediaRadius.control))
+                                                .accessibilityHidden(true)
+                                            } else if player.currentTrack?.id == track.id || track.id == selectedTrackID {
                                                 Image(systemName: player.currentTrack?.id == track.id ? "waveform" : "music.note")
                                             } else {
                                                 Text(String(track.trackNumber ?? index + 1)).monospacedDigit()
                                             }
-                                            Text(track.title)
+                                            VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
+                                                Text(track.title)
+                                                if playlist != nil, let artist = track.artist {
+                                                    Text(artist).font(.caption).foregroundStyle(.secondary)
+                                                }
+                                            }
                                             Spacer()
+                                            if playlist != nil, player.currentTrack?.id == track.id {
+                                                Image(systemName: "waveform")
+                                                    .accessibilityLabel("Now Playing")
+                                            }
                                             if let duration = track.duration {
                                                 Text(MusicPresentation.clockTime(duration)).font(.caption.monospacedDigit())
                                             }

@@ -92,7 +92,7 @@ public enum ModeCatalog {
             entityDestination("artists", "Artists", "music.mic", kind: .musicArtist),
             entityDestination("tracks", "Tracks", "music.note.list", kind: .audioTrack),
             entityDestination(
-                "audio-collections", "Collections", "rectangle.stack.badge.play", kind: .collection),
+                "audio-collections", "Playlists", "rectangle.stack.badge.play", kind: .collection),
         ]
     )
 

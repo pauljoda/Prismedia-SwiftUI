@@ -12,7 +12,10 @@
                 configuration: configuration,
                 loader: loader,
                 actionPolicy: actionPolicy,
-                mutationService: mutationService
+                mutationService: mutationService,
+                topContent: { context in
+                    if context.visibleItemCount > 0 { MusicLibraryPlaybackActions(context: context) }
+                }
             ) { item, layout in
                 EntityThumbnailNavigationSurface(
                     item: item,

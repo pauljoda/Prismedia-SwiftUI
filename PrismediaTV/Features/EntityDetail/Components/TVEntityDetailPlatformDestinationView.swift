@@ -16,6 +16,18 @@
                 on: .current,
                 intent: link.intent
             ) {
+            case .nativeAudioCollection:
+                if let items = dependencies.collectionItemsLoader {
+                    TVMusicPlaylistView(
+                        detail: detail,
+                        loader: MusicCollectionQueueLoader(
+                            collectionItemsLoader: items,
+                            detailLoader: dependencies.detailLoader
+                        )
+                    )
+                } else {
+                    standardContent(detail)
+                }
             case .standard where detail.kind == .audioTrack:
                 MusicTrackDestination(detail: detail, loader: dependencies.detailLoader) { album, trackID in
                     TVMusicDetailView(detail: album, selectedTrackID: trackID)

@@ -146,6 +146,29 @@ final class MusicPlayerControllerTests: XCTestCase {
         XCTAssertEqual(controller.queue.upNextTracks, [tracks[1]])
     }
 
+    func testPlaylistInsertionAndSnapshotKeepLiveOrderAndIgnoreEarlierTracks() throws {
+        let tracks = (1...5).map { makeTrack(idSuffix: $0) }
+        let engine = AudioPlaybackEngineSpy()
+        let controller = MusicPlayerController(engine: engine, service: MusicPlaybackServiceStub())
+        XCTAssertNil(MusicPlaylistSnapshot(queue: controller.queue))
+        controller.addToQueue(Array(tracks.prefix(3)))
+        XCTAssertEqual(controller.queue.orderedTracks, Array(tracks.prefix(3)))
+        XCTAssertFalse(controller.isPlaying)
+        controller.skipToNext()
+        let starts = engine.playCallCount
+        controller.playNext([tracks[3], tracks[4]])
+        controller.addToQueue([tracks[3], tracks[1]])
+        XCTAssertEqual(engine.playCallCount, starts)
+        XCTAssertEqual(controller.currentTrack, tracks[1])
+        XCTAssertEqual(controller.queue.upNextTracks, [tracks[3], tracks[4], tracks[2], tracks[3], tracks[1]])
+        let snapshot = try XCTUnwrap(MusicPlaylistSnapshot(queue: controller.queue))
+        controller.clearUpcomingTracks()
+        XCTAssertTrue(snapshot.includesRepeats)
+        XCTAssertEqual(snapshot.tracks, [tracks[1], tracks[3], tracks[4], tracks[2]])
+        XCTAssertEqual(snapshot.items.map(\.entityID), snapshot.tracks.map(\.id))
+        XCTAssertTrue(snapshot.items.allSatisfy { $0.entityType == .audioTrack })
+    }
+
     func testSelectedDuplicateSurvivesRestorationAndUnshuffle() throws {
         let tracks = (1...3).map { makeTrack(idSuffix: $0) }
         let controller = MusicPlayerController(engine: AudioPlaybackEngineSpy(), service: MusicPlaybackServiceStub())

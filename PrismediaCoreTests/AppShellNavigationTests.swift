@@ -47,7 +47,7 @@ final class AppShellNavigationTests: XCTestCase {
         XCTAssertEqual(sections[2].items.map(\.title), ["Galleries", "Images"])
         XCTAssertEqual(
             sections[3].items.map(\.title),
-            ["Albums", "Artists", "Tracks", "Collections"]
+            ["Albums", "Artists", "Tracks", "Playlists"]
         )
         XCTAssertEqual(sections[4].items.map(\.title), ["Authors", "Books", "Comics", "eBooks"])
         XCTAssertEqual(

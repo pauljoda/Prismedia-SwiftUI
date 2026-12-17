@@ -7,6 +7,7 @@
         var selectedTrackID: UUID?
         var player: MusicPlayerController?
         var showsAlbum = true
+        var isPlaylist = false
         let onPlay: (MusicTrack) -> Void
         var onShuffle: ((MusicTrack) -> Void)?
         let onAddToCollection: ((MusicTrack) -> Void)?
@@ -21,6 +22,7 @@
                             isSelected: track.id == selectedTrackID,
                             playbackActive: player?.currentTrack?.id == track.id ? player?.isPlaying : nil,
                             showsAlbum: showsAlbum,
+                            isPlaylist: isPlaylist,
                             onPlay: { onPlay(track) },
                             onShuffle: onShuffle.map { action in { action(track) } },
                             onAddToCollection: onAddToCollection.map { action in

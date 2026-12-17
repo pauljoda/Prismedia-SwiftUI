@@ -46,10 +46,38 @@ final class TVPlaybackCatalogLoaderTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, 4)
     }
 
+    func testPlaylistsRequirePlayableMusicButAcceptMixedCollections() async throws {
+        let movie = UUID()
+        let mix = UUID()
+        let transport = MockHTTPDataLoader(responses: [
+            .json("""
+                {"items":[{"id":"\(movie)","kind":"collection","title":"Film"},
+                          {"id":"\(mix)","kind":"collection","title":"Mix"}],"totalCount":2}
+                """),
+            .json("""
+                {"items":[{"entity":{"id":"\(UUID())","kind":"movie","title":"Film","hasSourceMedia":true}},
+                          {"entity":{"id":"\(UUID())","kind":"audio-track","title":"Missing","hasSourceMedia":false}}]}
+                """),
+            .json("""
+                {"items":[{"entity":{"id":"\(UUID())","kind":"movie","title":"Film","hasSourceMedia":true}},
+                          {"entity":{"id":"\(UUID())","kind":"audio-track","title":"Song","hasSourceMedia":true}}]}
+                """),
+        ])
+        let loader = TVPlaybackCatalogLoader(
+            client: PrismediaAPIClient(
+                serverURL: URL(string: "https://media.example.test")!, accessToken: "token", loader: transport),
+            playlistsOnly: true)
+        let page = try await loader.load(query: EntityListQuery(kind: .collection), limit: 1, search: nil, cursor: nil)
+        XCTAssertEqual(page.items.map(\.id), [mix])
+        XCTAssertEqual(page.totalCount, 1)
+        XCTAssertEqual(EntityDestinationPolicy.style(for: .collection, on: .tvOS, intent: .audioCollection), .nativeAudioCollection)
+        XCTAssertEqual(EntityDestinationPolicy.style(for: .collection, on: .tvOS), .standard)
+    }
+
     func testMusicCanBeBrowsedAndSearchedWithoutEnteringVideoShelves() throws {
         let kinds: Set<EntityKind> = [.audioLibrary, .audioTrack, .musicArtist]
         let search = try XCTUnwrap(TVAppCatalog.tabs.first { $0.id == "search" }?.query)
-        XCTAssertEqual(Set(TVAppCatalog.musicSections.compactMap { $0.query?.kind }), kinds)
+        XCTAssertEqual(Set(TVAppCatalog.musicSections.compactMap { $0.query?.kind }), kinds.union([.collection]))
         XCTAssertTrue(kinds.isSubset(of: search.kinds))
         for kind in kinds {
             let item = EntityThumbnail(id: UUID(), kind: kind, title: "Available", hasSourceMedia: true)

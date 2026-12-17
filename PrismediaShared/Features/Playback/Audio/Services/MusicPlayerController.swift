@@ -464,21 +464,31 @@ public final class MusicPlayerController {
 
     /// Insert a playable song after the current occurrence, preserving the playhead.
     public func playNext(_ track: MusicTrack) {
-        enqueue(track, next: true)
+        enqueue([track], next: true)
     }
 
     /// Append a playable song. The first addition prepares a paused queue.
     public func addToQueue(_ track: MusicTrack) {
-        enqueue(track, next: false)
+        enqueue([track], next: false)
     }
 
-    private func enqueue(_ track: MusicTrack, next: Bool) {
-        guard canEditMusicQueue, track.isPlayable else { return }
+    /// Insert a playlist in order immediately after the current song.
+    public func playNext(_ tracks: [MusicTrack]) {
+        enqueue(tracks, next: true)
+    }
+
+    /// Append a playlist without replacing playback. An empty queue starts paused in playlist order.
+    public func addToQueue(_ tracks: [MusicTrack]) {
+        enqueue(tracks, next: false)
+    }
+
+    private func enqueue(_ tracks: [MusicTrack], next: Bool) {
+        guard canEditMusicQueue, tracks.contains(where: \.isPlayable) else { return }
         guard currentTrack != nil else {
-            preparePlayback(tracks: [track])
+            preparePlayback(tracks: tracks, queueMode: .ordered)
             return
         }
-        queue.enqueue(track, next: next)
+        queue.enqueue(tracks, next: next)
         syncRepeatPreferenceFromQueue()
         queueChanged()
     }

@@ -111,6 +111,7 @@ import SwiftUI
         private func gridContent(_ tab: TVAppTab) -> some View {
             if let query = tab.query {
                 let isSearch = tab.id == "search"
+                let isPlaylist = query.kind == .collection && TVAppCatalog.musicSections.contains(tab)
                 let dependencies = detailDependencies
                 EntityGridView(
                     configuration: EntityGridConfiguration.library(
@@ -120,7 +121,7 @@ import SwiftUI
                         supportsSearch: isSearch,
                         minimumColumnWidth: 270
                     ),
-                    loader: TVPlaybackCatalogLoader(client: client),
+                    loader: TVPlaybackCatalogLoader(client: client, playlistsOnly: isPlaylist),
                     horizontalContentPadding: TVAppCatalog.musicSections.contains(tab)
                         ? PrismediaLayout.televisionContentInset : nil,
                     feedMediaDependencies: EntityMediaFeedDependencies(
@@ -138,7 +139,7 @@ import SwiftUI
                     mutationService: client,
                     prefersInitialTVFocus: !TVAppCatalog.musicSections.contains(tab),
                     topContent: { context in
-                        if TVAppCatalog.musicSections.contains(tab) {
+                        if TVAppCatalog.musicSections.contains(tab), context.visibleItemCount > 0 {
                             MusicLibraryPlaybackActions(context: context)
                                 .fixedSize(horizontal: true, vertical: false)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -147,7 +148,9 @@ import SwiftUI
                         }
                     },
                     itemContent: { item, layout in
-                        EntityThumbnailNavigationSurface(item: item, layout: layout)
+                        EntityThumbnailNavigationSurface(
+                            item: item, layout: layout, intent: isPlaylist ? .audioCollection : .detail
+                        )
                     }
                 )
             }

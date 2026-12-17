@@ -44,7 +44,7 @@
 
             do {
                 let loader = MusicLibraryQueueLoader(client: client)
-                if queueMode == .shuffled {
+                if queueMode == .shuffled && context.query.kind != .collection {
                     for try await tracks in loader.shuffledTrackBatches(
                         matching: context.query,
                         search: context.search
@@ -72,10 +72,14 @@
                     return
                 }
 
-                let tracks = try await loader.tracks(
-                    matching: context.query,
-                    search: context.search
-                )
+                let tracks: [MusicTrack]
+                if context.query.kind == .collection {
+                    let adapter = PrismediaEntityDetailLoader(client: client)
+                    let playlists = MusicCollectionQueueLoader(collectionItemsLoader: adapter, detailLoader: adapter)
+                    tracks = try await playlists.load(collectionIDs: context.collectionIDs).playlistTracks
+                } else {
+                    tracks = try await loader.tracks(matching: context.query, search: context.search)
+                }
                 guard !Task.isCancelled, controller.currentQueueID == queueIDAtRequestStart else { return }
                 guard !tracks.isEmpty else {
                     playbackError = "No playable tracks match this selection."

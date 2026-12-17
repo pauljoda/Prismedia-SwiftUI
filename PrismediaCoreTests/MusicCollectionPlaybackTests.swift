@@ -3,6 +3,96 @@ import XCTest
 @testable import PrismediaCore
 
 final class MusicCollectionQueueLoaderTests: XCTestCase {
+    @MainActor
+    func testPlaylistRetryAfterLostAddResponseReusesCollectionAndChecksOrder() async throws {
+        let first = MusicTrack(id: UUID(), title: "First")
+        let second = MusicTrack(id: UUID(), title: "Second")
+        let snapshot = MusicCollectionPlaybackSnapshot(sections: [
+            MusicTrackSection(title: "Album", tracks: [first, second]),
+            MusicTrackSection(title: "Song", tracks: [first])
+        ])
+        XCTAssertEqual(snapshot.playlistTracks, [first, second])
+        let playlist = MusicPlaylistSnapshot(tracks: snapshot.playlistTracks)
+        let save = MusicPlaylistSave()
+        let writer = PlaylistRetryWriter()
+        do {
+            try await save.save(playlist, title: "Evening", using: writer)
+            XCTFail("A transport failure must leave the save available for retry.")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .timedOut)
+        }
+        let firstID = try XCTUnwrap(save.collection?.id)
+        try await save.save(playlist, title: "Evening", using: writer)
+        let created = await writer.created
+        let writes = await writer.writes
+        let verified = await writer.verified
+        XCTAssertEqual(created, [firstID])
+        XCTAssertEqual(writes, [firstID, firstID])
+        XCTAssertEqual(verified, [firstID])
+    }
+
+    func testPlaylistEditingRequiresEditableManualCollectionAndCompleteDirectOrder() async throws {
+        let first = thumbnail(UUID().uuidString, .audioTrack, "One")
+        let second = thumbnail(UUID().uuidString, .audioTrack, "Two")
+        let collectionID = UUID()
+        let loader = MusicCollectionQueueLoader(
+            collectionItemsLoader: MusicCollectionItemsLoaderStub(itemsByCollection: [collectionID: [first, second]]),
+            detailLoader: MusicCollectionDetailLoaderStub(detailsByID: [:])
+        )
+        let snapshot = try await loader.load(collectionID: collectionID)
+        func editable(_ mode: CollectionMode, canEdit: Bool = true) -> Bool {
+            MusicPlaylistMutation.canEdit(
+                EntityCollectionConfigurationCapability(
+                    isShared: false, canEdit: canEdit, mode: mode.rawValue, ruleTreeJSON: nil,
+                    coverMode: PrismediaContractCodes.CollectionCoverMode.mosaic, lastRefreshedAt: nil
+                ),
+                snapshot: snapshot
+            )
+        }
+        XCTAssertTrue(editable(.manual))
+        XCTAssertFalse(editable(.manual, canEdit: false))
+        XCTAssertFalse(editable(.dynamic))
+        XCTAssertFalse(editable(.hybrid))
+        XCTAssertFalse(MusicPlaylistMutation.canEdit(nil, snapshot: snapshot))
+
+        let firstRow = UUID()
+        let secondRow = UUID()
+        let editor = PlaylistEditorSpy(rows: [
+            CollectionItemResponse(id: firstRow, entityID: first.id, entity: first),
+            CollectionItemResponse(id: secondRow, entityID: second.id, entity: second)
+        ])
+        let tracks = snapshot.playlistTracks
+        let reversed = Array(tracks.reversed())
+        let stale = try await editor.apply(.remove(first.id), collectionID: collectionID, displayed: reversed)
+        XCTAssertNil(stale)
+        let incomplete = try await editor.apply(.reorder([tracks[0]]), collectionID: collectionID, displayed: tracks)
+        XCTAssertNil(incomplete)
+        let updated = try await editor.apply(.reorder(reversed), collectionID: collectionID, displayed: tracks)
+        XCTAssertEqual(updated, reversed)
+        let remaining = try await editor.apply(.remove(first.id), collectionID: collectionID, displayed: reversed)
+        XCTAssertEqual(remaining?.map(\.id), [second.id])
+        let reorders = await editor.reorders
+        let removed = await editor.removed
+        XCTAssertEqual(reorders, [[secondRow, firstRow]])
+        XCTAssertEqual(removed, [firstRow])
+    }
+
+    func testPlaylistGridPlaysVisibleOrderAndSkipsOverlappingTracks() async throws {
+        let first = thumbnail("10000000-0000-0000-0000-000000000001", .audioTrack, "First")
+        let second = thumbnail("10000000-0000-0000-0000-000000000002", .audioTrack, "Second")
+        let third = thumbnail("10000000-0000-0000-0000-000000000003", .audioTrack, "Third")
+        let a = UUID(), b = UUID()
+        let items = MusicCollectionItemsLoaderStub(itemsByCollection: [
+            a: [first, second], b: [third, second], UUID(): [first]
+        ])
+        let loader = MusicCollectionQueueLoader(
+            collectionItemsLoader: items,
+            detailLoader: MusicCollectionDetailLoaderStub(detailsByID: [:])
+        )
+        let snapshot = try await loader.load(collectionIDs: [b, a])
+        XCTAssertEqual(snapshot.playlistTracks.map(\.id), [third.id, second.id, first.id])
+    }
+
     func testPreservesArtistsAcrossLooseTrackAlbumAndArtistCollectionMembers() async throws {
         let looseArtist = thumbnail("01000000-0000-0000-0000-000000000001", .musicArtist, "Loose Artist")
         let looseAlbum = thumbnail(
@@ -163,6 +253,7 @@ final class MusicCollectionQueueLoaderTests: XCTestCase {
 
         XCTAssertEqual(snapshot.tracks.map(\.id), [first.id, second.id])
         XCTAssertEqual(snapshot.sections.map(\.title), ["First", "Second"])
+        XCTAssertFalse(snapshot.hasDirectTrackOrder)
     }
 
     func testFiltersWantedTracksFromLooseAlbumAndArtistCollectionMembers() async throws {
@@ -328,4 +419,54 @@ private struct MusicCollectionCatalogPageLoaderStub: EntityGridLoading {
 
 private enum MusicCollectionTestError: Error {
     case missingDetail
+}
+
+private actor PlaylistRetryWriter: MusicPlaylistWriting {
+    var created: [UUID] = []
+    var writes: [UUID] = []
+    var verified: [UUID] = []
+    private var items: [CollectionEntityReference] = []
+
+    func createCollection(from draft: CollectionDraft) async throws -> EntityThumbnail {
+        let id = UUID()
+        created.append(id)
+        return EntityThumbnail(id: id, kind: .collection, title: draft.trimmedTitle)
+    }
+
+    func addToCollection(collectionID: UUID, items: [CollectionEntityReference]) async throws -> Int {
+        writes.append(collectionID)
+        if writes.count == 1 {
+            self.items = items
+            throw URLError(.timedOut)
+        }
+        return 0
+    }
+
+    func fetchCollectionItems(collectionID: UUID) async throws -> [EntityThumbnail] {
+        verified.append(collectionID)
+        return items.map { EntityThumbnail(id: $0.entityID, kind: $0.entityType, title: "Saved") }
+    }
+}
+
+private actor PlaylistEditorSpy: MusicPlaylistEditing {
+    var rows: [CollectionItemResponse]
+    var reorders: [[UUID]] = []
+    var removed: [UUID] = []
+
+    init(rows: [CollectionItemResponse]) { self.rows = rows }
+
+    func collectionMembership(collectionID: UUID) async throws -> CollectionItemsResponse {
+        CollectionItemsResponse(items: rows)
+    }
+
+    func reorderPlaylist(collectionID: UUID, memberIDs: [UUID]) async throws -> Bool {
+        reorders.append(memberIDs)
+        rows = memberIDs.compactMap { id in rows.first { $0.id == id } }
+        return true
+    }
+
+    func removeCollectionItem(collectionID: UUID, itemID: UUID) async throws -> Bool {
+        removed.append(itemID)
+        return true
+    }
 }

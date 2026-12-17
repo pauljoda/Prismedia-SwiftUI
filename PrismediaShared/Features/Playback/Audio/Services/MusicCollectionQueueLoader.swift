@@ -13,22 +13,34 @@ struct MusicCollectionQueueLoader: Sendable {
     }
 
     func load(collectionID: UUID) async throws -> MusicCollectionPlaybackSnapshot {
-        let members = try await collectionItemsLoader.loadCollectionItems(collectionID: collectionID)
+        try await load(collectionIDs: [collectionID])
+    }
+
+    /// Resolve the selected playlists in display order, sharing album lookups across them.
+    func load(collectionIDs: [UUID]) async throws -> MusicCollectionPlaybackSnapshot {
         var sections: [MusicTrackSection] = []
+        var directTrackIDs: [UUID]?
         var detailsByID: [UUID: EntityDetail] = [:]
 
-        for member in members {
+        for collectionID in collectionIDs {
             try Task.checkCancellation()
-            var visited = Set<UUID>()
-            let tracks = try await tracks(
-                for: member,
-                visited: &visited,
-                detailsByID: &detailsByID
-            )
-            sections += sourceSections(for: member, tracks: tracks)
+            let members = try await collectionItemsLoader.loadCollectionItems(collectionID: collectionID)
+            if collectionIDs.count == 1, members.allSatisfy({ $0.kind == .audioTrack }) {
+                directTrackIDs = members.map(\.id)
+            }
+            for member in members {
+                try Task.checkCancellation()
+                var visited = Set<UUID>()
+                let tracks = try await tracks(
+                    for: member,
+                    visited: &visited,
+                    detailsByID: &detailsByID
+                )
+                sections += sourceSections(for: member, tracks: tracks)
+            }
         }
 
-        return MusicCollectionPlaybackSnapshot(sections: sections)
+        return MusicCollectionPlaybackSnapshot(sections: sections, directTrackIDs: directTrackIDs)
     }
 
     private func tracks(

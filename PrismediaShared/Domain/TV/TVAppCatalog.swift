@@ -4,7 +4,7 @@ public enum TVAppCatalog {
     static let music = TVAppTab(id: "music", title: "Music", systemImage: "music.note")
     static let musicSections: [TVAppTab] = ModeCatalog.audio.destinations.compactMap { destination in
         guard case .entityList(let list) = destination.content,
-            let kind = list.query.kind, TVPlaybackCatalogPolicy.musicKinds.contains(kind)
+            let kind = list.query.kind, kind == .collection || TVPlaybackCatalogPolicy.musicKinds.contains(kind)
         else { return nil }
         return TVAppTab(
             id: destination.id, title: destination.title, systemImage: destination.systemImage,
