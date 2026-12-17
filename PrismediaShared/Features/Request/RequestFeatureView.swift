@@ -8,22 +8,10 @@ import SwiftUI
 
         @Binding private var kind: RequestKindDefinition?
         @State private var reviewRoute: RequestReviewRoute?
-        @State private var providers: [AdministrativePlugin] = []
-        @State private var defaultProviderIDs: [String: String] = [:]
-        @State private var selectedProviderID = ""
-        @State private var fieldValues: [String: String] = [:]
-        @State private var results: [AdministrativeRequestSearchResult] = []
-        @State private var providerWarnings: [AdministrativeRequestProviderError] = []
-        @State private var hasSearched = false
+        @Environment(RequestWorkspaceSession.self) private var workspace: RequestWorkspaceSession?
+        @State private var localSession = RequestWorkspaceSession()
         @State private var isLoadingProviders = false
-        @State private var isSearching = false
-        @State private var isLoadingMore = false
-        @State private var errorMessage: String?
-        @State private var activeCandidateID: PluginSearchCandidateIdentity?
-        @State private var searchRevision = RequestLoadRevision()
-        @State private var searchLimit = RequestFeatureView.searchPageSize
-        @State private var submittedFields: [String: String] = [:]
-        @State private var flowPhase = RequestIdentifyFlowPhase.initialDependencyLoading
+        private var state: RequestWorkspaceSession { workspace ?? localSession }
 
         private static let searchPageSize = PluginSearchPagingPolicy.pageSize
         private static let searchMaxLimit = PluginSearchPagingPolicy.maximumLimit
@@ -54,14 +42,16 @@ import SwiftUI
 
         public var body: some View {
             Group {
-                if isLoadingProviders, providers.isEmpty, !hasSearched {
+                if isLoadingProviders, state.providers.isEmpty, !state.hasSearched {
                     PrismediaLoadingView("Loading request providers…")
                 } else if let kind {
                     searchSurface(for: kind)
                 } else {
                     #if os(iOS)
-                        if errorMessage == nil {
-                            RequestKindList(selection: $kind)
+                        if state.errorMessage == nil {
+                            RequestKindList(selection: $kind) { kind in
+                                eligibleProviders(for: kind).map(\.name)
+                            }
                         } else {
                             kindSelectionSurface
                         }
@@ -81,14 +71,14 @@ import SwiftUI
             ) { route in
                 RequestIdentifyFlowSheet(
                     mode: .request,
-                    phase: flowPhase,
+                    phase: state.flowPhase,
                     showsBackToSearch: true
                 ) {
                     RequestReviewView(
                         service: service,
                         route: route,
                         hidesNsfw: hidesNsfw,
-                        flowPhase: $flowPhase,
+                        flowPhase: $localSession.flowPhase,
                         onNavigateToEntity: openEntityBehindReview
                     )
                 }
@@ -99,38 +89,37 @@ import SwiftUI
         private func searchSurface(
             for requestKind: RequestKindDefinition
         ) -> some View {
+            @Bindable var draft = state
             let loadMoreAction: (() -> Void)? = canLoadMore ? { loadMore() } : nil
             return PluginSearchSurface(
-                title: "Search",
-                description:
-                    "Choose a source, enter the provider fields, then review a \(requestKind.label.lowercased()) match.",
+                title: "Find a match",
                 noProvidersMessage: noProviderMessage(for: requestKind),
                 entityKind: requestKind.pluginEntityKind,
                 providers: eligibleProviders(for: requestKind),
-                selectedProviderID: $selectedProviderID,
-                values: $fieldValues,
+                selectedProviderID: $draft.selectedProviderID,
+                values: $draft.fieldValues,
                 candidates: candidates,
-                hasSearched: hasSearched,
-                isSearching: isSearching,
-                errorMessage: errorMessage,
+                hasSearched: state.hasSearched,
+                isSearching: state.isSearching,
+                errorMessage: state.errorMessage,
                 searchStatus: searchStatus,
-                notices: providerWarnings.map { "\($0.displayName): \($0.message)" },
-                activeCandidateID: activeCandidateID,
+                notices: state.providerWarnings.map { "\($0.displayName): \($0.message)" },
+                activeCandidateID: state.activeCandidateID,
                 candidateDetail: { candidateDetail($0) },
                 onProviderChange: { selectProvider($0, for: requestKind) },
                 onSearch: { fields in
-                    searchLimit = Self.searchPageSize
+                    state.searchLimit = Self.searchPageSize
                     search(fields)
                 },
                 onClear: invalidateSearch,
                 onCandidateActivate: activateCandidate,
                 onLoadMore: loadMoreAction,
-                isLoadingMore: isLoadingMore,
+                isLoadingMore: state.isLoadingMore,
                 onRetry: retryAction,
                 leadingContent: {
                     RequestKindSelector(
                         selection: $kind,
-                        isDisabled: isSearching || isLoadingMore
+                        isDisabled: state.isSearching || state.isLoadingMore
                     )
                 }
             )
@@ -145,11 +134,11 @@ import SwiftUI
 
                 Section {
                     Group {
-                        if let errorMessage {
+                        if let message = state.errorMessage {
                             ContentUnavailableView {
                                 Label("Couldn’t Load Providers", systemImage: "exclamationmark.triangle")
                             } description: {
-                                Text(errorMessage)
+                                Text(message)
                             } actions: {
                                 PrismediaButton(
                                     "Try Again",
@@ -177,7 +166,7 @@ import SwiftUI
 
         private var candidates: [AdministrativeEntitySearchCandidate] {
             guard let kind else { return [] }
-            return results.compactMap { result in
+            return state.results.compactMap { result in
                 RequestCandidatePolicy.route(for: result, kind: kind) == nil ? nil : result.pluginCandidate
             }
         }
@@ -190,49 +179,53 @@ import SwiftUI
         }
 
         private var searchStatus: String? {
-            if isLoadingMore { return "Loading more candidates…" }
-            if isSearching, !results.isEmpty { return "Updating candidates…" }
-            if !providerWarnings.isEmpty {
-                return "\(providerWarnings.count) provider warning\(providerWarnings.count == 1 ? "" : "s")"
+            if state.isLoadingMore { return "Loading more candidates…" }
+            if state.isSearching, !state.results.isEmpty { return "Updating candidates…" }
+            if !state.providerWarnings.isEmpty {
+                return "\(state.providerWarnings.count) provider warning\(state.providerWarnings.count == 1 ? "" : "s")"
             }
             return nil
         }
 
         @MainActor
         private func loadProviders(force: Bool = false) async {
-            guard force || providers.isEmpty, !isLoadingProviders else { return }
-            let retainsSearchContent = !providers.isEmpty || hasSearched
+            guard force || state.providers.isEmpty, !isLoadingProviders else { return }
+            let retainsSearchContent = !state.providers.isEmpty || state.hasSearched
             isLoadingProviders = true
-            errorMessage = nil
+            defer { isLoadingProviders = false }
+            state.errorMessage = nil
             if !retainsSearchContent {
-                flowPhase = .initialDependencyLoading
+                state.flowPhase = .initialDependencyLoading
             }
             do {
-                providers = try await service.providers()
-                defaultProviderIDs = (try? await service.defaultProviderIDs()) ?? [:]
+                let providers = try await service.providers()
+                let defaults = (try? await service.defaultProviderIDs()) ?? [:]
+                guard !Task.isCancelled else { return }
+                state.providers = providers
+                state.defaultProviderIDs = defaults
                 reconcileProviderSelection(preferConfiguredDefault: true)
                 reconcileSearchPhase()
             } catch {
-                errorMessage = error.localizedDescription
-                flowPhase = .searchError
+                guard !Task.isCancelled else { return }
+                state.errorMessage = error.localizedDescription
+                state.flowPhase = .searchError
             }
-            isLoadingProviders = false
         }
 
         private var canLoadMore: Bool {
-            hasSearched && !results.isEmpty
-                && results.count >= searchLimit
-                && searchLimit < Self.searchMaxLimit
+            state.hasSearched && !state.results.isEmpty
+                && state.results.count >= state.searchLimit
+                && state.searchLimit < Self.searchMaxLimit
         }
 
         private func loadMore() {
-            guard let nextLimit = PluginSearchPagingPolicy.nextLimit(after: searchLimit) else { return }
-            searchLimit = nextLimit
-            search(submittedFields, loadingMore: true)
+            guard let nextLimit = PluginSearchPagingPolicy.nextLimit(after: state.searchLimit) else { return }
+            state.searchLimit = nextLimit
+            search(state.submittedFields, loadingMore: true)
         }
 
         private func candidateDetail(_ candidate: AdministrativeEntitySearchCandidate) -> String? {
-            guard let result = results.first(where: { $0.externalID == candidate.candidateID }) else {
+            guard let result = state.results.first(where: { $0.externalID == candidate.candidateID }) else {
                 return nil
             }
             var parts: [String] = []
@@ -254,72 +247,72 @@ import SwiftUI
         ) {
             guard let requestKind = kind,
                 let provider = eligibleProviders(for: requestKind).first(where: {
-                    $0.id.caseInsensitiveCompare(selectedProviderID) == .orderedSame
+                    $0.id.caseInsensitiveCompare(state.selectedProviderID) == .orderedSame
                 })
             else {
                 return
             }
-            let revision = searchRevision.advance()
+            let revision = state.searchRevision.advance()
             let providerID = provider.id
-            submittedFields = fields
+            state.submittedFields = fields
             if loadingMore {
-                isLoadingMore = true
+                state.isLoadingMore = true
             } else {
-                isSearching = true
+                state.isSearching = true
             }
-            errorMessage = nil
-            providerWarnings = []
-            activeCandidateID = nil
-            flowPhase = .searching
+            state.errorMessage = nil
+            state.providerWarnings = []
+            state.activeCandidateID = nil
+            state.flowPhase = .searching
             Task {
                 do {
                     let response = try await service.search(
                         kind: requestKind.rawValue,
                         pluginID: providerID,
                         fields: fields,
-                        limit: searchLimit
+                        limit: state.searchLimit
                     )
-                    guard searchRevision.isCurrent(revision), kind == requestKind,
-                        selectedProviderID.caseInsensitiveCompare(providerID) == .orderedSame
+                    guard state.searchRevision.isCurrent(revision), kind == requestKind,
+                        state.selectedProviderID.caseInsensitiveCompare(providerID) == .orderedSame
                     else { return }
-                    results = response.results
-                    providerWarnings = response.providerErrors
-                    hasSearched = true
-                    flowPhase = response.results.isEmpty ? .empty : .results
+                    state.results = response.results
+                    state.providerWarnings = response.providerErrors
+                    state.hasSearched = true
+                    state.flowPhase = response.results.isEmpty ? .empty : .results
                 } catch {
-                    guard searchRevision.isCurrent(revision) else { return }
-                    hasSearched = true
-                    errorMessage = error.localizedDescription
-                    flowPhase = .searchError
+                    guard state.searchRevision.isCurrent(revision) else { return }
+                    state.hasSearched = true
+                    state.errorMessage = error.localizedDescription
+                    state.flowPhase = .searchError
                 }
-                if searchRevision.isCurrent(revision) {
-                    isSearching = false
-                    isLoadingMore = false
+                if state.searchRevision.isCurrent(revision) {
+                    state.isSearching = false
+                    state.isLoadingMore = false
                 }
             }
         }
 
         private func activateCandidate(_ candidate: AdministrativeEntitySearchCandidate) {
             guard let kind,
-                let result = results.first(where: { $0.externalID == candidate.candidateID }),
+                let result = state.results.first(where: { $0.externalID == candidate.candidateID }),
                 let route = RequestCandidatePolicy.route(for: result, kind: kind)
             else { return }
-            activeCandidateID = candidate.pluginSearchIdentity
-            flowPhase = .selection
-            reviewRoute = route
-            flowPhase = .reviewLoading
+            state.activeCandidateID = candidate.pluginSearchIdentity
+            state.flowPhase = .selection
+            if let workspace { workspace.reviewRoute = route } else { reviewRoute = route }
+            state.flowPhase = .reviewLoading
         }
 
         private func resetForKindChange() {
             invalidateSearch()
             guard let kind else {
-                selectedProviderID = ""
-                fieldValues = [:]
+                state.selectedProviderID = ""
+                state.fieldValues = [:]
                 return
             }
             let nextProvider = eligibleProviders(for: kind).first
-            selectedProviderID = nextProvider?.id ?? ""
-            fieldValues = PluginSearchFieldPolicy.seedValues(
+            state.selectedProviderID = nextProvider?.id ?? ""
+            state.fieldValues = PluginSearchFieldPolicy.seedValues(
                 for: searchFields(for: nextProvider, kind: kind),
                 existing: [:],
                 title: ""
@@ -328,25 +321,25 @@ import SwiftUI
         }
 
         private func invalidateSearch() {
-            _ = searchRevision.advance()
-            searchLimit = Self.searchPageSize
-            submittedFields = [:]
-            results = []
-            providerWarnings = []
-            hasSearched = false
-            isSearching = false
-            isLoadingMore = false
-            errorMessage = nil
-            activeCandidateID = nil
+            _ = state.searchRevision.advance()
+            state.searchLimit = Self.searchPageSize
+            state.submittedFields = [:]
+            state.results = []
+            state.providerWarnings = []
+            state.hasSearched = false
+            state.isSearching = false
+            state.isLoadingMore = false
+            state.errorMessage = nil
+            state.activeCandidateID = nil
             reconcileSearchPhase()
         }
 
         private func retrySearch() {
             let fields =
-                submittedFields.isEmpty
-                ? fieldValues
-                : submittedFields
-            search(fields, loadingMore: searchLimit > Self.searchPageSize && !results.isEmpty)
+                state.submittedFields.isEmpty
+                ? state.fieldValues
+                : state.submittedFields
+            search(fields, loadingMore: state.searchLimit > Self.searchPageSize && !state.results.isEmpty)
         }
 
         private func retryAction() {
@@ -367,21 +360,21 @@ import SwiftUI
         }
 
         private func finishReviewDismissal() {
-            activeCandidateID = nil
+            state.activeCandidateID = nil
             reconcileSearchPhase()
         }
 
         private func reconcileSearchPhase() {
-            if isSearching {
-                flowPhase = .searching
-            } else if errorMessage != nil {
-                flowPhase = .searchError
-            } else if hasSearched {
-                flowPhase = results.isEmpty ? .empty : .results
+            if state.isSearching {
+                state.flowPhase = .searching
+            } else if state.errorMessage != nil {
+                state.flowPhase = .searchError
+            } else if state.hasSearched {
+                state.flowPhase = state.results.isEmpty ? .empty : .results
             } else if kind == nil || hasReadyProvider {
-                flowPhase = .searchReady
+                state.flowPhase = .searchReady
             } else {
-                flowPhase = .unavailable
+                state.flowPhase = .unavailable
             }
         }
 
@@ -398,9 +391,9 @@ import SwiftUI
             for kind: RequestKindDefinition
         ) -> [AdministrativePlugin] {
             RequestIdentifyProviderPreferencePolicy.eligibleProviders(
-                providers,
+                state.providers,
                 entityKind: kind.pluginEntityKind,
-                defaultProviderIDs: defaultProviderIDs,
+                defaultProviderIDs: state.defaultProviderIDs,
                 hidesNsfw: hidesNsfw
             )
         }
@@ -424,17 +417,17 @@ import SwiftUI
             preferConfiguredDefault: Bool = false
         ) {
             guard let kind else {
-                selectedProviderID = ""
+                state.selectedProviderID = ""
                 return
             }
-            let providers = eligibleProviders(for: kind)
-            let current = providers.first {
-                $0.id.caseInsensitiveCompare(selectedProviderID) == .orderedSame
+            let options = eligibleProviders(for: kind)
+            let current = options.first {
+                $0.id.caseInsensitiveCompare(state.selectedProviderID) == .orderedSame
             }
-            let nextProvider = preferConfiguredDefault ? providers.first : (current ?? providers.first)
-            guard selectedProviderID != nextProvider?.id else { return }
-            selectedProviderID = nextProvider?.id ?? ""
-            fieldValues = PluginSearchFieldPolicy.seedValues(
+            let nextProvider = preferConfiguredDefault ? options.first : (current ?? options.first)
+            guard state.selectedProviderID != nextProvider?.id else { return }
+            state.selectedProviderID = nextProvider?.id ?? ""
+            state.fieldValues = PluginSearchFieldPolicy.seedValues(
                 for: searchFields(for: nextProvider, kind: kind),
                 existing: [:],
                 title: ""
@@ -448,8 +441,8 @@ import SwiftUI
             let provider = eligibleProviders(for: kind).first {
                 $0.id.caseInsensitiveCompare(providerID) == .orderedSame
             }
-            selectedProviderID = provider?.id ?? ""
-            fieldValues = PluginSearchFieldPolicy.seedValues(
+            state.selectedProviderID = provider?.id ?? ""
+            state.fieldValues = PluginSearchFieldPolicy.seedValues(
                 for: searchFields(for: provider, kind: kind),
                 existing: [:],
                 title: ""

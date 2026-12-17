@@ -18,6 +18,8 @@ import SwiftUI
         let onOpenEntity: (RequestActivityDownload) -> Void
         let onRemove: (RequestActivityDownload) -> Void
 
+        var allDownloads: [RequestActivityDownload]?
+
         var body: some View {
             List(selection: $selectedIDs) {
                 RequestActivityInlineErrorSection(
@@ -28,7 +30,8 @@ import SwiftUI
                     status: $selectedStatus,
                     kind: $selectedKind,
                     sort: $sort,
-                    availableKinds: availableKinds
+                    availableKinds: availableKinds,
+                    items: allDownloads ?? items
                 )
                 ForEach(items) { item in
                     RequestActivityDownloadRow(

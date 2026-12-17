@@ -2,10 +2,7 @@ import SwiftUI
 
 #if os(iOS) || os(macOS)
     struct RequestWorkspaceView: View {
-        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-        @State private var section = RequestWorkspaceSection.discover
-        @State private var kind: RequestKindDefinition?
-        @State private var showsAcquisitionSettings = false
+        @Environment(RequestWorkspaceSession.self) private var workspace
 
         let administrationService: any AdministrationServicing
         let activityService: any RequestActivityServicing
@@ -16,77 +13,61 @@ import SwiftUI
         let resolveAssetURL: (String) -> URL?
 
         var body: some View {
+            @Bindable var state = workspace
             NavigationStack(path: navigationPath) {
-                Group {
-                    if usesWideWorkspace {
-                        VStack(spacing: 0) {
-                            PrismediaWorkspaceHeaderView(
-                                title: "Request",
-                                subtitle:
-                                    "Discover and add new media, then follow every acquisition through completion.",
-                                systemImage: "paperplane.fill",
-                                accent: PrismediaColor.materialSpectrumViolet
-                            )
-
-                            if showsAdministrativeTools {
-                                RequestWorkspaceSectionBar(selection: $section)
-                                Divider()
-                            }
-
-                            sectionContent
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
-                    } else {
-                        sectionContent
+                VStack(spacing: 0) {
+                    if showsAdministrativeTools {
+                        RequestWorkspaceSectionBar(selection: $state.section)
+                        Divider()
                     }
+                    sectionContent
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .prismediaScreenBackground()
-                .navigationTitle(section.title)
+                .navigationTitle("Requests")
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbarTitleMenu {
-                        if showsAdministrativeTools {
-                            sectionPicker
-                        }
-                    }
                 #endif
                 .prismediaEntityDestinations(dependencies: detailDependencies)
                 .toolbar {
-                    if showsAdministrativeTools {
-                        ToolbarSpacer(.fixed, placement: trailingToolbarPlacement)
-                        ToolbarItem(placement: trailingToolbarPlacement) {
-                            Button {
-                                showsAcquisitionSettings = true
+                    ToolbarItem(placement: .primaryAction) {
+                        #if os(iOS)
+                            Menu {
+                                if showsAdministrativeTools {
+                                    Button("Acquisition Settings", systemImage: "gearshape") {
+                                        workspace.showsSettings = true
+                                    }
+                                    Button("Downloads in Web Manager", systemImage: "arrow.down.circle") {
+                                        workspace.webPath = "/downloads?nativeContent"
+                                    }
+                                }
+                                Button("Requests in Web Manager", systemImage: "safari") {
+                                    workspace.webPath = "/request?nativeContent"
+                                }
                             } label: {
-                                if usesWideWorkspace {
-                                    Label("Acquisition Settings", systemImage: "gearshape")
-                                        .foregroundStyle(PrismediaColor.materialSpectrumViolet)
-                                } else {
-                                    Image(systemName: "gearshape")
+                                Label("Request Options", systemImage: "ellipsis")
+                            }
+                        #else
+                            if showsAdministrativeTools {
+                                PrismediaToolbarActionButton("Acquisition Settings", systemImage: "gearshape") {
+                                    workspace.showsSettings = true
                                 }
                             }
-                            .accessibilityLabel("Acquisition Settings")
-                        }
+                        #endif
                     }
                 }
-            }
-            .sheet(isPresented: $showsAcquisitionSettings) {
-                RequestAcquisitionSettingsView(service: administrationService)
-                    .frame(
-                        minWidth: settingsSheetMinimumWidth,
-                        minHeight: settingsSheetMinimumHeight
-                    )
             }
             .accessibilityIdentifier("request.workspace")
         }
 
         @ViewBuilder
         private var sectionContent: some View {
-            switch (showsAdministrativeTools, section) {
+            @Bindable var state = workspace
+            switch (showsAdministrativeTools, workspace.section) {
             case (false, _), (true, .discover):
                 RequestFeatureView(
                     service: administrationService,
-                    kind: $kind,
+                    kind: $state.kind,
                     hidesNsfw: hidesNsfw,
                     onNavigateToEntity: { intent in
                         openEntity(intent.entityID, intent.entityKind)
@@ -100,17 +81,8 @@ import SwiftUI
                     onOpenEntity: openEntity,
                     onEnterReleaseDate: openReleaseDateEditor
                 )
+                .id(activitySection)
             }
-        }
-
-        private var sectionPicker: some View {
-            Picker("Request View", selection: $section) {
-                ForEach(RequestWorkspaceSection.allCases) { section in
-                    Label(section.title, systemImage: section.systemImage)
-                        .tag(section)
-                }
-            }
-            .accessibilityIdentifier("request.section")
         }
 
         private func openEntity(_ entityID: UUID, _ kind: EntityKind) {
@@ -123,37 +95,6 @@ import SwiftUI
             )
         }
 
-        private var trailingToolbarPlacement: ToolbarItemPlacement {
-            #if os(iOS)
-                .topBarTrailing
-            #else
-                .primaryAction
-            #endif
-        }
-
-        private var usesWideWorkspace: Bool {
-            #if os(macOS)
-                true
-            #else
-                horizontalSizeClass == .regular
-            #endif
-        }
-
-        private var settingsSheetMinimumWidth: CGFloat? {
-            #if os(macOS)
-                620
-            #else
-                nil
-            #endif
-        }
-
-        private var settingsSheetMinimumHeight: CGFloat? {
-            #if os(macOS)
-                560
-            #else
-                nil
-            #endif
-        }
     }
 
     #if DEBUG
@@ -174,6 +115,7 @@ import SwiftUI
                 showsAdministrativeTools: true,
                 resolveAssetURL: { URL(string: $0) }
             )
+            .environment(RequestWorkspaceSession())
         }
     #endif
 #endif

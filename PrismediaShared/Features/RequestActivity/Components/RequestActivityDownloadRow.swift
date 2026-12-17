@@ -11,14 +11,41 @@ import SwiftUI
         let onRemove: (RequestActivityDownload) -> Void
 
         var body: some View {
-            HStack(alignment: .top, spacing: PrismediaSpacing.medium) {
-                artwork
-                VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-                    heading
-                    status
-                    progress
-                    telemetry
-                    actions
+            VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
+                HStack(alignment: .top, spacing: PrismediaSpacing.medium) {
+                    Button {
+                        onManage(item)
+                    } label: {
+                        HStack(alignment: .top, spacing: PrismediaSpacing.medium) {
+                            artwork
+                            VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
+                                heading
+                                status
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isActing || isLocked)
+                    .accessibilityHint("Manage this download")
+                    if !isLocked { actions }
+                }
+                progress
+                telemetry
+                if item.status == .failed || item.status == .manualImportRequired {
+                    PrismediaButton("Review Recovery", systemImage: "arrow.clockwise.circle") {
+                        onManage(item)
+                    }
+                    .disabled(isActing)
+                } else if let primary, primary != .view {
+                    PrismediaButton(primary.title, systemImage: primary.systemImage) {
+                        onPrimaryAction(item)
+                    }
+                    .disabled(isActing)
+                    .accessibilityIdentifier("request-activity.download.primary")
                 }
             }
             .padding(.vertical, PrismediaSpacing.extraSmall)
@@ -31,11 +58,11 @@ import SwiftUI
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else {
-                    Image(systemName: item.kind.prefersWideThumbnail ? "rectangle.stack" : "photo")
+                    Image(systemName: item.kind.thumbnailFallbackSystemImage)
                         .resizable()
                         .scaledToFit()
                         .padding(PrismediaSpacing.medium)
-                        .foregroundStyle(PrismediaColor.textMuted)
+                        .foregroundStyle(PrismediaColor.entityAccent(for: item.kind))
                 }
             }
             .frame(width: 58, height: item.kind.prefersWideThumbnail ? 42 : 78)
@@ -50,12 +77,7 @@ import SwiftUI
                 Text(item.title)
                     .font(.headline)
                     .foregroundStyle(PrismediaColor.textPrimary)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(PrismediaColor.textSecondary)
-                }
-                Text(item.kind.displayLabel)
+                Text([item.kind.displayLabel, subtitle].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption)
                     .foregroundStyle(PrismediaColor.textMuted)
             }
@@ -84,91 +106,44 @@ import SwiftUI
         @ViewBuilder
         private var progress: some View {
             if RequestActivityStatusPolicy.showsDeterminateProgress(item.status), let value = item.progress {
-                ProgressView(value: min(max(value, 0), 1)) {
-                    Text(value, format: .percent.precision(.fractionLength(0)))
+                let fraction = min(max(value, 0), 1)
+                HStack(spacing: PrismediaSpacing.medium) {
+                    ProgressView(value: fraction).accessibilityLabel("Download progress")
+                    Text(fraction, format: .percent.precision(.fractionLength(0)))
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .accessibilityHidden(true)
                 }
-                .accessibilityLabel("Download progress")
             } else if RequestActivityStatusPolicy.shouldPoll(item.status) {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityLabel("Activity in progress")
+                ProgressView().controlSize(.small).accessibilityLabel("Activity in progress")
             }
         }
 
         @ViewBuilder
         private var telemetry: some View {
-            let parts = telemetryParts
-            if !parts.isEmpty || item.clientName != nil {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: PrismediaSpacing.small) { telemetryLabels(parts) }
-                    VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) { telemetryLabels(parts) }
-                }
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(PrismediaColor.textSecondary)
+            let parts = [item.clientName].compactMap { $0 } + telemetryParts
+            if !parts.isEmpty {
+                Text(parts.joined(separator: " · "))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(PrismediaColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
 
-        @ViewBuilder
-        private func telemetryLabels(_ parts: [String]) -> some View {
-            if let clientName = item.clientName {
-                Label(clientName, systemImage: "externaldrive")
-            }
-            ForEach(parts, id: \.self) { part in
-                Text(part)
-            }
+        private var isLocked: Bool {
+            RequestActivityStatusPolicy.isTransitionLocked(item.status)
         }
 
-        @ViewBuilder
+        private var primary: RequestActivityPrimaryAction? {
+            RequestActivityStatusPolicy.primaryAction(for: item.status, hasEntity: item.entityID != nil)
+        }
+
         private var actions: some View {
-            if !RequestActivityStatusPolicy.isTransitionLocked(item.status) {
-                PrismediaGlassButtonGroup { actionButtons }
-                    .prismediaCompactActionControlSize()
-            }
-        }
-
-        @ViewBuilder
-        private var actionButtons: some View {
-            PrismediaButton(
-                "Manage",
-                systemImage: "slider.horizontal.3",
-                form: .compactIcon
-            ) {
-                onManage(item)
-            }
-            .disabled(isActing)
-            if let primary = RequestActivityStatusPolicy.primaryAction(
-                for: item.status,
-                hasEntity: item.entityID != nil
-            ) {
-                PrismediaButton(
-                    primary.title,
-                    systemImage: primary.systemImage,
-                    form: .compactIcon
-                ) {
-                    onPrimaryAction(item)
+            PrismediaButton("Download Options", systemImage: "ellipsis", form: .compactIcon) {
+                Button("Manage Download", systemImage: "slider.horizontal.3") { onManage(item) }
+                if item.entityID != nil {
+                    Button("Open in Library", systemImage: "arrow.up.right.square") { onOpenEntity(item) }
                 }
-                .disabled(isActing)
-                .accessibilityIdentifier("request-activity.download.primary")
-            }
-            if item.entityID != nil,
-                RequestActivityStatusPolicy.primaryAction(for: item.status, hasEntity: true) != .view
-            {
-                PrismediaButton(
-                    "Open in Library",
-                    systemImage: "arrow.up.right.square",
-                    form: .compactIcon
-                ) {
-                    onOpenEntity(item)
-                }
-                .disabled(isActing)
-            }
-            PrismediaButton(
-                "Remove",
-                systemImage: "trash",
-                variant: .destructive,
-                form: .compactIcon
-            ) {
-                onRemove(item)
+                Button("Remove", systemImage: "trash", role: .destructive) { onRemove(item) }
             }
             .disabled(isActing)
         }
@@ -190,7 +165,7 @@ import SwiftUI
             if let total = item.totalSizeBytes, total > 0 {
                 if let progress = item.progress {
                     parts.append(
-                        "\(RequestActivityFormatting.bytes(Int64(Double(total) * progress))) / \(RequestActivityFormatting.bytes(total))"
+                        "\(RequestActivityFormatting.bytes(Int64(Double(total) * min(max(progress, 0), 1)))) / \(RequestActivityFormatting.bytes(total))"
                     )
                 } else {
                     parts.append(RequestActivityFormatting.bytes(total))

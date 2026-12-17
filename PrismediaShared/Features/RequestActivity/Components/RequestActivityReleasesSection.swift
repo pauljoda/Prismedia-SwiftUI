@@ -5,7 +5,11 @@ import SwiftUI
         @State private var visibleCount = 10
         @State private var sort = RequestActivityReleaseSort.bestMatch
         @State private var showsOnlyRelevant = true
-        @State private var usesDenseLayout = false
+        @Environment(\.horizontalSizeClass) private var width
+        @Environment(\.dynamicTypeSize) private var dynamicType
+        @State private var query = ""
+        @State private var overrideCandidate: RequestActivityReleaseCandidate?
+        private var usesDenseLayout: Bool { width == .regular && !dynamicType.isAccessibilitySize }
         @State private var candidatePendingBlocklist: RequestActivityReleaseCandidate?
 
         let candidates: [RequestActivityReleaseCandidate]
@@ -43,7 +47,6 @@ import SwiftUI
                 activeAction: RequestActivityCandidateAction? = nil,
                 showsOnlyRelevant: Bool = true,
                 sort: RequestActivityReleaseSort = .bestMatch,
-                usesDenseLayout: Bool = false,
                 candidatePendingBlocklist: RequestActivityReleaseCandidate? = nil
             ) {
                 self.init(
@@ -57,7 +60,6 @@ import SwiftUI
                 )
                 _showsOnlyRelevant = State(initialValue: showsOnlyRelevant)
                 _sort = State(initialValue: sort)
-                _usesDenseLayout = State(initialValue: usesDenseLayout)
                 _candidatePendingBlocklist = State(initialValue: candidatePendingBlocklist)
             }
         #endif
@@ -69,11 +71,7 @@ import SwiftUI
                 candidateContent
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: Bool.self) { proxy in
-                proxy.size.width >= 700
-            } action: {
-                usesDenseLayout = $0
-            }
+            .onChange(of: query) { visibleCount = pageSize }
             .onChange(of: candidates) {
                 visibleCount = pageSize
             }
@@ -82,6 +80,27 @@ import SwiftUI
             }
             .onChange(of: showsOnlyRelevant) {
                 visibleCount = pageSize
+            }
+            .confirmationDialog(
+                "Download despite the warning?",
+                isPresented: Binding(
+                    get: { overrideCandidate != nil },
+                    set: { if !$0 { overrideCandidate = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Download Anyway") {
+                    guard let selected = overrideCandidate, !isBusy, canPickRelease,
+                        candidates.contains(selected), RequestActivityReleasePolicy.canManuallyQueue(selected)
+                    else { return }
+                    overrideCandidate = nil
+                    onDownload(selected)
+                }
+                Button("Cancel", role: .cancel) { overrideCandidate = nil }
+            } message: {
+                if let selected = overrideCandidate {
+                    Text("\(RequestActivityReleasePolicy.displayTitle(for: selected))\n\(RequestActivityReleasePolicy.rejectionText(selected))")
+                }
             }
             .confirmationDialog(
                 "Block this release?",
@@ -127,15 +146,14 @@ import SwiftUI
         }
 
         private var controls: some View {
-            VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-                relevanceToggle
-                    .frame(maxWidth: .infinity)
-                if !usesDenseLayout {
-                    HStack {
-                        Spacer(minLength: 0)
-                        sortMenu
-                    }
+            VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
+                HStack(spacing: PrismediaSpacing.medium) {
+                    TextField("Filter releases or indexers", text: $query)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("Filter releases or indexers")
+                    sortMenu
                 }
+                relevanceToggle
             }
         }
 
@@ -189,6 +207,12 @@ import SwiftUI
                     message: "No indexer returned a matching release for this title.",
                     systemImage: "magnifyingglass"
                 )
+            } else if visibleCandidates.isEmpty, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                ContentUnavailableView {
+                    Label("No Matching Releases", systemImage: "magnifyingglass")
+                } actions: {
+                    Button("Clear Search") { query = "" }
+                }
             } else if visibleCandidates.isEmpty {
                 RequestActivityStatePlaceholder(
                     title: "All Releases Are Blocked",
@@ -196,14 +220,17 @@ import SwiftUI
                     systemImage: "hand.raised"
                 )
             } else if usesDenseLayout {
-                denseCandidates
+                ViewThatFits(in: .horizontal) {
+                    denseCandidates
+                    cardCandidates
+                }
             } else {
                 cardCandidates
             }
         }
 
         private var cardCandidates: some View {
-            LazyVStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
+            VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
                 ForEach(visibleCandidates) { candidate in
                     candidateRow(candidate, layout: .card)
                 }
@@ -293,7 +320,13 @@ import SwiftUI
                 layout: layout,
                 isDisabled: isBusy || !canPickRelease,
                 activeAction: activeAction,
-                onDownload: onDownload,
+                onDownload: { release in
+                    if RequestActivityReleasePolicy.disposition(of: release) == .overridable {
+                        overrideCandidate = release
+                    } else {
+                        onDownload(release)
+                    }
+                },
                 onRequestBlocklist: { candidatePendingBlocklist = $0 }
             )
         }
@@ -314,7 +347,8 @@ import SwiftUI
         private var filteredCandidates: [RequestActivityReleaseCandidate] {
             RequestActivityReleasePolicy.filteredCandidates(
                 candidates,
-                showsOnlyRelevant: showsOnlyRelevant
+                showsOnlyRelevant: showsOnlyRelevant,
+                query: query
             )
         }
 
@@ -331,7 +365,11 @@ import SwiftUI
         }
 
         private var rejectedCount: Int { candidates.count - eligibleCount }
-        private var hiddenCount: Int { candidates.count - filteredCandidates.count }
+        private var hiddenCount: Int {
+            candidates.count - RequestActivityReleasePolicy.filteredCandidates(
+                candidates, showsOnlyRelevant: showsOnlyRelevant
+            ).count
+        }
         private var remainingCount: Int { max(0, sortedCandidates.count - visibleCount) }
         private var nextPageCount: Int { min(pageSize, remainingCount) }
         private var pageSize: Int { 10 }

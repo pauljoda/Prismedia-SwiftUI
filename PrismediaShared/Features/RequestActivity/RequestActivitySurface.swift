@@ -8,6 +8,7 @@ import SwiftUI
             @Environment(\.editMode) private var editMode
         #endif
 
+        @Environment(RequestWorkspaceSession.self) private var workspace: RequestWorkspaceSession?
         @State private var downloads: [RequestActivityDownload] = []
         @State private var wantedPage: RequestActivityWantedPage?
         @State private var history: [RequestActivityHistoryEntry] = []
@@ -138,6 +139,10 @@ import SwiftUI
                 .onChange(of: section) {
                     selectedIDs = []
                     query = ""
+                    page = 1
+                }
+                .onChange(of: visibleSelectionIDs) {
+                    selectedIDs.formIntersection(visibleSelectionIDs)
                 }
                 .prismediaScreenBackground()
                 .accessibilityIdentifier("request-activity.\(section.rawValue)")
@@ -179,9 +184,10 @@ import SwiftUI
                 isActing: isActing,
                 resolveAssetURL: resolveAssetURL,
                 onPrimaryAction: performPrimaryAction,
-                onManage: { selectedAcquisition = $0 },
+                onManage: manage,
                 onOpenEntity: openDownloadEntity,
-                onRemove: { pendingRemovalIDs = [$0.id] }
+                onRemove: { pendingRemovalIDs = [$0.id] },
+                allDownloads: downloads
             )
         }
 
@@ -401,7 +407,7 @@ import SwiftUI
         }
 
         private var liveRefreshIsActive: Bool {
-            pageIsActive && scenePhase == .active && selectedAcquisition == nil
+            pageIsActive && scenePhase == .active && selectedAcquisition == nil && workspace?.acquisition == nil
         }
 
         private var removalPresented: Binding<Bool> {
@@ -521,12 +527,27 @@ import SwiftUI
             return .seconds(12)
         }
 
+        private var visibleSelectionIDs: Set<UUID> {
+            switch section {
+            case .downloads:
+                Set(visibleDownloads.filter { !RequestActivityStatusPolicy.isTransitionLocked($0.status) }.map(\.id))
+            case .missing, .cutoffUnmet:
+                Set(visibleWantedItems.filter(canRequestUnmonitor).map(\.id))
+            case .history: []
+            }
+        }
+
         private var currentIDs: Set<UUID> {
             switch section {
             case .downloads: Set(downloads.map(\.id))
             case .missing, .cutoffUnmet: Set((wantedPage?.items ?? []).map(\.id))
             case .history: []
             }
+        }
+
+        private func manage(_ item: RequestActivityDownload) {
+            if let workspace { workspace.acquisition = item }
+            else { selectedAcquisition = item }
         }
 
         private func performPrimaryAction(_ item: RequestActivityDownload) {
@@ -538,7 +559,7 @@ import SwiftUI
                 if let onChooseRelease {
                     onChooseRelease(item.id)
                 } else {
-                    selectedAcquisition = item
+                    manage(item)
                 }
             case .searchAgain:
                 Task { await research(item) }

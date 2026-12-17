@@ -76,16 +76,12 @@ import SwiftUI
                                 .tag(Optional(kind))
                         }
                     } label: {
-                        Text("Entity Type")
+                        Text("Media Type")
                     }
                     .pickerStyle(.menu)
                     .disabled(isDisabled)
                     .accessibilityHint("Updates the available search providers and fields")
                     .accessibilityIdentifier("request.kind")
-                } header: {
-                    Text("Request Details")
-                } footer: {
-                    Text("Choose what you want to request. Available providers and search fields update for that type.")
                 }
             #endif
         }

@@ -33,7 +33,7 @@ import SwiftUI
                                         .font(.subheadline)
                                         .foregroundStyle(PrismediaColor.textSecondary)
                                 }
-                                if let reason = candidate.matchReason, !reason.isEmpty {
+                                if let reason = matchReason {
                                     Text(reason)
                                         .font(.caption)
                                         .foregroundStyle(PrismediaColor.textMuted)
@@ -79,8 +79,16 @@ import SwiftUI
             }
         }
 
+        private var matchReason: String? {
+            guard let reason = candidate.matchReason, !reason.isEmpty else { return nil }
+            if let source = candidate.source, source.localizedCaseInsensitiveCompare(reason) == .orderedSame {
+                return nil
+            }
+            return reason
+        }
+
         private var accessibilityLabel: String {
-            [candidate.title, summary, candidate.matchReason, candidate.overview]
+            [candidate.title, summary, matchReason, candidate.overview]
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         }
 

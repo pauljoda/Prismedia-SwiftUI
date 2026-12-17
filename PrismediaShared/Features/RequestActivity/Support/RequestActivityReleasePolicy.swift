@@ -26,12 +26,24 @@ public enum RequestActivityReleasePolicy {
 
     static func filteredCandidates(
         _ candidates: [RequestActivityReleaseCandidate],
-        showsOnlyRelevant: Bool
+        showsOnlyRelevant: Bool,
+        query: String = ""
     ) -> [RequestActivityReleaseCandidate] {
-        guard showsOnlyRelevant else { return candidates }
-        let eligible = candidates.filter { disposition(of: $0) == .eligible }
-        if !eligible.isEmpty { return eligible }
-        return candidates.filter { disposition(of: $0) != .blocklisted }
+        // Apply relevance before searching. A search must never silently make an
+        // override or blocklisted match visible as an eligible result.
+        let visible: [RequestActivityReleaseCandidate]
+        if showsOnlyRelevant {
+            let eligible = candidates.filter { disposition(of: $0) == .eligible }
+            visible = eligible.isEmpty ? candidates.filter { disposition(of: $0) != .blocklisted } : eligible
+        } else {
+            visible = candidates
+        }
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return visible }
+        return visible.filter { item in
+            let labels = [item.title, item.indexerName, protocolLabel(for: item), rejectionText(item)]
+            return words.allSatisfy { word in labels.contains { $0.localizedStandardContains(word) } }
+        }
     }
 
     static func sortedCandidates(

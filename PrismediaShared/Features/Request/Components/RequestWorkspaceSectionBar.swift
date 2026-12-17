@@ -5,43 +5,38 @@ import SwiftUI
         @Binding var selection: RequestWorkspaceSection
 
         var body: some View {
-            ScrollView(.horizontal) {
-                HStack(spacing: PrismediaSpacing.extraLarge) {
-                    ForEach(RequestWorkspaceSection.allCases) { candidate in
-                        Button {
-                            selection = candidate
-                        } label: {
-                            VStack(spacing: PrismediaSpacing.small) {
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) {
+                    HStack(spacing: PrismediaSpacing.large) {
+                        ForEach(RequestWorkspaceSection.allCases) { candidate in
+                            let selected = selection == candidate
+                            Button {
+                                selection = candidate
+                            } label: {
                                 Label(candidate.title, systemImage: candidate.systemImage)
-                                    .font(
-                                        .callout.weight(
-                                            selection == candidate ? .semibold : .regular
-                                        )
-                                    )
-                                    .foregroundStyle(
-                                        selection == candidate
-                                            ? PrismediaColor.textPrimary
-                                            : PrismediaColor.textSecondary
-                                    )
-
-                                Rectangle()
-                                    .fill(
-                                        selection == candidate
-                                            ? PrismediaColor.materialSpectrumViolet
-                                            : .clear
-                                    )
-                                    .frame(height: 2)
+                                    .font(.subheadline.weight(selected ? .semibold : .regular))
+                                    .foregroundStyle(selected ? PrismediaColor.textPrimary : PrismediaColor.textSecondary)
+                                    .frame(minHeight: PrismediaLayout.minimumHitTarget)
+                                    .overlay(alignment: .bottom) {
+                                        if selected {
+                                            Rectangle().fill(PrismediaColor.materialSpectrumViolet)
+                                                .frame(height: PrismediaLayout.selectionBorder)
+                                        }
+                                    }
+                                    .contentShape(.rect)
                             }
-                            .contentShape(.rect)
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                            .id(candidate)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selection == candidate ? .isSelected : [])
                     }
+                    .padding(.horizontal, PrismediaSpacing.large)
                 }
-                .padding(.horizontal, PrismediaSpacing.extraExtraLarge)
+                .scrollIndicators(.hidden)
+                .clipped()
+                .onChange(of: selection, initial: true) { _, section in reader.scrollTo(section) }
+                .accessibilityIdentifier("request.section")
             }
-            .scrollIndicators(.hidden)
-            .accessibilityIdentifier("request.section")
         }
     }
 

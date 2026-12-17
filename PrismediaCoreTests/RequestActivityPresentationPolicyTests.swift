@@ -401,6 +401,20 @@ final class RequestActivityPresentationPolicyTests: XCTestCase {
         )
     }
 
+    func testReleaseSearchKeepsRelevanceAndManualQueueRulesIndependent() throws {
+        let eligible = try candidate(id: 1, title: "North Sea 1080p", indexer: "Coast", accepted: true)
+        let fallback = try candidate(id: 2, title: "North Sea 720p", rejections: ["below-cutoff"])
+        let blocked = try candidate(id: 3, title: "North Sea 720p", rejections: ["blocklisted"])
+        let candidates = [eligible, fallback, blocked]
+        XCTAssertEqual(RequestActivityReleasePolicy.filteredCandidates(
+            candidates, showsOnlyRelevant: true, query: "  COAST   1080 "), [eligible])
+        XCTAssertTrue(RequestActivityReleasePolicy.filteredCandidates(
+            candidates, showsOnlyRelevant: true, query: "720p").isEmpty)
+        XCTAssertEqual(RequestActivityReleasePolicy.filteredCandidates(
+            candidates, showsOnlyRelevant: false, query: "720p"), [fallback, blocked])
+        XCTAssertFalse(RequestActivityReleasePolicy.canManuallyQueue(blocked))
+    }
+
     func testReleaseSortingSupportsEveryPickerColumn() throws {
         let beta = try candidate(
             id: 40,

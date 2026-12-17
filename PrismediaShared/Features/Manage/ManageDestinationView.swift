@@ -44,22 +44,14 @@ import SwiftUI
 
         var body: some View {
             #if os(iOS)
-                if destination != .identify, let session, !usesNativePreviewFixtures {
-                    EmbeddedAdminContentView(session: session, path: embeddedPath)
+                if destination == .files, let session, !usesNativePreviewFixtures {
+                    EmbeddedAdminContentView(session: session, path: "/files?nativeContent")
                 } else {
                     nativeContent
                 }
             #else
                 nativeContent
             #endif
-        }
-
-        private var embeddedPath: String {
-            switch destination {
-            case .files: "/files?nativeContent"
-            case .identify: "/identify?nativeContent"
-            case .request: "/request?nativeContent"
-            }
         }
 
         private var usesNativePreviewFixtures: Bool {

@@ -35,9 +35,14 @@ public enum RequestActivityWantedPolicy {
         list: RequestActivityWantedList
     ) -> String {
         guard isTransitionLocked(monitorStatus: monitorStatus, acquisitionStatus: acquisitionStatus) else {
+            if monitorStatus == .paused { return "Monitoring is paused." }
+            if let acquisitionStatus,
+                let message = RequestActivityStatusPolicy.description(for: acquisitionStatus, message: nil) {
+                return message
+            }
             return list == .missing
-                ? "Watching for a release…"
-                : "Owned copy is below the quality cutoff — upgrading."
+                ? "Watching for a release."
+                : "Looking for a higher quality copy."
         }
         if monitorStatus == .deletingFiles {
             return "Removing managed files before monitoring resumes…"

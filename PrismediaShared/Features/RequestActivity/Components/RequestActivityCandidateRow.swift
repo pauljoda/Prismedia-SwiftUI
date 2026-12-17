@@ -43,7 +43,7 @@ import SwiftUI
                 identity
                     .gridColumnAlignment(.leading)
                 Text(candidate.indexerName)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                     .gridColumnAlignment(.leading)
                 Text(RequestActivityFormatting.bytes(candidate.sizeBytes))
                     .gridColumnAlignment(.trailing)
@@ -133,14 +133,14 @@ import SwiftUI
         private var actions: some View {
             if hasActions {
                 if layout == .card {
-                    PrismediaGlassButtonStack(spacing: PrismediaSpacing.small) {
+                    HStack(spacing: PrismediaSpacing.medium) {
                         actionButtons(form: .fill)
                     }
                     .frame(maxWidth: .infinity)
                     .prismediaCompactActionControlSize()
                 } else {
-                    PrismediaGlassButtonGroup(spacing: PrismediaSpacing.small) {
-                        actionButtons(form: .automatic)
+                    HStack(spacing: PrismediaSpacing.medium) {
+                        actionButtons(form: .compactIcon)
                     }
                     .prismediaCompactActionControlSize()
                 }
@@ -168,7 +168,7 @@ import SwiftUI
                 PrismediaButton(
                     "Blocklist release",
                     systemImage: "hand.raised",
-                    form: form,
+                    form: .compactIcon,
                     isLoading: true,
                     loadingTitle: "Blocking…"
                 ) {}
@@ -176,7 +176,7 @@ import SwiftUI
                 PrismediaButton(
                     "More Actions",
                     systemImage: "ellipsis",
-                    form: form
+                    form: .compactIcon
                 ) {
                     if let infoURL {
                         Link(destination: infoURL) {

@@ -26,15 +26,13 @@ import SwiftUI
                     acquisitionID: acquisitionID,
                     service: service,
                     style: .list,
+                    onCancelled: { dismiss() },
+                    onReset: { dismiss() },
                     onEnterReleaseDate: enterReleaseDateBehindSheet
                 )
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(action: dismiss.callAsFunction) {
-                            Label("Close", systemImage: "xmark")
-                                .labelStyle(.iconOnly)
-                        }
-                        .accessibilityLabel("Close")
+                        PrismediaToolbarActionButton("Close", systemImage: "xmark") { dismiss() }
                     }
                 }
             }

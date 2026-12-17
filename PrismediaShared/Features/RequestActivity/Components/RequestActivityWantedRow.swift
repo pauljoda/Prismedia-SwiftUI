@@ -31,11 +31,11 @@ import SwiftUI
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else {
-                    Image(systemName: "shippingbox")
+                    Image(systemName: item.kind.thumbnailFallbackSystemImage)
                         .resizable()
                         .scaledToFit()
                         .padding(PrismediaSpacing.medium)
-                        .foregroundStyle(PrismediaColor.textMuted)
+                        .foregroundStyle(PrismediaColor.entityAccent(for: item.kind))
                 }
             }
             .frame(width: 58, height: item.kind.prefersWideThumbnail ? 42 : 78)
@@ -105,7 +105,7 @@ import SwiftUI
             Text("Last \(RequestActivityFormatting.relative(item.lastSearchedAt, referenceDate: referenceDate))")
             Text("Next \(RequestActivityFormatting.nextSearch(item.nextSearchAt, referenceDate: referenceDate))")
             if item.barrenSearches > 0 {
-                Text("\(item.barrenSearches) barren")
+                Text("\(item.barrenSearches) without a match")
             }
         }
 
@@ -115,40 +115,19 @@ import SwiftUI
                 monitorStatus: item.monitorStatus,
                 acquisitionStatus: item.acquisitionStatus
             ) {
-                PrismediaGlassButtonGroup { actionButtons }
-                    .prismediaCompactActionControlSize()
-            }
-        }
-
-        @ViewBuilder
-        private var actionButtons: some View {
-            PrismediaButton(
-                "Search Now",
-                systemImage: "arrow.clockwise",
-                form: .compactIcon
-            ) {
-                onSearchNow(item)
-            }
-            .disabled(isActing || item.acquisitionID == nil)
-            if item.entityID != nil {
-                PrismediaButton(
-                    "Open in Library",
-                    systemImage: "arrow.up.right.square",
-                    form: .compactIcon
-                ) {
-                    onOpenEntity(item)
+                HStack(spacing: PrismediaSpacing.medium) {
+                    PrismediaButton("Search Now", systemImage: "arrow.clockwise") { onSearchNow(item) }
+                        .disabled(isActing || item.acquisitionID == nil)
+                    PrismediaButton("Monitoring Options", systemImage: "ellipsis", form: .compactIcon) {
+                        if item.entityID != nil {
+                            Button("Open in Library", systemImage: "arrow.up.right.square") { onOpenEntity(item) }
+                        }
+                        Button("Unmonitor", systemImage: "bell.slash", role: .destructive) { onUnmonitor(item) }
+                    }
+                    .disabled(isActing)
                 }
-                .disabled(isActing)
+                .prismediaCompactActionControlSize()
             }
-            PrismediaButton(
-                "Unmonitor",
-                systemImage: "bell.slash",
-                variant: .destructive,
-                form: .compactIcon
-            ) {
-                onUnmonitor(item)
-            }
-            .disabled(isActing)
         }
     }
 

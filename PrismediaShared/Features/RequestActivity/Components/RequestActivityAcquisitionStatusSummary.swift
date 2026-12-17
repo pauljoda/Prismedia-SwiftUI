@@ -27,6 +27,8 @@ import SwiftUI
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(PrismediaColor.textMuted)
             }
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
         }
     }

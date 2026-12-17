@@ -29,6 +29,7 @@ import SwiftUI
         @State private var failedLifecycleAction: RequestActivityAcquisitionAction?
         @State private var activeCandidateAction: RequestActivityCandidateAction?
         @State private var confirmsStartOver = false
+        @State private var confirmsCancellation = false
         @State private var lastObservedStatus: AcquisitionStatus?
         @State private var importedNotificationSent = false
 
@@ -150,6 +151,17 @@ import SwiftUI
                 await pollWhileVisible()
             }
             .confirmationDialog(
+                "Cancel this acquisition?",
+                isPresented: $confirmsCancellation,
+                titleVisibility: .visible
+            ) {
+                Button("Cancel Acquisition", role: .destructive) {
+                    guard let detail, allLifecycleActions(for: detail).contains(.cancel) else { return }
+                    Task { await performLifecycleAction(.cancel) }
+                }
+                Button("Keep Acquisition", role: .cancel) {}
+            }
+            .confirmationDialog(
                 "Start this acquisition over?",
                 isPresented: $confirmsStartOver,
                 titleVisibility: .visible
@@ -170,7 +182,9 @@ import SwiftUI
         private var listStyleContent: some View {
             List {
                 if let detail {
-                    summarySection(detail.summary)
+                    Section {
+                        statusHeader(detail)
+                    }
                     if ReleaseDatePromptPolicy.offersManualEntry(
                         metadataUnavailable: detail.summary.releaseDateMetadataUnavailable
                     ),
@@ -189,42 +203,9 @@ import SwiftUI
             .prismediaScreenBackground()
             .overlay { overlayContent }
             .navigationTitle(detail?.summary.title ?? "Acquisition")
-            .toolbar { listToolbarContent }
             .refreshable {
                 await PrismediaRefreshAction.perform {
                     await load(showSpinner: detail == nil)
-                }
-            }
-        }
-
-        private func summarySection(_ summary: RequestActivityAcquisitionSummary) -> some View {
-            Section("Status") {
-                LabeledContent("State") {
-                    Label(
-                        RequestActivityAcquisitionLifecyclePolicy.label(for: summary.status),
-                        systemImage: RequestActivityStatusPolicy.systemImage(for: summary.status)
-                    )
-                    .foregroundStyle(RequestActivityStatusPolicy.tone(for: summary.status).foregroundStyle)
-                }
-                if let description = RequestActivityAcquisitionLifecyclePolicy.description(
-                    for: summary.status,
-                    message: summary.statusMessage
-                ) {
-                    Text(description)
-                        .foregroundStyle(PrismediaColor.textSecondary)
-                }
-                LabeledContent("Updated") {
-                    Text(summary.updatedAt, style: .relative)
-                        .monospacedDigit()
-                }
-                if [.preparingSearch, .searching].contains(
-                    RequestActivityAcquisitionLifecyclePolicy.content(for: summary.status)
-                ) {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel(
-                            RequestActivityAcquisitionLifecyclePolicy.label(for: summary.status)
-                        )
                 }
             }
         }
@@ -348,48 +329,13 @@ import SwiftUI
             }
         }
 
-        @ToolbarContentBuilder
-        private var listToolbarContent: some ToolbarContent {
-            ToolbarItem(placement: .primaryAction) {
-                if let detail, hasLifecycleActions(detail) {
-                    Menu {
-                        ForEach(allLifecycleActions(for: detail), id: \.self) { action in
-                            lifecycleMenuButton(action)
-                        }
-                    } label: {
-                        Label("Acquisition Actions", systemImage: "ellipsis")
-                            .labelStyle(.iconOnly)
-                    }
-                    .accessibilityLabel("Acquisition Actions")
-                    .disabled(isInteractionDisabled)
-                }
-            }
-        }
-
-        @ViewBuilder
-        private func lifecycleMenuButton(_ action: RequestActivityAcquisitionAction) -> some View {
-            if action == .startOver {
-                Button(action.title, systemImage: action.systemImage, role: .destructive) {
-                    confirmsStartOver = true
-                }
-            } else if action == .cancel {
-                Button(action.title, systemImage: action.systemImage, role: .destructive) {
-                    Task { await performLifecycleAction(action) }
-                }
-            } else {
-                Button(action.title, systemImage: action.systemImage) {
-                    Task { await performLifecycleAction(action) }
-                }
-            }
-        }
-
         // MARK: - Embedded (web-parity) style
 
         @ViewBuilder
         private var embeddedContent: some View {
             if let detail {
                 VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
-                    embeddedStatusHeader(detail)
+                    statusHeader(detail)
                     if ReleaseDatePromptPolicy.offersManualEntry(
                         metadataUnavailable: detail.summary.releaseDateMetadataUnavailable
                     ),
@@ -413,9 +359,21 @@ import SwiftUI
             }
         }
 
-        private func embeddedStatusHeader(_ detail: RequestActivityAcquisitionDetail) -> some View {
+        private func statusHeader(_ detail: RequestActivityAcquisitionDetail) -> some View {
             VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
                 HStack(alignment: .top, spacing: PrismediaSpacing.medium) {
+                    if style == .list {
+                        let summary = detail.summary
+                        EntityThumbnailCardView(
+                            item: EntityThumbnail(
+                                id: summary.entityID ?? summary.id, kind: summary.kind,
+                                title: summary.title, coverURL: summary.posterURL
+                            ),
+                            layout: .compact,
+                            preferredWidth: 58
+                        )
+                        .accessibilityHidden(true)
+                    }
                     RequestActivityAcquisitionStatusSummary(
                         status: detail.summary.status,
                         message: detail.summary.statusMessage,
@@ -435,6 +393,15 @@ import SwiftUI
                     }
                 }
 
+                if style == .list, let value = detail.summary.progress,
+                    RequestActivityStatusPolicy.showsDeterminateProgress(detail.summary.status) {
+                    let fraction = min(max(value, 0), 1)
+                    ProgressView(value: fraction) {
+                        Text(fraction, format: .percent.precision(.fractionLength(0)))
+                            .font(.caption.monospacedDigit())
+                    }
+                    .accessibilityLabel("Acquisition progress")
+                }
                 let visibleActions = visibleLifecycleActions(for: detail)
                 if !visibleActions.isEmpty {
                     RequestActivityAcquisitionLifecycleActions(
@@ -475,10 +442,6 @@ import SwiftUI
                 onRetryRefresh: requestRefresh,
                 onDismissRefresh: dismissRefreshMessage
             )
-        }
-
-        private func hasLifecycleActions(_ detail: RequestActivityAcquisitionDetail) -> Bool {
-            !allLifecycleActions(for: detail).isEmpty
         }
 
         private func hasPersistentActions(
@@ -664,7 +627,9 @@ import SwiftUI
         }
 
         private func refreshFiles(for status: AcquisitionStatus, isInitial: Bool) async {
-            guard RequestActivityAcquisitionLifecyclePolicy.content(for: status) == .files else { return }
+            // Download clients can report file progress before the import starts.
+            let content = RequestActivityAcquisitionLifecyclePolicy.content(for: status)
+            guard content == .download || content == .files else { return }
             do {
                 let nextFiles = try await service.fetchRequestActivityFiles(id: acquisitionID)
                 if !nextFiles.files.isEmpty {
@@ -910,11 +875,7 @@ import SwiftUI
         private func retryFailedLifecycleAction() {
             guard let failedLifecycleAction else { return }
             actionErrorMessage = nil
-            if failedLifecycleAction == .startOver {
-                confirmsStartOver = true
-            } else {
-                Task { await performLifecycleAction(failedLifecycleAction) }
-            }
+            requestLifecycleAction(failedLifecycleAction)
         }
 
         private func dismissActionError() {
@@ -925,6 +886,8 @@ import SwiftUI
         private func requestLifecycleAction(_ action: RequestActivityAcquisitionAction) {
             if action == .startOver {
                 confirmsStartOver = true
+            } else if action == .cancel {
+                confirmsCancellation = true
             } else {
                 Task { await performLifecycleAction(action) }
             }
