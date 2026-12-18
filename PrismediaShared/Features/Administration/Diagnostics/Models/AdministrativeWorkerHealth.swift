@@ -18,3 +18,13 @@ public struct AdministrativeWorkerHealth: Decodable, Hashable, Sendable {
         case workerID = "workerId"
     }
 }
+
+extension AdministrativeWorkerHealth {
+    public init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        status = try fields.decode(String.self, forKey: .status)
+        workerID = try fields.decodeIfPresent(String.self, forKey: .workerID)
+        lastSeenAt = try fields.decodeIfPresent(Date.self, forKey: .lastSeenAt)
+        staleAfterSeconds = try PrismediaDecoding.integer(from: fields, forKey: .staleAfterSeconds)
+    }
+}

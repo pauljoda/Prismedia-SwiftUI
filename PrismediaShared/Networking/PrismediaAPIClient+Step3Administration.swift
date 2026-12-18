@@ -143,3 +143,5 @@ extension PrismediaAPIClient {
         try await send(AdministrativeDatabaseRestoreStatus.self, path: "/api/health/database-restore")
     }
 }
+
+extension PrismediaAPIClient: AdministrativeHealthChecking {}

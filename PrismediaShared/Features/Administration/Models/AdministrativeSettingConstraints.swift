@@ -13,3 +13,14 @@ public struct AdministrativeSettingConstraints: Decodable, Hashable, Sendable {
         case step, minItems, maxItems
     }
 }
+
+extension AdministrativeSettingConstraints {
+    public init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        minimum = try PrismediaDecoding.optionalDouble(from: fields, forKey: .minimum)
+        maximum = try PrismediaDecoding.optionalDouble(from: fields, forKey: .maximum)
+        step = try PrismediaDecoding.optionalDouble(from: fields, forKey: .step)
+        minItems = try PrismediaDecoding.optionalInteger(from: fields, forKey: .minItems)
+        maxItems = try PrismediaDecoding.optionalInteger(from: fields, forKey: .maxItems)
+    }
+}

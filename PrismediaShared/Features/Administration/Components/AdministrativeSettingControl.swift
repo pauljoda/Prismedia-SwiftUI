@@ -9,6 +9,7 @@ struct AdministrativeSettingControl: View {
     let stringListOptions: [AdministrativeSettingOption]
     let plugins: [AdministrativePlugin]
     let hidesNsfw: Bool
+    let onDraftChange: (Bool) -> Void
     let onSave: (AdministrativeJSONValue) async -> Bool
 
     init(
@@ -16,12 +17,14 @@ struct AdministrativeSettingControl: View {
         stringListOptions: [AdministrativeSettingOption] = [],
         plugins: [AdministrativePlugin] = [],
         hidesNsfw: Bool = true,
+        onDraftChange: @escaping (Bool) -> Void = { _ in },
         onSave: @escaping (AdministrativeJSONValue) async -> Bool
     ) {
         self.setting = setting
         self.stringListOptions = stringListOptions
         self.plugins = plugins
         self.hidesNsfw = hidesNsfw
+        self.onDraftChange = onDraftChange
         self.onSave = onSave
         _draftText = State(initialValue: Self.textValue(for: setting.value))
         _draftNumber = State(initialValue: setting.value.numberValue ?? setting.constraints?.minimum ?? 0)
@@ -118,6 +121,9 @@ struct AdministrativeSettingControl: View {
                     )
                 }
             }
+            .onChange(of: draftText) {
+                onDraftChange(draftText != Self.textValue(for: setting.value))
+            }
         case .stringList:
             AdministrativeStringListControl(
                 setting: setting,
@@ -131,7 +137,8 @@ struct AdministrativeSettingControl: View {
             )
         case .providerDefaults:
             AdministrativeProviderDefaultsControl(
-                setting: setting, plugins: plugins, hidesNsfw: hidesNsfw, onSave: onSave)
+                setting: setting, plugins: plugins, hidesNsfw: hidesNsfw,
+                onDraftChange: onDraftChange, onSave: onSave)
         case .unsupported:
             LabeledContent(setting.label, value: setting.value.displayValue)
                 .foregroundStyle(.secondary)

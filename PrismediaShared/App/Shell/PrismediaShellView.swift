@@ -54,6 +54,7 @@ public struct PrismediaShellView: View {
             .modifier(AdministrativeFilesHost())
             #if os(iOS)
                 .modifier(AdministrativeJobHost())
+                .modifier(AdministrativeSettingsHost())
             #endif
             .modifier(BulkEditHost())
             .modifier(MusicPlaylistEditHost())

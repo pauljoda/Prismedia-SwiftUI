@@ -3,6 +3,26 @@ import XCTest
 @testable import PrismediaCore
 
 final class AdministrativeSettingsCatalogTests: XCTestCase {
+    func testSearchMatchesOnlyLabelsDescriptionsAndKeysWithoutReadingConfiguredValues() throws {
+        let data = Data("""
+            {"groups":[{"key":"scan","label":"Scanner","description":"Catalog","order":1,"settings":[
+              {"key":"scan.location","groupKey":"scan","label":"Folder","description":"Where to look","type":"string",
+               "value":"private-folder","defaultValue":"","isDefault":false,"order":1,"options":[]},
+              {"key":"scan.interval","groupKey":"scan","label":"Frequency","description":"Minutes between checks","type":"integer",
+               "value":10,"defaultValue":10,"isDefault":true,"order":2,"options":[]}
+            ]}]}
+            """.utf8)
+        let catalog = try JSONDecoder().decode(AdministrativeSettingsCatalog.self, from: data)
+        let section = try XCTUnwrap(AdministrativeSettingsSectionCatalog.sections(for: catalog).first { !$0.groups.isEmpty })
+        XCTAssertEqual(section.matchingGroups("  MINUTES ").first?.settings.map(\.label), ["Frequency"])
+        XCTAssertEqual(section.matchingGroups("scan.location").first?.settings.map(\.label), ["Folder"])
+        XCTAssertTrue(section.matchingGroups("private-folder").isEmpty)
+        XCTAssertEqual(section.matchingGroups("no match", keeping: ["scan.location"]).first?.settings.map(\.label), ["Folder"])
+        XCTAssertEqual(section.matchingGroups("minutes", keeping: ["scan.location"]).first?.settings.count, 2)
+        XCTAssertTrue(section.matchingGroups("no match").isEmpty)
+        XCTAssertEqual(section.matchingGroups("Scanner").first?.settings.count, 2)
+    }
+
     @MainActor
     func testSupportingReadFailuresDoNotDiscardSettingsAndCanRetryIndependently() async {
         let session = AdministrativeSettingsLoadSession()

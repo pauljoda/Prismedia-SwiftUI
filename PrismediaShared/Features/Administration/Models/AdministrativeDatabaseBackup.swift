@@ -39,3 +39,23 @@ public struct AdministrativeDatabaseBackup: Decodable, Identifiable, Hashable, S
         self.error = error
     }
 }
+
+extension AdministrativeDatabaseBackup {
+    private enum CodingKeys: String, CodingKey {
+        case id, fileName, backupPath, status, isManual, sizeBytes, createdAt, completedAt, expiresAt, error
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        id = try fields.decode(UUID.self, forKey: .id)
+        fileName = try fields.decode(String.self, forKey: .fileName)
+        backupPath = try fields.decode(String.self, forKey: .backupPath)
+        status = try fields.decode(String.self, forKey: .status)
+        isManual = try fields.decode(Bool.self, forKey: .isManual)
+        sizeBytes = try PrismediaDecoding.optionalInteger64(from: fields, forKey: .sizeBytes)
+        createdAt = try fields.decode(Date.self, forKey: .createdAt)
+        completedAt = try fields.decodeIfPresent(Date.self, forKey: .completedAt)
+        expiresAt = try fields.decodeIfPresent(Date.self, forKey: .expiresAt)
+        error = try fields.decodeIfPresent(String.self, forKey: .error)
+    }
+}

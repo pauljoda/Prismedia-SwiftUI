@@ -8,15 +8,18 @@ struct AdministrativeProviderDefaultsControl: View {
     let setting: AdministrativeSetting
     let plugins: [AdministrativePlugin]
     let hidesNsfw: Bool
+    let onDraftChange: (Bool) -> Void
     let onSave: (AdministrativeJSONValue) async -> Bool
 
     init(
         setting: AdministrativeSetting, plugins: [AdministrativePlugin], hidesNsfw: Bool,
+        onDraftChange: @escaping (Bool) -> Void = { _ in },
         onSave: @escaping (AdministrativeJSONValue) async -> Bool
     ) {
         self.setting = setting
         self.plugins = plugins
         self.hidesNsfw = hidesNsfw
+        self.onDraftChange = onDraftChange
         self.onSave = onSave
         _defaults = State(initialValue: setting.value.stringMapValue ?? [:])
     }
@@ -28,6 +31,7 @@ struct AdministrativeProviderDefaultsControl: View {
                     settingLabel: setting.label, isSaving: isSaving, canSave: hasChanges && !isSaving,
                     onCancel: {
                         defaults = setting.value.stringMapValue ?? [:]
+                        onDraftChange(false)
                         saveFailed = false
                     },
                     onSave: { Task { await save() } })
@@ -76,6 +80,7 @@ struct AdministrativeProviderDefaultsControl: View {
             set: { providerID in
                 defaults = RequestIdentifyProviderPreferencePolicy.updatingDefaults(
                     defaults, kind: kind, providerID: providerID)
+                onDraftChange(hasChanges)
                 saveFailed = false
             })
     }

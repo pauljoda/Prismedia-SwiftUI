@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct AdministrativeTranscodeCacheSection: View {
+    #if os(iOS)
+        @State private var confirmsClear = false
+    #endif
     let status: AdministrativeTranscodeCacheStatus?
     let isWorking: Bool
     let onClear: () async -> Void
@@ -9,17 +12,29 @@ struct AdministrativeTranscodeCacheSection: View {
         Section {
             LabeledContent("Current usage", value: cacheDescription)
             Button(role: .destructive) {
-                Task { await onClear() }
+                #if os(iOS)
+                    confirmsClear = true
+                #else
+                    Task { await onClear() }
+                #endif
             } label: {
                 FullWidthButtonLabel {
                     Label("Clear transcode cache", systemImage: "trash")
                 }
             }
             .disabled(isWorking || status?.usedBytes == 0)
+            #if os(iOS)
+                .alert("Clear the transcode cache?", isPresented: $confirmsClear) {
+                    Button("Clear Cache", role: .destructive) { Task { await onClear() } }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This removes prepared streams from the server. Prismedia recreates them on demand. Source files stay in place.")
+                }
+            #endif
         } header: {
             Text("Storage")
         } footer: {
-            Text("Clearing prepared streams is safe; Prismedia recreates them when needed.")
+            Text("Prismedia recreates cleared streams when needed.")
         }
     }
 

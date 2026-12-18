@@ -45,6 +45,10 @@ struct AdministrativeDestinationView: View {
         #if os(iOS)
             if destination == .jobs {
                 if user.isAdmin { AdministrativeActivityView(service: service, client: client) }
+            } else if destination == .settings {
+                if user.isAdmin || user.canCreateLibraries {
+                    AdministrativeServerSettings(isAdministrator: user.isAdmin, service: service, checks: client)
+                }
             } else if let session, !usesNativePreviewFixtures {
                 EmbeddedAdminContentView(session: session, path: embeddedPath)
             } else {
