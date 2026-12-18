@@ -43,7 +43,9 @@ struct AdministrativeDestinationView: View {
 
     var body: some View {
         #if os(iOS)
-            if let session, !usesNativePreviewFixtures {
+            if destination == .jobs {
+                if user.isAdmin { AdministrativeActivityView(service: service, client: client) }
+            } else if let session, !usesNativePreviewFixtures {
                 EmbeddedAdminContentView(session: session, path: embeddedPath)
             } else {
                 nativeContent

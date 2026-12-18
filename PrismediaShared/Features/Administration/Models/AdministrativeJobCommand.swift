@@ -7,6 +7,11 @@ enum AdministrativeJobCommand: Sendable {
     case stop(type: String?)
     case clearFailures(type: String?)
 
+    var isDestructive: Bool {
+        if case .run = self { return false }
+        return true
+    }
+
     var confirmationTitle: String {
         switch self {
         case .run: "Run Job?"
@@ -27,9 +32,20 @@ enum AdministrativeJobCommand: Sendable {
 
     var confirmationMessage: String {
         switch self {
-        case .run: "The worker will queue this job."
-        case .cancel, .stop: "Running and queued work will be cancelled."
-        case .clearFailures: "This clears the jobs from Needs Attention. It does not retry the work or delete media."
+        case .run(let type): "Queue a new \(type.replacingOccurrences(of: "-", with: " ")) job across applicable libraries?"
+        case .cancel: "The worker will cancel this job."
+        case .stop(let type):
+            if let type {
+                "Cancel every running or queued \(type.replacingOccurrences(of: "-", with: " ")) job across the server."
+            } else {
+                "Cancel all running and queued work across the server, including jobs hidden by filters."
+            }
+        case .clearFailures(let type):
+            if let type {
+                "Mark all failed \(type.replacingOccurrences(of: "-", with: " ")) jobs on the server as cancelled and replace their error messages. No work is retried."
+            } else {
+                "Mark all failed jobs on the server as cancelled and replace their error messages, including those hidden by filters. No work is retried."
+            }
         }
     }
 }

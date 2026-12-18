@@ -20,6 +20,9 @@ struct AdministrativeJobCatalogSections: View {
                 PrismediaContractCodes.JobType.scanBook, title: "Books", description: "Find new books and audiobooks.",
                 systemImage: "book.closed", accent: PrismediaColor.entityAccent(for: .book), actionTitle: "Scan")
             row(
+                PrismediaContractCodes.JobType.scanComic, title: "Comics", description: "Find new comics.",
+                systemImage: "books.vertical", accent: PrismediaColor.entityAccent(for: .comicSeries), actionTitle: "Scan")
+            row(
                 PrismediaContractCodes.JobType.scanAudio, title: "Audio", description: "Find new audio tracks.",
                 systemImage: "music.note", accent: PrismediaColor.entityAccent(for: .audioTrack), actionTitle: "Scan")
         }

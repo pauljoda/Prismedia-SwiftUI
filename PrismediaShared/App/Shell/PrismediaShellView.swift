@@ -52,6 +52,9 @@ public struct PrismediaShellView: View {
             .modifier(MetadataSheetHost())
             .modifier(RequestSheetHost())
             .modifier(AdministrativeFilesHost())
+            #if os(iOS)
+                .modifier(AdministrativeJobHost())
+            #endif
             .modifier(BulkEditHost())
             .modifier(MusicPlaylistEditHost())
         #endif

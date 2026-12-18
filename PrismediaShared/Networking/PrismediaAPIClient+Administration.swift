@@ -310,7 +310,10 @@ extension PrismediaAPIClient {
     }
 
     public func listAdministrativeJobs() async throws -> AdministrativeJobListResponse {
-        try await send(AdministrativeJobListResponse.self, path: "/api/jobs/")
+        let response = try await send(AdministrativeJobListResponse.self, path: "/api/jobs/",
+                                      queryItems: [administrativeNsfwVisibilityQueryItem])
+        guard !allowsNsfwContent else { return response }
+        return AdministrativeJobListResponse(items: response.items.map(\.hidingMaintenanceDetails), counts: response.counts)
     }
 
     public func createAdministrativeJob(type: String) async throws -> AdministrativeJobCreateResponse {
@@ -404,5 +407,25 @@ extension PrismediaAPIClient {
 
     private func administrativeIdentifyQueueEntityPath(_ entityID: UUID) -> String {
         "/api/identify/queue/entities/\(entityID.uuidString.lowercased())"
+    }
+}
+
+extension PrismediaAPIClient: AdministrativeJobGraphServicing {
+    func jobGraphs() async throws -> [AdministrativeJobGraph] {
+        try await send(AdministrativeJobGraphList.self, path: "/api/jobs/graphs",
+                       queryItems: [administrativeNsfwVisibilityQueryItem]).items
+    }
+
+    func jobGraph(id: UUID) async throws -> AdministrativeJobGraphDetail {
+        let detail = try await send(AdministrativeJobGraphDetail.self, path: "/api/jobs/graphs/\(id.uuidString.lowercased())",
+                                    queryItems: [administrativeNsfwVisibilityQueryItem])
+        guard !allowsNsfwContent else { return detail }
+        return AdministrativeJobGraphDetail(graph: detail.graph, nodes: detail.nodes.map(\.hidingMaintenanceDetails))
+    }
+
+    func cancelJobGraph(id: UUID) async throws -> Bool {
+        let result = try await send([String: Bool].self,
+                                    path: "/api/jobs/graphs/\(id.uuidString.lowercased())", method: "DELETE")
+        return result["cancelled"] == true
     }
 }

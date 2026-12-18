@@ -9,3 +9,12 @@ public struct AdministrativeCountResponse: Decodable, Sendable {
         self.cleared = cleared
     }
 }
+
+extension AdministrativeCountResponse {
+    private enum CodingKeys: String, CodingKey { case cancelled, cleared }
+    public init(from decoder: any Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        cancelled = try PrismediaDecoding.optionalInteger(from: fields, forKey: .cancelled)
+        cleared = try PrismediaDecoding.optionalInteger(from: fields, forKey: .cleared)
+    }
+}
