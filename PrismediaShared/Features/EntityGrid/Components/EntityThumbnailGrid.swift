@@ -116,7 +116,7 @@ struct EntityThumbnailGrid<ItemContent: View>: View {
         dynamicTypeSize.isAccessibilitySize ? 1 : Self.listColumnCount(for: listWidth)
     }
 
-    private static var listColumnMinimumWidth: CGFloat { 280 }
+    private static var listColumnMinimumWidth: CGFloat { PrismediaLayout.listColumnMinimumWidth }
 
     private static func listColumnCount(for width: CGFloat) -> Int {
         max(1, Int((width + PrismediaSpacing.large) / (listColumnMinimumWidth + PrismediaSpacing.large)))

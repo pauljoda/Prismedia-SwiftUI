@@ -177,15 +177,19 @@ struct DashboardView: View {
                 }
             }
             .prismediaScreenBackground()
-            .navigationTitle(usesCompactHome ? "" : "Prismedia")
+            #if os(iOS)
+            .navigationTitle(usesCompactHome ? "" : "Home")
+            #else
+            .navigationTitle("Prismedia")
+            #endif
             .prismediaInlineNavigationTitle()
             .toolbar {
                 #if os(iOS)
-                    ToolbarItem(placement: usesCompactHome ? .topBarLeading : .principal) {
-                        dashboardBrandTitle
-                    }
-                    .sharedBackgroundVisibility(.hidden)
                     if usesCompactHome {
+                        ToolbarItem(placement: .topBarLeading) {
+                            dashboardBrandTitle
+                        }
+                        .sharedBackgroundVisibility(.hidden)
                         ToolbarItem(placement: .primaryAction) {
                             Button("Search", systemImage: "magnifyingglass") {
                                 onOpenSearch("", SearchHubFilterState())

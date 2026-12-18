@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ActivityRow: View {
     @Environment(MusicPlayerController.self) private var player
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entry: ActivityEntry
     let service: ContinueService
     var dismissed = false
@@ -21,12 +22,16 @@ struct ActivityRow: View {
             Button {
                 open()
             } label: {
-                HStack(spacing: PrismediaSpacing.medium) {
-                    DashboardActivityArtwork(item: item, height: 72)
-                        .frame(width: 64)
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: PrismediaSpacing.small))
+                    : AnyLayout(HStackLayout(spacing: PrismediaSpacing.medium))
+                layout {
+                    DashboardActivityArtwork(item: item, height: PrismediaLayout.activityArtworkHeight)
+                        .frame(width: PrismediaLayout.activityArtworkHeight)
                     VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                         HStack(spacing: PrismediaSpacing.extraSmall) {
-                            Image(systemName: SearchHubKindCatalog.systemImage(for: item.kind))
+                            Image(systemName: canPlay ? "play.fill" : symbol)
+                                .accessibilityHidden(true)
                                 .foregroundStyle(PrismediaColor.entityAccent(for: item.kind))
                             Text(item.kind.displayLabel)
                             if let event = entry.event {
@@ -36,7 +41,7 @@ struct ActivityRow: View {
                         }
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
-                        Text(item.title).font(.headline)
+                        Text(item.title).font(PrismediaTypography.subsectionTitle)
                         if let event = entry.event {
                             Text(eventLabel(event)).font(.subheadline).foregroundStyle(.secondary)
                         } else {
@@ -47,11 +52,10 @@ struct ActivityRow: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: canPlay ? "play.fill" : symbol)
-                        .font(.body.weight(.semibold))
-                        .accessibilityHidden(true)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)

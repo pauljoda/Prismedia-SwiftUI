@@ -20,6 +20,7 @@ struct DashboardShelfRail: View {
                 preferredWidth: width
             )
         }
+        .environment(\.wrapsShelfTitles, true)
     }
 }
 

@@ -13,30 +13,37 @@ struct DashboardActivityView: View {
     let onNavigate: (EntityLink) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
+        let shortcuts = items.dropFirst(compact ? 1 : 0).prefix(compact ? 2 : 4)
+        VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
             if compact, let first = items.first {
                 DashboardActivityItem(
                     item: first, featured: true, service: service, actions: actions,
                     onChanged: { onChanged(first.id) }, onNavigate: onNavigate
                 )
+                .padding(.bottom, PrismediaSpacing.large)
             }
             DashboardSectionHeader(
                 title: compact && items.count == 1 ? "Manage Continue" : "Continue", systemImage: "play.circle.fill", colorRole: .continueWatching,
                 onSelect: onOpen
             )
             .padding(.horizontal, PrismediaSpacing.large)
-            LazyVGrid(
-                columns: [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 320), spacing: PrismediaSpacing.medium)],
-                spacing: PrismediaSpacing.small
-            ) {
-                ForEach(items.dropFirst(compact ? 1 : 0).prefix(compact ? 2 : 4)) { item in
-                    ActivityRow(
-                        entry: ActivityEntry(item: item, event: nil), service: actions, onNavigate: onNavigate,
-                        onChanged: { onChanged(item.id) }
-                    )
+            if !shortcuts.isEmpty {
+                LazyVGrid(
+                    columns: [GridItem(
+                        typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: PrismediaLayout.listColumnMinimumWidth),
+                        spacing: PrismediaSpacing.medium
+                    )],
+                    spacing: PrismediaSpacing.medium
+                ) {
+                    ForEach(shortcuts) { item in
+                        ActivityRow(
+                            entry: ActivityEntry(item: item, event: nil), service: actions, onNavigate: onNavigate,
+                            onChanged: { onChanged(item.id) }
+                        )
+                    }
                 }
+                .padding(.horizontal, PrismediaSpacing.large)
             }
-            .padding(.horizontal, PrismediaSpacing.large)
         }
     }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct EntityThumbnailCaptionView: View {
     @Environment(\.usesLibraryGridCaption) private var libraryCaption
+    @Environment(\.wrapsShelfTitles) private var wrapsShelfTitles
     @Environment(\.dynamicTypeSize) private var typeSize
 
     let item: EntityThumbnail
@@ -26,7 +27,7 @@ struct EntityThumbnailCaptionView: View {
             Text(item.displayTitle)
                 .font(libraryCaption ? PrismediaTypography.subsectionTitle : PrismediaTypography.cardTitle)
                 .foregroundStyle(PrismediaColor.textPrimary)
-                .lineLimit(libraryCaption ? (typeSize.isAccessibilitySize ? nil : 2) : 1)
+                .lineLimit(wrapsShelfTitles || typeSize.isAccessibilitySize ? nil : (libraryCaption ? 2 : 1))
                 .fixedSize(horizontal: false, vertical: true)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -16,7 +16,7 @@ struct DashboardActivityHero: View {
                 actions
             }
             .frame(maxWidth: .infinity, minHeight: 286, alignment: .bottomLeading)
-            .padding(.horizontal, PrismediaSpacing.extraLarge)
+            .padding(.horizontal, PrismediaSpacing.large)
             .background {
                 RemotePosterImage(
                     path: backdrop,
@@ -48,7 +48,7 @@ struct DashboardActivityHero: View {
                 }
                 actions
             }
-            .padding(.horizontal, PrismediaSpacing.extraLarge)
+            .padding(.horizontal, PrismediaSpacing.large)
             .padding(.top, PrismediaSpacing.section)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
@@ -84,7 +84,6 @@ struct DashboardActivityHero: View {
             }
             DashboardActivityMeter(activity: activity)
                 .padding(.top, PrismediaSpacing.extraSmall)
-                .padding(.trailing, activity.backdrop == nil ? 0 : PrismediaSpacing.screen)
         }
         .foregroundStyle(PrismediaColor.onMedia)
         .shadow(color: PrismediaColor.background.opacity(0.6), radius: 4)
@@ -101,7 +100,6 @@ struct DashboardActivityHero: View {
                 onNavigate(activity.resumeLink)
             }
             .font(.headline)
-            .controlSize(.large)
             .accessibilityIdentifier("dashboard.hero.play")
 
             if let service {

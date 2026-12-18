@@ -1,11 +1,6 @@
 import SwiftUI
 
 struct DashboardSectionHeader: View {
-    #if os(iOS)
-        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    #endif
-    @ScaledMetric(relativeTo: .headline) private var iconSize: CGFloat = 28
-
     let title: String
     let systemImage: String
     let colorRole: DashboardSectionColorRole
@@ -25,40 +20,24 @@ struct DashboardSectionHeader: View {
         }
     }
 
-    private var compact: Bool {
-        #if os(iOS)
-            horizontalSizeClass == .compact
-        #else
-            false
-        #endif
+    private var iconColor: Color {
+        switch colorRole {
+        case .entity(let kind): PrismediaColor.entityAccent(for: kind)
+        case .recent, .continueWatching: PrismediaColor.textSecondary
+        }
     }
 
     private var row: some View {
         HStack(spacing: PrismediaSpacing.small) {
-            if compact {
-                Image(systemName: systemImage)
-                    .symbolVariant(.none)
-                    .font(.title3)
-                    .foregroundStyle(PrismediaColor.textSecondary)
-                    .accessibilityHidden(true)
-            } else {
-                Image(systemName: systemImage)
-                    .font(.headline.weight(.bold))
-                    .foregroundStyle(PrismediaColor.onMedia)
-                    .frame(width: iconSize, height: iconSize)
-                    .background(
-                        LinearGradient(
-                            colors: colorRole.colors,
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        in: .circle
-                    )
-                    .accessibilityHidden(true)
-            }
+            Image(systemName: systemImage)
+                .font(PrismediaTypography.sectionTitle)
+                .foregroundStyle(iconColor)
+                .accessibilityHidden(true)
 
             Text(title)
-                .font(compact ? .title2.bold() : PrismediaTypography.subsectionTitle)
+                .font(PrismediaTypography.sectionTitle)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(PrismediaColor.textPrimary)
 
             if onSelect != nil {
@@ -80,7 +59,7 @@ struct DashboardSectionHeader: View {
 }
 
 #if DEBUG
-    #Preview("Dashboard Section Header · Rainbow") {
+    #Preview("Dashboard Section Header · Media") {
         VStack(spacing: PrismediaSpacing.small) {
             DashboardSectionHeader(
                 title: "Movies",

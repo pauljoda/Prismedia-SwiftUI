@@ -12,7 +12,7 @@ struct DashboardActivityArtwork: View {
             fallbackSeed: item.title,
             systemImage: item.kind.thumbnailFallbackSystemImage,
             contentMode: .fit,
-            imageCornerRadius: 6,
+            imageCornerRadius: PrismediaRadius.badge,
             maxPixelSize: 600
         )
         .frame(width: height * min(item.kind.thumbnailAspectRatio, 1), height: height)

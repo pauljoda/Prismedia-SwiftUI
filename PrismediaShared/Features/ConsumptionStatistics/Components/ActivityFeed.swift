@@ -65,8 +65,11 @@ struct ActivityFeed: View {
 
     private func rows(_ entries: [ActivityEntry]) -> some View {
         LazyVGrid(
-            columns: [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 320), spacing: PrismediaSpacing.medium)],
-            spacing: PrismediaSpacing.small
+            columns: [GridItem(
+                typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: PrismediaLayout.listColumnMinimumWidth),
+                spacing: PrismediaSpacing.medium
+            )],
+            spacing: PrismediaSpacing.medium
         ) {
             ForEach(entries) { entry in
                 ActivityRow(
