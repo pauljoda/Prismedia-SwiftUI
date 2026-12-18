@@ -13,6 +13,8 @@ struct DashboardView: View {
     @State private var pins: [SearchPin] = []
     @State private var pinsFailed = false
     @State private var pinRefresh = 0
+    private let continueService: ContinueService?
+    private let onOpenActivity: ((ActivitySection) -> Void)?
     private let pinService: SearchPinService?
     private let onOpenSearch: (String, SearchHubFilterState) -> Void
     private let service: DashboardService
@@ -31,6 +33,8 @@ struct DashboardView: View {
     init(
         loader: any DashboardLoading,
         pinService: SearchPinService? = nil,
+        continueService: ContinueService? = nil,
+        onOpenActivity: ((ActivitySection) -> Void)? = nil,
         onOpenSearch: @escaping (String, SearchHubFilterState) -> Void = { _, _ in },
         detailDependencies: EntityDetailDependencies,
         user: UserAccount,
@@ -49,6 +53,8 @@ struct DashboardView: View {
         _allowsNsfwContent = allowsNsfwContent
         service = DashboardService(loader: loader)
         self.pinService = pinService
+        self.continueService = continueService
+        self.onOpenActivity = onOpenActivity
         self.onOpenSearch = onOpenSearch
         self.detailDependencies = detailDependencies
         self.user = user
@@ -86,10 +92,13 @@ struct DashboardView: View {
                                         onNavigate: navigate
                                     )
                                 }
-                                if usesCompactHome, !snapshot.continueItems.isEmpty {
+                                if let continueService, let onOpenActivity, !snapshot.continueItems.isEmpty {
                                     DashboardActivityView(
                                         items: snapshot.continueItems,
                                         service: DashboardActivityService(loader: detailDependencies.detailLoader),
+                                        actions: continueService, compact: usesCompactHome,
+                                        onOpen: { onOpenActivity(.resume) },
+                                        onChanged: { id in snapshot.continueItems.removeAll { $0.id == id } },
                                         onNavigate: navigate
                                     )
                                 } else {
@@ -131,7 +140,7 @@ struct DashboardView: View {
                                     systemImage: "clock.arrow.circlepath",
                                     colorRole: .recent,
                                     items: snapshot.recentItems,
-                                    onSelect: nil
+                                    onSelect: onOpenActivity.map { open in { open(.history) } }
                                 )
                                 ForEach(snapshot.sections) { section in
                                     DashboardShelfView(
@@ -220,7 +229,7 @@ struct DashboardView: View {
             guard let revision = visibleRevision else { return }
             if loadedRevision != revision {
                 if await reload(preservingContent: true) { loadedRevision = revision }
-            } else if usesCompactHome {
+            } else if continueService != nil {
                 let previous = snapshot
                 let updated = await service.refreshingActivity(in: previous)
                 guard !Task.isCancelled, snapshot == previous else { return }
@@ -244,7 +253,7 @@ struct DashboardView: View {
     }
 
     private var visibleRevision: Int? {
-        if usesCompactHome && (!isActive || scenePhase != .active || !navigationPath.isEmpty) { return nil }
+        if continueService != nil && (!isActive || scenePhase != .active || !navigationPath.isEmpty) { return nil }
         return reloadRevision
     }
 

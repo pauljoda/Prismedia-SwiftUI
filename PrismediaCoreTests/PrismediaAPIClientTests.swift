@@ -1351,6 +1351,82 @@ final class PrismediaAPIClientTests: XCTestCase {
         XCTAssertEqual(request.httpMethod, "POST")
     }
 
+    @MainActor
+    func testHistoryPagesUseEventIdentityAndFreshProgress() async throws {
+        let title = UUID()
+        let first = UUID()
+        let second = UUID()
+        func event(_ id: UUID) -> String {
+            """
+            {"id":"\(id)","entityId":"\(title)","entityTitle":"A&B","entityKind":"movie",
+             "kind":"accessed","occurredAt":"2026-01-01T00:00:00Z","positionSeconds":10}
+            """
+        }
+        let thumbnails = """
+        {"items":[{"id":"\(title)","kind":"movie","title":"A&B","resumeSeconds":420}]}
+        """
+        let loader = MockHTTPDataLoader(responses: [
+            .json("""
+                {"items":[\(event(first))],"hasMore":true}
+                """),
+            .json(thumbnails),
+            .json("""
+                {"items":[\(event(first)),\(event(second))],"hasMore":false}
+                """),
+            .json(#"{"items":[]}"#)
+        ])
+        let client = PrismediaAPIClient(serverURL: serverURL, accessToken: "token", loader: loader)
+        let service = PersonalActivityService(loader: PrismediaConsumptionStatisticsLoader(client: client))
+        let window = DateInterval(start: Date(timeIntervalSince1970: 1_767_225_600), duration: 86_400)
+        let selection = ActivitySelection(section: .history, search: " A&B ", media: .movie, event: .accessed, day: window)
+        var page = try await service.load(selection)
+        let more = try await service.load(selection, after: page)
+        page.append(more)
+
+        XCTAssertEqual(page.entries.map(\.id), [first, second])
+        XCTAssertEqual(page.entries.first?.item.resumeSeconds, 420)
+        XCTAssertEqual(page.entries.first?.event?.positionSeconds, 10)
+        XCTAssertEqual(page.entries.last?.detailOnly, true)
+        XCTAssertEqual(page.entries.last?.item.title, "A&B")
+        XCTAssertFalse(page.hasMore)
+        let request = loader.requests[2]
+        XCTAssertEqual(request.url?.path, "/api/consumption/history")
+        XCTAssertEqual(queryItem("offset", in: request), "1")
+        XCTAssertEqual(queryItem("q", in: request), "A&B")
+        XCTAssertEqual(queryItem("eventKind", in: request), "accessed")
+        XCTAssertEqual(queryItem("kind", in: request), "movie")
+        XCTAssertEqual(queryItem("from", in: request), window.start.ISO8601Format())
+        XCTAssertEqual(queryItem("to", in: request), window.end.ISO8601Format())
+        XCTAssertEqual(queryItem("hideNsfw", in: request), "true")
+    }
+
+    @MainActor
+    func testContinueDismissalAndRestoreUsePersonalEndpointWithoutChangingPosition() async throws {
+        let id = UUID()
+        let loader = MockHTTPDataLoader(responses: [
+            .json("", statusCode: 204), .json(#"{"items":[]}"#), .json("", statusCode: 204)
+        ])
+        let client = PrismediaAPIClient(serverURL: serverURL, accessToken: "token", loader: loader)
+        let service = PersonalActivityService(loader: PrismediaConsumptionStatisticsLoader(client: client))
+        try await service.loader.setDismissed(true, id: id)
+        _ = try await service.load(ActivitySelection(section: .resume, dismissed: true))
+        try await service.loader.setDismissed(false, id: id)
+
+        for (index, value) in [(0, true), (2, false)] {
+            let request = loader.requests[index]
+            XCTAssertEqual(request.url?.path, "/api/consumption/continue/\(id.uuidString.lowercased())")
+            XCTAssertEqual(request.httpMethod, "PUT")
+            XCTAssertEqual(queryItem("hideNsfw", in: request), "true")
+            let body = try JSONDecoder().decode([String: Bool].self, from: XCTUnwrap(request.httpBody))
+            XCTAssertEqual(body, ["dismissed": value])
+        }
+        let shelf = loader.requests[1]
+        XCTAssertEqual(shelf.url?.path, "/api/entities/shelf")
+        XCTAssertEqual(queryItem("dismissed", in: shelf), "true")
+        XCTAssertEqual(queryItem("status", in: shelf), "in-progress")
+        XCTAssertEqual(queryItem("sort", in: shelf), "last-active")
+    }
+
     func testFetchConsumptionStatisticsUsesTypedFiltersAndDecodesHistory() async throws {
         let loader = MockHTTPDataLoader(responses: [
             .json(

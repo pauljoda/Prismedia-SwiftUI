@@ -3,35 +3,40 @@ import SwiftUI
 /// The lead and two shortcuts get rich progress. Older activity remains reachable without
 /// displacing a pinned shelf or fetching details for the entire history.
 struct DashboardActivityView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let items: [EntityThumbnail]
     let service: DashboardActivityService
+    let actions: ContinueService
+    let compact: Bool
+    let onOpen: () -> Void
+    let onChanged: (UUID) -> Void
     let onNavigate: (EntityLink) -> Void
-    @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
-            ForEach(items.prefix(3)) { item in
+            if compact, let first = items.first {
                 DashboardActivityItem(
-                    item: item, featured: item.id == items.first?.id,
-                    service: service, onNavigate: onNavigate
+                    item: first, featured: true, service: service, actions: actions,
+                    onChanged: { onChanged(first.id) }, onNavigate: onNavigate
                 )
-                .padding(.bottom, item.id == items.first?.id ? PrismediaSpacing.medium : 0)
             }
-            if items.count > 3 {
-                Button(
-                    expanded ? "Show less" : "More in progress",
-                    systemImage: expanded ? "chevron.up" : "chevron.down"
-                ) {
-                    expanded.toggle()
-                }
-                .font(.headline)
-                .frame(minHeight: PrismediaLayout.minimumHitTarget)
-                .padding(.horizontal, PrismediaSpacing.extraLarge)
-                .buttonStyle(.plain)
-                if expanded {
-                    DashboardShelfRail(items: Array(items.dropFirst(3)))
+            DashboardSectionHeader(
+                title: compact && items.count == 1 ? "Manage Continue" : "Continue", systemImage: "play.circle.fill", colorRole: .continueWatching,
+                onSelect: onOpen
+            )
+            .padding(.horizontal, PrismediaSpacing.large)
+            LazyVGrid(
+                columns: [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 320), spacing: PrismediaSpacing.medium)],
+                spacing: PrismediaSpacing.small
+            ) {
+                ForEach(items.dropFirst(compact ? 1 : 0).prefix(compact ? 2 : 4)) { item in
+                    ActivityRow(
+                        entry: ActivityEntry(item: item, event: nil), service: actions, onNavigate: onNavigate,
+                        onChanged: { onChanged(item.id) }
+                    )
                 }
             }
+            .padding(.horizontal, PrismediaSpacing.large)
         }
     }
 }
@@ -42,7 +47,8 @@ struct DashboardActivityView: View {
             DashboardActivityView(
                 items: [PrismediaPreviewData.book, PrismediaPreviewData.videos[0]],
                 service: DashboardActivityService(loader: DashboardPreviewDetailLoader()),
-                onNavigate: { _ in }
+                actions: ContinueService(loader: StatisticsPreviewLoader(), dependencies: .statisticsPreview),
+                compact: true, onOpen: {}, onChanged: { _ in }, onNavigate: { _ in }
             )
         }
     }

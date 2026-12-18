@@ -435,6 +435,23 @@ public struct PrismediaAPIClient: Sendable {
         )
     }
 
+    func fetchConsumptionHistory(_ query: ConsumptionHistoryQuery) async throws -> ConsumptionHistoryResponse {
+        try await send(
+            ConsumptionHistoryResponse.self,
+            path: "/api/consumption/history",
+            queryItems: query.queryItems + [nsfwVisibilityQueryItem]
+        )
+    }
+
+    func setContinueDismissed(_ dismissed: Bool, for id: UUID) async throws {
+        try await sendExpectingNoContent(
+            path: "/api/consumption/continue/\(id.uuidString.lowercased())",
+            method: "PUT",
+            queryItems: [nsfwVisibilityQueryItem],
+            body: ["dismissed": dismissed]
+        )
+    }
+
     private var nsfwVisibilityQueryItem: URLQueryItem {
         URLQueryItem(name: "hideNsfw", value: allowsNsfwContent ? "false" : "true")
     }

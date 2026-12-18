@@ -16,6 +16,7 @@ public final class PrismediaAppRouter {
     public private(set) var selectedTab: PrismediaTabSelection
     /// Keep the active media filter when a fold rebuilds the detail stack.
     var relatedMediaFilters: [UUID: EntityKind] = [:]
+    var activitySelection = ActivitySelection()
     public var searchText: String
     public var searchFilters: SearchHubFilterState
     public private(set) var rootNavigationRevision: Int
@@ -110,6 +111,13 @@ public final class PrismediaAppRouter {
         } else {
             select(mode: mode, destination: destination)
         }
+    }
+
+    func openActivity(_ section: ActivitySection) {
+        guard let destination = ModeCatalog.overview.destinations.first(where: { $0.content == .playbackStatistics }) else { return }
+        resetPath(for: destination.id)
+        activitySelection = ActivitySelection(section: section)
+        select(mode: ModeCatalog.overview, destination: destination)
     }
 
     /// A shelf opens its own results, even when Browse still has a detail on the stack.
@@ -276,6 +284,7 @@ public final class PrismediaAppRouter {
         searchFilters = SearchHubFilterState()
         rootNavigationRevision = 0
         navigationPaths.removeAll()
+        activitySelection = ActivitySelection()
         relatedMediaFilters.removeAll()
         pagePaths.removeAll()
         wholeDisplayDepths.removeAll()

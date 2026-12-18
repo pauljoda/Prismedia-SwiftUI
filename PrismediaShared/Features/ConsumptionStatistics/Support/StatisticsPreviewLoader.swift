@@ -85,3 +85,19 @@ import SwiftUI
     }
 
 #endif
+
+#if DEBUG
+    extension StatisticsPreviewLoader: PersonalActivityLoading {
+        func history(_ query: ConsumptionHistoryQuery) async throws -> ConsumptionHistoryResponse {
+            let response = try await loadStatistics(.init(from: .distantPast, to: .now))
+            return ConsumptionHistoryResponse(items: response.recentEvents, hasMore: false)
+        }
+
+        func unfinished(_ query: EntityListQuery, search: String, limit: Int) async throws -> EntityListResponse {
+            EntityListResponse(items: [PrismediaPreviewData.book])
+        }
+
+        func setDismissed(_ dismissed: Bool, id: UUID) async throws {}
+        func completePlayback(id: UUID) async throws {}
+    }
+#endif

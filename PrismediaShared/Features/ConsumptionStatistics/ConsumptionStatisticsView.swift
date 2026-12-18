@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConsumptionStatisticsView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Binding private var selection: ActivitySelection
     @Binding private var navigationPath: [EntityLink]
     @State private var snapshot = ConsumptionStatisticsSnapshot()
     @State private var timeframe = StatisticsTimeframe.year
@@ -9,62 +10,87 @@ struct ConsumptionStatisticsView: View {
     @State private var kindFilter: EntityKind?
     @State private var loadedFilterKey: String?
 
+    private let loader: any PersonalActivityLoading
     private let service: ConsumptionStatisticsService
     private let detailDependencies: EntityDetailDependencies
-    private let now: Date
+    private let referenceDate: Date?
+    private var now: Date { referenceDate ?? Date() }
 
     init(
-        loader: any ConsumptionStatisticsLoading,
+        loader: any PersonalActivityLoading,
+        selection: Binding<ActivitySelection> = .constant(ActivitySelection()),
         detailDependencies: EntityDetailDependencies,
         navigationPath: Binding<[EntityLink]> = .constant([]),
-        now: Date = Date()
+        now: Date? = nil
     ) {
+        self.loader = loader
+        _selection = selection
         _navigationPath = navigationPath
         service = ConsumptionStatisticsService(loader: loader)
         self.detailDependencies = detailDependencies
-        self.now = now
+        referenceDate = now
     }
 
     var body: some View {
         NavigationStack(path: $navigationPath) {
-            Group {
-                if snapshot.state == .idle || snapshot.state == .loading {
-                    PrismediaLoadingView("Loading consumption history…")
-                } else if usesListPane, snapshot.state == .content, let response = snapshot.response {
-                    PrismediaWidePanes {
-                        statisticsColumn {
-                            filters
-                            summary
-                            activityCharts(response)
-                        }
-                    } secondary: {
-                        statisticsColumn {
-                            entityLists(response)
-                        }
-                    } combined: {
-                        singleColumn
-                    }
+            VStack(spacing: 0) {
+                Picker("Your Activity", selection: Binding(
+                    get: { selection.section },
+                    set: { selection = ActivitySelection(section: $0) }
+                )) {
+                    ForEach(ActivitySection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, PrismediaSpacing.large)
+                .padding(.vertical, PrismediaSpacing.small)
+                if selection.section != .stats {
+                    ActivityFeed(
+                        selection: $selection,
+                        service: ContinueService(loader: loader, dependencies: detailDependencies),
+                        onNavigate: { navigationPath.append($0) }
+                    )
+                    .id(selection.section)
                 } else {
-                    singleColumn
+                    statistics
+                        .refreshable {
+                            await PrismediaRefreshAction.perform { _ = await reload(preservingContent: true) }
+                        }
+                        .task(id: filterKey) {
+                            if await reload(preservingContent: loadedFilterKey == filterKey) {
+                                loadedFilterKey = filterKey
+                            }
+                        }
                 }
             }
             .prismediaScreenBackground()
             .navigationTitle("Your Activity")
-            .refreshable {
-                await PrismediaRefreshAction.perform {
-                    _ = await reload(preservingContent: true)
-                }
-            }
+            .prismediaInlineNavigationTitle()
             .prismediaEntityDestinations(dependencies: detailDependencies)
         }
-        .task(id: filterKey) {
-            guard loadedFilterKey != filterKey else { return }
-            let preservesContent = loadedFilterKey == nil
-            if await reload(preservingContent: preservesContent) {
-                loadedFilterKey = filterKey
-            }
-        }
         .accessibilityIdentifier("shell.stats")
+    }
+
+    @ViewBuilder
+    private var statistics: some View {
+        if snapshot.state == .idle || snapshot.state == .loading {
+            PrismediaLoadingView("Loading consumption history…")
+        } else if usesListPane, snapshot.state == .content, let response = snapshot.response {
+            PrismediaWidePanes {
+                statisticsColumn {
+                    filters
+                    summary
+                    activityCharts(response)
+                }
+            } secondary: {
+                statisticsColumn {
+                    entityLists(response)
+                }
+            } combined: {
+                singleColumn
+            }
+        } else {
+            singleColumn
+        }
     }
 
     private var singleColumn: some View {
@@ -96,15 +122,21 @@ struct ConsumptionStatisticsView: View {
 
     @ViewBuilder
     private func activityCharts(_ response: ConsumptionStatisticsResponse) -> some View {
-        dailyActivity(response.dailyEvents)
-        kindBreakdown(response.kindBreakdown)
-        consumptionRhythm(response.rhythm)
+        ActivityChart(buckets: response.dailyEvents, now: now) { day in
+            selection = ActivitySelection(section: .history, media: kindFilter, event: eventFilter, day: day)
+        }
+        if !response.kindBreakdown.isEmpty { kindBreakdown(response.kindBreakdown) }
+        if !response.rhythm.isEmpty { consumptionRhythm(response.rhythm) }
     }
 
     @ViewBuilder
     private func entityLists(_ response: ConsumptionStatisticsResponse) -> some View {
-        entityList(title: "Top Entities", entities: response.topEntities)
-        recentEvents(response.recentEvents)
+        if !response.topEntities.isEmpty {
+            entityList(title: "Top Titles", entities: response.topEntities)
+        }
+        if !response.recentEvents.isEmpty {
+            recentEvents(response.recentEvents)
+        }
     }
 
     private var filters: some View {
@@ -116,44 +148,29 @@ struct ConsumptionStatisticsView: View {
 
             HStack {
                 Picker("Events", selection: $eventFilter) {
-                    ForEach(StatisticsEventFilter.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(StatisticsEventFilter.allCases) { Text($0 == .all ? "All Events" : $0.rawValue).tag($0) }
                 }
                 .pickerStyle(.menu)
+                .buttonStyle(.glass)
 
                 Spacer()
 
                 Picker("Media", selection: $kindFilter) {
                     Text("All Media").tag(EntityKind?.none)
-                    ForEach(statisticKinds, id: \.rawValue) { kind in
+                    ForEach(ActivitySelection.kinds, id: \.rawValue) { kind in
                         Text(SearchHubCatalog.sectionTitle(for: kind)).tag(Optional(kind))
                     }
                 }
                 .pickerStyle(.menu)
+                .buttonStyle(.glass)
             }
         }
     }
 
     @ViewBuilder
     private var summary: some View {
-        let response = snapshot.response
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 140), spacing: PrismediaSpacing.medium)],
-            spacing: PrismediaSpacing.medium
-        ) {
-            metric("Opened", value: response?.accessedCount, systemImage: "play.rectangle.on.rectangle")
-            metric("Completed", value: response?.completedCount, systemImage: "checkmark.circle.fill")
-            durationMetric("Time Spent", seconds: response?.activeSeconds, systemImage: "timer")
-            if let viewingSeconds = response?.viewingSeconds, viewingSeconds > 0 {
-                durationMetric("Viewing", seconds: viewingSeconds, systemImage: "tv.fill")
-            }
-            if let readingSeconds = response?.readingSeconds, readingSeconds > 0 {
-                durationMetric("Reading", seconds: readingSeconds, systemImage: "book.fill")
-            }
-            if let listeningSeconds = response?.listeningSeconds, listeningSeconds > 0 {
-                durationMetric("Listening", seconds: listeningSeconds, systemImage: "headphones")
-            }
-            metric("Skips", value: response?.skippedCount, systemImage: "forward.end.fill")
-            metric("Items", value: response?.distinctEntityCount, systemImage: "trophy.fill")
+        if let response = snapshot.response, snapshot.state == .content {
+            ActivitySummary(response: response, showsTime: eventFilter == .all)
         }
     }
 
@@ -187,80 +204,6 @@ struct ConsumptionStatisticsView: View {
         }
     }
 
-    private func metric(_ title: String, value: Int?, systemImage: String) -> some View {
-        VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-            Label(title, systemImage: systemImage)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(value.map(String.init) ?? "—")
-                .font(.title.bold().monospacedDigit())
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(PrismediaSpacing.large)
-        .background(
-            PrismediaColor.elevatedContentBackground, in: RoundedRectangle(cornerRadius: PrismediaRadius.control))
-    }
-
-    private func durationMetric(
-        _ title: String,
-        seconds: Double?,
-        systemImage: String
-    ) -> some View {
-        VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-            Label(title, systemImage: systemImage)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(seconds.map { DurationPresentation.activity($0) } ?? "—")
-                .font(.title.bold().monospacedDigit())
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(PrismediaSpacing.large)
-        .background(
-            PrismediaColor.elevatedContentBackground,
-            in: RoundedRectangle(cornerRadius: PrismediaRadius.control)
-        )
-    }
-
-    private func dailyActivity(_ buckets: [ConsumptionStatisticsBucket]) -> some View {
-        VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-            Text("Daily Activity").font(.title3.bold())
-            ForEach(buckets.reversed().prefix(15)) { bucket in
-                VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
-                    HStack {
-                        Text(CalendarDayPresentation.label(for: bucket.date, relativeTo: now))
-                            .font(.subheadline.weight(.medium))
-                        Spacer()
-                        Text("\(bucket.totalCount)").font(.headline.monospacedDigit())
-                    }
-                    GeometryReader { geometry in
-                        HStack(spacing: 0) {
-                            Rectangle()
-                                .fill(PrismediaColor.accent)
-                                .frame(width: share(bucket.accessedCount, in: bucket, width: geometry.size.width))
-                            Rectangle()
-                                .fill(PrismediaColor.success)
-                                .frame(width: share(bucket.completedCount, in: bucket, width: geometry.size.width))
-                            Rectangle()
-                                .fill(PrismediaColor.warning.opacity(0.8))
-                                .frame(width: share(bucket.skippedCount, in: bucket, width: geometry.size.width))
-                        }
-                    }
-                    .frame(height: 6)
-                    .clipShape(Capsule())
-                    Text(
-                        "\(bucket.accessedCount) opened · \(bucket.completedCount) completed · \(bucket.skippedCount) skips · \(DurationPresentation.activity(bucket.activeSeconds)) spent"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                .padding(PrismediaSpacing.medium)
-                .background(
-                    PrismediaColor.elevatedContentBackground,
-                    in: RoundedRectangle(cornerRadius: PrismediaRadius.control))
-            }
-        }
-    }
-
     private func entityList(
         title: String,
         entities: [ConsumptionStatisticsEntity]
@@ -274,7 +217,9 @@ struct ConsumptionStatisticsView: View {
                             item: item,
                             leading: "\(index + 1)",
                             trailing:
-                                "\(entity.accessedCount) opened · \(DurationPresentation.activity(entity.activeSeconds)) spent"
+                                entity.activeSeconds > 0
+                                ? "\(entity.accessedCount) opened · \(DurationPresentation.activity(entity.activeSeconds)) spent"
+                                : "\(entity.accessedCount) opened · \(entity.completedCount) completed · \(entity.skippedCount) skips"
                         )
                     }
                     .buttonStyle(.plain)
@@ -285,8 +230,13 @@ struct ConsumptionStatisticsView: View {
 
     private func recentEvents(_ events: [ConsumptionStatisticsEvent]) -> some View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-            Text("Recent Events").font(.title3.bold()).padding(.bottom, PrismediaSpacing.extraSmall)
-            ForEach(events) { event in
+            Button {
+                selection = ActivitySelection(section: .history, media: kindFilter, event: eventFilter)
+            } label: {
+                Label("History", systemImage: "clock.arrow.circlepath").font(.title3.bold())
+            }
+            .buttonStyle(.plain)
+            ForEach(events.prefix(5)) { event in
                 if let item = snapshot.thumbnailsByID[event.entityID] {
                     NavigationLink(value: EntityLink(thumbnail: item)) {
                         statisticRow(
@@ -311,10 +261,10 @@ struct ConsumptionStatisticsView: View {
                 .font(.caption.bold().monospacedDigit())
                 .foregroundStyle(PrismediaColor.accent)
                 .frame(minWidth: 34)
-            EntityThumbnailCardView(item: item, layout: .compact, preferredWidth: 52)
+            DashboardActivityArtwork(item: item, height: 64).frame(width: 56)
             VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-                Text(item.title).lineLimit(1)
-                Text(trailing).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.title).font(.headline)
+                Text(trailing).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.tertiary)
@@ -330,13 +280,15 @@ struct ConsumptionStatisticsView: View {
             ForEach(slices) { slice in
                 HStack(spacing: PrismediaSpacing.medium) {
                     Image(systemName: SearchHubKindCatalog.systemImage(for: slice.kind))
-                        .foregroundStyle(PrismediaColor.accent)
+                        .foregroundStyle(PrismediaColor.entityAccent(for: slice.kind))
                         .frame(width: 24)
                     VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                         Text(SearchHubCatalog.sectionTitle(for: slice.kind))
                             .font(.headline)
                         Text(
-                            "\(slice.accessedCount) opened · \(slice.completedCount) completed · \(DurationPresentation.activity(slice.activeSeconds)) spent"
+                            slice.activeSeconds > 0
+                            ? "\(slice.accessedCount) opened · \(slice.completedCount) completed · \(DurationPresentation.activity(slice.activeSeconds)) spent"
+                            : "\(slice.accessedCount) opened · \(slice.completedCount) completed · \(slice.skippedCount) skips"
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -354,7 +306,7 @@ struct ConsumptionStatisticsView: View {
             return lhs.totalEvents > rhs.totalEvents
         }.prefix(8)
         return VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-            Text("Consumption Rhythm").font(.title3.bold()).padding(.bottom, PrismediaSpacing.extraSmall)
+            Text("Busiest Hours").font(.title3.bold()).padding(.bottom, PrismediaSpacing.extraSmall)
             ForEach(Array(busiest)) { cell in
                 HStack {
                     Text("\(weekdayName(cell.dayOfWeek)) · \(hourLabel(cell.hour))")
@@ -379,8 +331,8 @@ struct ConsumptionStatisticsView: View {
 
     private func weekdayName(_ day: Int) -> String {
         let symbols = Calendar(identifier: .gregorian).shortWeekdaySymbols
-        guard day >= 1, day <= symbols.count else { return "Day \(day)" }
-        return symbols[day - 1]
+        guard symbols.indices.contains(day) else { return "Day \(day)" }
+        return symbols[day]
     }
 
     private func hourLabel(_ hour: Int) -> String {
@@ -392,15 +344,6 @@ struct ConsumptionStatisticsView: View {
             of: now
         ) ?? now
         return date.formatted(date: .omitted, time: .shortened)
-    }
-
-    private func share(
-        _ value: Int,
-        in bucket: ConsumptionStatisticsBucket,
-        width: CGFloat
-    ) -> CGFloat {
-        guard bucket.totalCount > 0 else { return 0 }
-        return width * CGFloat(value) / CGFloat(bucket.totalCount)
     }
 
     private var filterKey: String {
@@ -431,26 +374,17 @@ struct ConsumptionStatisticsView: View {
         return true
     }
 
-    private let statisticKinds: [EntityKind] = [
-        .video, .movie, .videoSeries, .audioTrack, .audioLibrary, .book, .gallery, .image,
-    ]
 }
 
 #if DEBUG
 
     #Preview("Consumption Stats") {
-        let detailLoader = StatisticsPreviewDetailLoader()
+        @Previewable @State var selection = ActivitySelection()
         PreviewShell(signedIn: true) {
             ConsumptionStatisticsView(
                 loader: StatisticsPreviewLoader(),
-                detailDependencies: EntityDetailDependencies(
-                    detailLoader: detailLoader,
-                    mutator: nil,
-                    collectionItemsLoader: nil,
-                    readerService: nil,
-                    videoPlaybackService: nil,
-                    onEntityMutated: {}
-                ),
+                selection: $selection,
+                detailDependencies: .statisticsPreview,
                 now: Date(timeIntervalSince1970: 1_752_201_600)
             )
         }

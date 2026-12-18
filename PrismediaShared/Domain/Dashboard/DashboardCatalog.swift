@@ -5,12 +5,12 @@ public enum DashboardCatalog {
     public static let continueQuery = EntityListQuery(
         sort: PrismediaContractCodes.EntityListSort.lastActive,
         sortDescending: true,
-        status: "in-progress"
+        status: PrismediaContractCodes.EntityListStatus.inProgress
     )
     public static let recentQuery = EntityListQuery(
         sort: PrismediaContractCodes.EntityListSort.lastActive,
         sortDescending: true,
-        status: "watched"
+        status: PrismediaContractCodes.EntityListStatus.watched
     )
 
     public static let sections: [DashboardSectionDefinition] = [

@@ -4,6 +4,8 @@ import SwiftUI
 struct DashboardActivityHero: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let activity: DashboardActivity
+    var service: ContinueService?
+    var onChanged: () -> Void = {}
     let onNavigate: (EntityLink) -> Void
 
     var body: some View {
@@ -102,7 +104,11 @@ struct DashboardActivityHero: View {
             .controlSize(.large)
             .accessibilityIdentifier("dashboard.hero.play")
 
-            if activity.intent != .detail {
+            if let service {
+                ContinueMenu(item: activity.item, dismissed: false, service: service, onChanged: onChanged) {
+                    onNavigate(activity.detailLink)
+                }
+            } else if activity.intent != .detail {
                 Menu {
                     Button("Show Details", systemImage: "info.circle") { onNavigate(activity.detailLink) }
                 } label: {

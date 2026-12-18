@@ -15,6 +15,8 @@ public struct EntityListQuery: Hashable, Sendable {
     public var ratingMax: Int?
     public var unrated: Bool?
     public var status: String?
+    /// Only for the in-progress shelf. Ordinary library filters always include dismissed titles.
+    var dismissed = false
     public var bookType: String?
     public var bookFormat: String?
     public var nsfw: Bool?
@@ -124,6 +126,7 @@ public struct EntityListQuery: Hashable, Sendable {
         if let ratingMin { items.append(URLQueryItem(name: "ratingMin", value: String(ratingMin))) }
         if let ratingMax { items.append(URLQueryItem(name: "ratingMax", value: String(ratingMax))) }
         if let unrated { items.append(URLQueryItem(name: "unrated", value: String(unrated))) }
+        if dismissed { items.append(URLQueryItem(name: "dismissed", value: "true")) }
         if let status { items.append(URLQueryItem(name: "status", value: status)) }
         if let bookType {
             items.append(URLQueryItem(name: "bookType", value: bookType))

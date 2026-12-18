@@ -8,3 +8,14 @@ import SwiftUI
     }
 
 #endif
+
+#if DEBUG
+    extension EntityDetailDependencies {
+        static var statisticsPreview: Self {
+            Self(
+                detailLoader: StatisticsPreviewDetailLoader(), mutator: nil,
+                collectionItemsLoader: nil, readerService: nil, videoPlaybackService: nil, onEntityMutated: {}
+            )
+        }
+    }
+#endif

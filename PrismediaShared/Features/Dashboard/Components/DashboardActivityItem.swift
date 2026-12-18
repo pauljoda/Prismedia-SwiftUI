@@ -4,6 +4,8 @@ struct DashboardActivityItem: View {
     let item: EntityThumbnail
     let featured: Bool
     let service: DashboardActivityService
+    var actions: ContinueService?
+    var onChanged: () -> Void = {}
     let onNavigate: (EntityLink) -> Void
     @State private var enriched: DashboardActivity?
 
@@ -11,7 +13,7 @@ struct DashboardActivityItem: View {
         let activity = enriched.flatMap { $0.item == item ? $0 : nil } ?? DashboardActivity(item: item)
         Group {
             if featured {
-                DashboardActivityHero(activity: activity, onNavigate: onNavigate)
+                DashboardActivityHero(activity: activity, service: actions, onChanged: onChanged, onNavigate: onNavigate)
             } else {
                 DashboardActivityRow(activity: activity, onNavigate: onNavigate)
             }

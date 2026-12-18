@@ -17,3 +17,21 @@ public struct PrismediaConsumptionStatisticsLoader: ConsumptionStatisticsLoading
         try await client.fetchEntityThumbnails(ids: ids)
     }
 }
+
+extension PrismediaConsumptionStatisticsLoader: PersonalActivityLoading {
+    func history(_ query: ConsumptionHistoryQuery) async throws -> ConsumptionHistoryResponse {
+        try await client.fetchConsumptionHistory(query)
+    }
+
+    func unfinished(_ query: EntityListQuery, search: String, limit: Int) async throws -> EntityListResponse {
+        try await client.listEntityShelf(query, limit: limit, search: search)
+    }
+
+    func setDismissed(_ dismissed: Bool, id: UUID) async throws {
+        try await client.setContinueDismissed(dismissed, for: id)
+    }
+
+    func completePlayback(id: UUID) async throws {
+        try await client.updateEntityConsumption(id: id, positionSeconds: nil, completed: true)
+    }
+}

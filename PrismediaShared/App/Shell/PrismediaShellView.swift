@@ -272,6 +272,14 @@ public struct PrismediaShellView: View {
             DashboardView(
                 loader: PrismediaDashboardLoader(client: client),
                 pinService: SearchPinService(client: client),
+                continueService: ContinueService(
+                    loader: PrismediaConsumptionStatisticsLoader(client: client),
+                    dependencies: detailDependencies
+                ),
+                onOpenActivity: { section in
+                    videoPlaybackSession.inlinePlaybackWillNavigate()
+                    router.openActivity(section)
+                },
                 onOpenSearch: { query, filters in
                     videoPlaybackSession.inlinePlaybackWillNavigate()
                     router.openSearch(query: query, filters: filters)
@@ -320,12 +328,14 @@ public struct PrismediaShellView: View {
         case .playbackStatistics:
             ConsumptionStatisticsView(
                 loader: PrismediaConsumptionStatisticsLoader(client: client),
+                selection: Binding(get: { router.activitySelection }, set: { router.activitySelection = $0 }),
                 detailDependencies: detailDependencies,
                 navigationPath: pathBinding(
                     for: destination.id,
                     videoPlaybackSession: videoPlaybackSession
                 )
             )
+            .id(environment.allowsNsfwContent)
 
         case .administration(let administration):
             AdministrativeDestinationView(
