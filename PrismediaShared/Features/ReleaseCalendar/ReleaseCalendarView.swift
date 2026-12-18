@@ -1,219 +1,189 @@
 import SwiftUI
 
 #if os(iOS) || os(macOS)
-    public struct ReleaseCalendarView: View {
+    struct ReleaseCalendarView: View {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-        @State private var displayedMonth: Date
+        let loader: any ReleaseCalendarLoading
+        let navigationPath: Binding<[EntityLink]>
+        @Binding var selection: ReleaseCalendarSelection
+        var acquisitionService: (any EntityAcquisitionServicing)?
+        var requestService: (any RequestActivityServicing)?
+
         @State private var monthNavigationDirection = 1
-        @State private var eventsByMonth: [String: [ReleaseCalendarEvent]] = [:]
-        @State private var pendingMonth: Date?
-        @State private var isLoading = true
+        @State private var cache: [DateInterval: [ReleaseCalendarEvent]] = [:]
+        @State private var loadID = UUID()
         @State private var errorMessage: String?
-        @State private var mediaFilter: EntityKind?
-        @State private var milestoneFilter: EntityDateType?
-        /// The day picked in the month grid; the day pane lists its releases.
-        @State private var selectedDay: Date?
-        @State private var monthGridHeight: CGFloat = 0
+        // Scope scrolling to the agenda. The date index uses the same day identifiers.
+        @State private var agendaJump = UUID()
+        @State private var requestID: UUID?
+        @State private var monitorStates: [UUID: EntityMonitorState] = [:]
+        @State private var isMonitoring = false
+        @State private var mutationError: String?
         #if os(iOS)
             @GestureState private var isMonthSwipeActive = false
             @State private var eventActivationSuppressedUntil = Date.distantPast
         #endif
 
-        private let loader: any ReleaseCalendarLoading
-        private let resolveAssetURL: (String?) -> URL?
-        private let navigationPath: Binding<[EntityLink]>
-
-        public init(
-            loader: any ReleaseCalendarLoading,
-            navigationPath: Binding<[EntityLink]>,
-            initialDate: Date = .now,
-            resolveAssetURL: @escaping (String?) -> URL? = { $0.flatMap(URL.init(string:)) }
-        ) {
-            self.loader = loader
-            self.navigationPath = navigationPath
-            self.resolveAssetURL = resolveAssetURL
-            _displayedMonth = State(initialValue: initialDate)
-        }
-
-        public var body: some View {
-            ZStack {
-                if isLoading && events.isEmpty {
-                    PrismediaLoadingView("Loading release calendar…")
-                } else if let errorMessage, events.isEmpty {
-                    ContentUnavailableView {
-                        Label("Unable to Load Calendar", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(errorMessage)
-                    } actions: {
-                        PrismediaButton("Try Again", systemImage: "arrow.clockwise", variant: .prominent) {
-                            Task { await load(forceRefresh: true) }
-                        }
-                    }
-                } else if usesDayPane {
+        var body: some View {
+            let schedule = ReleaseCalendarSchedule(events, selection: selection)
+            Group {
+                if usesDayPane {
                     PrismediaArrangedPanes {
-                        VStack(spacing: 0) {
-                            monthHeader
-                            ScrollView {
-                                monthGrid
-                                    .padding(.horizontal, PrismediaSpacing.large)
-                                    .padding(.bottom, PrismediaSpacing.small)
-                            }
+                        ScrollView { controls(schedule) }
                             .scrollBounceBehavior(.basedOnSize)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                                monthGridHeight = $0
-                            }
-                            .id(displayedMonthKey)
-                            .transition(monthTransition)
-                        }
                     } secondary: {
-                        ReleaseCalendarDayPane(
-                            date: focusedDay,
-                            events: events(on: focusedDay),
-                            resolveAssetURL: resolveAssetURL,
-                            onOpen: open
-                        )
-                        .allowsHitTesting(calendarContentAllowsHitTesting)
+                        ScrollViewReader { proxy in
+                            ScrollView { agenda(schedule) }
+                                .id(interval)
+                                .onChange(of: agendaJump) {
+                                    withAnimation(monthNavigationAnimation) {
+                                        proxy.scrollTo(schedule.focusedDay, anchor: .top)
+                                    }
+                                }
+                        }
                     }
                 } else {
-                    VStack(spacing: 0) {
-                        monthHeader
-                        agendaList
-                            .id(displayedMonthKey)
-                            .transition(monthTransition)
+                    ScrollView {
+                        controls(schedule)
+                        agenda(schedule)
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             #if os(iOS)
                 .simultaneousGesture(monthSwipeGesture)
             #endif
             .navigationTitle("Release Calendar")
             .prismediaInlineNavigationTitle()
-            .toolbar { toolbarContent }
-            .prismediaScreenBackground()
-            .task(id: displayedMonthKey) { await load(forceRefresh: false) }
-            .task(id: pendingMonth) { await loadPendingMonth() }
-            .refreshable { await load(forceRefresh: true) }
-        }
-
-        private var monthHeader: some View {
-            ReleaseCalendarMonthHeader(
-                month: displayedMonth,
-                isDisabled: pendingMonth != nil,
-                onPrevious: { moveMonth(-1) },
-                onNext: { moveMonth(1) }
-            )
-        }
-
-        private var agendaList: some View {
-            List {
-                if agendaDays.isEmpty {
-                    ContentUnavailableView(
-                        "No Releases",
-                        systemImage: "calendar",
-                        description: Text("No monitored milestones match these filters.")
-                    )
-                    .accessibilityIdentifier("release-calendar.empty")
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                } else {
-                    ForEach(agendaDays, id: \.self) { date in
-                        Section(date.formatted(date: .complete, time: .omitted)) {
-                            ForEach(events(on: date)) { event in
-                                ReleaseCalendarEventRow(
-                                    event: event,
-                                    resolveAssetURL: resolveAssetURL,
-                                    onOpen: { open(event) }
-                                )
-                                .allowsHitTesting(calendarContentAllowsHitTesting)
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                            }
-                        }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    PrismediaToolbarActionButton("Today", systemImage: "calendar.badge.clock") {
+                        selection.anchor = .now
+                        selection.selectedDay = Calendar.current.startOfDay(for: .now)
                     }
                 }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-        }
-
-        private var monthGrid: some View {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
-                // Weekday initials repeat (two Ts and two Ss), so they're keyed by position.
-                ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
-                    Text(symbol)
-                        .font(.caption.bold())
-                        .foregroundStyle(PrismediaColor.textSecondary)
-                        .frame(height: Self.weekdayRowHeight)
-                }
-                ForEach(ReleaseCalendarDatePolicy.gridDays(containing: displayedMonth), id: \.self) { date in
-                    ReleaseCalendarMonthDayCell(
-                        date: date,
-                        displayedMonth: displayedMonth,
-                        events: events(on: date),
-                        isSelected: date == focusedDay,
-                        height: monthGridRowHeight,
-                        action: { select(date) }
-                    )
-                    .allowsHitTesting(calendarContentAllowsHitTesting)
+            .prismediaScreenBackground()
+            .task(id: interval) { await load() }
+            .refreshable { await load(refresh: true) }
+            .sheet(isPresented: Binding(
+                get: { requestID != nil },
+                set: { if !$0 { requestID = nil } }
+            ), onDismiss: { Task { await load(refresh: true) } }) {
+                if let requestService, let requestID {
+                    RequestActivityAcquisitionDetailView(acquisitionID: requestID, service: requestService)
+                        #if os(iOS)
+                        .presentationSizing(.page)
+                        #endif
                 }
             }
+            .alert("Unable to Monitor", isPresented: Binding(
+                get: { mutationError != nil },
+                set: { if !$0 { mutationError = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(mutationError ?? "")
+            }
         }
 
-        @ToolbarContentBuilder
-        private var toolbarContent: some ToolbarContent {
-            ToolbarItemGroup(placement: .primaryAction) {
-                ReleaseCalendarMediaFilterMenu(
-                    selection: $mediaFilter,
-                    options: availableKinds
+        private func controls(_ schedule: ReleaseCalendarSchedule) -> some View {
+            VStack(spacing: PrismediaSpacing.medium) {
+                ReleaseCalendarFilters(selection: $selection, events: events)
+                ReleaseCalendarMonthHeader(
+                    period: selection.period, anchor: selection.anchor, interval: interval,
+                    isDisabled: false, onMove: move
                 )
-                ReleaseCalendarMilestoneFilterMenu(
-                    selection: $milestoneFilter,
-                    options: availableMilestones
-                )
+                ReleaseCalendarNavigator(
+                    selection: selection, schedule: schedule, showsIndex: usesDayPane
+                ) { day in
+                    guard eventActivationAllowed else { return }
+                    selection.selectedDay = day
+                    if selection.period == .upcoming {
+                        agendaJump = UUID()
+                    }
+                }
+                .allowsHitTesting(calendarContentAllowsHitTesting)
+                .id(interval)
+                .transition(monthTransition)
             }
+            .padding(.horizontal, PrismediaSpacing.large)
+            .padding(.top, PrismediaSpacing.medium)
+            .padding(.bottom, usesDayPane ? PrismediaSpacing.large : 0)
         }
 
-        private var filteredEvents: [ReleaseCalendarEvent] {
-            events.filter { event in
-                (mediaFilter == nil || event.kind == mediaFilter)
-                    && (milestoneFilter == nil || event.dateType == milestoneFilter)
+        private func agenda(_ schedule: ReleaseCalendarSchedule) -> some View {
+            LazyVStack(alignment: .leading, spacing: PrismediaSpacing.large) {
+                if let errorMessage {
+                    ContentUnavailableView {
+                        Label("Unable to Load Calendar", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(errorMessage)
+                    } actions: {
+                        PrismediaButton("Try Again", systemImage: "arrow.clockwise") {
+                            Task { await load(refresh: true) }
+                        }
+                    }
+                }
+                if cache[interval] != nil {
+                    if schedule.days.isEmpty && schedule.undated.isEmpty && schedule.byDay[schedule.focusedDay] == nil {
+                        emptyState
+                    } else {
+                        let upcoming = selection.period == .upcoming
+                        let days = upcoming ? schedule.days : [schedule.focusedDay]
+                        ForEach(days, id: \.self) { day in
+                            section(day.formatted(date: .complete, time: .omitted), events: schedule.byDay[day] ?? [])
+                                .id(day)
+                        }
+                        ForEach(schedule.undated.keys.sorted(), id: \.self) { value in
+                            let events = schedule.undated[value] ?? []
+                            section(estimateTitle(events), events: events)
+                        }
+                    }
+                } else if errorMessage == nil {
+                    PrismediaLoadingView("Loading releases…")
+                }
             }
+            .allowsHitTesting(calendarContentAllowsHitTesting)
+            .padding(PrismediaSpacing.large)
         }
 
-        private var events: [ReleaseCalendarEvent] {
-            eventsByMonth[displayedMonthKey] ?? []
-        }
-
-        private var displayedMonthKey: String {
-            ReleaseCalendarDatePolicy.monthCacheKey(for: displayedMonth)
-        }
-
-        private var agendaDays: [Date] {
-            ReleaseCalendarPresentationPolicy.groupedByDay(filteredEvents).keys
-                .filter { $0 != .distantPast }
-                .sorted()
-        }
-
-        private var availableMilestones: [EntityDateType] {
-            Array(Set(events.map(\.dateType))).sorted { $0.milestoneOrder < $1.milestoneOrder }
-        }
-
-        private var availableKinds: [EntityKind] {
-            Array(Set(events.map(\.kind))).sorted {
-                $0.displayLabel.localizedStandardCompare($1.displayLabel) == .orderedAscending
+        private var emptyState: some View {
+            ContentUnavailableView {
+                Label(selection.isFiltered ? "No Matching Releases" : "No Releases", systemImage: "calendar")
+            } description: {
+                Text(selection.isFiltered ? "Try another title or remove the filters." : "No requested or monitored titles have dates in this period.")
+            } actions: {
+                if selection.isFiltered {
+                    PrismediaButton("Clear Filters", systemImage: "xmark") { selection.clearFilters() }
+                }
             }
+            .accessibilityIdentifier("release-calendar.empty")
         }
 
-        private var weekdaySymbols: [String] {
-            let symbols = Calendar.current.veryShortStandaloneWeekdaySymbols
-            let offset = max(0, Calendar.current.firstWeekday - 1)
-            return Array(symbols[offset...] + symbols[..<offset])
+        private func section(_ title: String, events: [ReleaseCalendarEvent]) -> some View {
+            var requestAction: ((UUID) -> Void)?
+            if requestService != nil { requestAction = { id in showRequest(id) } }
+            var monitorAction: ((EntityMonitorState) -> Void)?
+            if !isMonitoring { monitorAction = { state in monitor(state) } }
+            return ReleaseCalendarDayPane(
+                title: title, events: events, onOpen: { event in open(event) },
+                onRequest: requestAction, monitorStates: monitorStates, onMonitor: monitorAction
+            )
         }
 
-        /// Regular width lists the selected day's releases beside a compact month
-        /// grid; compact width lists the month's releases by day.
+        private func estimateTitle(_ events: [ReleaseCalendarEvent]) -> String {
+            guard let event = events.first,
+                let date = ReleaseCalendarDatePolicy.date(from: event.date)
+            else { return "Date to be announced" }
+            if event.precision == .year { return "\(date.formatted(.dateTime.year())) · Date to be announced" }
+            return "\(date.formatted(.dateTime.month(.wide).year())) · Day to be announced"
+        }
+
+        private var events: [ReleaseCalendarEvent] { cache[interval] ?? [] }
+        private var interval: DateInterval { selection.period.interval(containing: selection.anchor) }
+
         private var usesDayPane: Bool {
             #if os(macOS)
                 true
@@ -222,45 +192,34 @@ import SwiftUI
             #endif
         }
 
-        private static let weekdayRowHeight: CGFloat = 22
-
-        /// The grid's six weeks share the pane's height, between a compact row and
-        /// a comfortable one, so a whole month shows in half of a folded iPhone Duo;
-        /// a pane shorter than that scrolls.
-        private var monthGridRowHeight: CGFloat {
-            let available = (monthGridHeight - Self.weekdayRowHeight - PrismediaSpacing.small) / 6
-            return min(52, max(32, available.rounded(.down)))
-        }
-
-        private var focusedDay: Date {
-            ReleaseCalendarDatePolicy.focusedDay(
-                selected: selectedDay,
-                in: displayedMonth,
-                today: .now,
-                releaseDays: agendaDays
-            )
-        }
-
-        private func events(on date: Date) -> [ReleaseCalendarEvent] {
-            ReleaseCalendarPresentationPolicy.groupedByDay(filteredEvents)[Calendar.current.startOfDay(for: date)] ?? []
-        }
-
-        private func moveMonth(_ value: Int) {
-            guard pendingMonth == nil,
-                let monthStart = Calendar.current.dateInterval(of: .month, for: displayedMonth)?.start,
-                let date = Calendar.current.date(byAdding: .month, value: value, to: monthStart)
-            else { return }
-            monthNavigationDirection = value
-            if eventsByMonth[ReleaseCalendarDatePolicy.monthCacheKey(for: date)] != nil {
-                transition(to: date)
-            } else {
-                pendingMonth = date
+        private func move(_ offset: Int) {
+            monthNavigationDirection = offset
+            withAnimation(monthNavigationAnimation) {
+                selection.anchor = selection.period.shifted(selection.anchor, by: offset)
+                selection.selectedDay = nil
             }
         }
 
-        private func transition(to date: Date) {
-            withAnimation(monthNavigationAnimation) {
-                displayedMonth = date
+        private func showRequest(_ id: UUID) {
+            guard eventActivationAllowed else { return }
+            requestID = id
+        }
+
+        private func monitor(_ state: EntityMonitorState) {
+            guard let acquisitionService, !isMonitoring, eventActivationAllowed else { return }
+            isMonitoring = true
+            Task {
+                defer { isMonitoring = false }
+                do {
+                    if let monitor = state.monitor {
+                        try await acquisitionService.resumeMonitor(id: monitor.id)
+                    } else {
+                        try await acquisitionService.startMonitor(entityID: state.entityID)
+                    }
+                    await load(refresh: true)
+                } catch {
+                    mutationError = error.localizedDescription
+                }
             }
         }
 
@@ -285,11 +244,6 @@ import SwiftUI
             #else
                 true
             #endif
-        }
-
-        private func select(_ date: Date) {
-            guard eventActivationAllowed else { return }
-            selectedDay = date
         }
 
         private var monthNavigationAnimation: Animation {
@@ -332,7 +286,7 @@ import SwiftUI
                 if abs(horizontalDistance) >= 60,
                     abs(horizontalDistance) > abs(verticalDistance) * 1.2
                 {
-                    moveMonth(horizontalDistance < 0 ? 1 : -1)
+                    move(horizontalDistance < 0 ? 1 : -1)
                 }
             }
 
@@ -344,120 +298,61 @@ import SwiftUI
             }
         #endif
 
-        private func load(forceRefresh: Bool) async {
-            let targetMonth = displayedMonth
-            let targetKey = ReleaseCalendarDatePolicy.monthCacheKey(for: targetMonth)
-            let cachedKeys = Set(eventsByMonth.keys)
-            let requests: [(key: String, interval: DateInterval)] =
-                ReleaseCalendarDatePolicy.preloadMonths(around: targetMonth).compactMap { month in
-                    let key = ReleaseCalendarDatePolicy.monthCacheKey(for: month)
-                    guard (forceRefresh && key == targetKey) || !cachedKeys.contains(key),
-                        let interval = ReleaseCalendarDatePolicy.gridInterval(containing: month)
-                    else { return nil }
-                    return (key: key, interval: interval)
-                }
-
-            guard !requests.isEmpty else {
-                isLoading = false
-                errorMessage = nil
-                return
-            }
-
-            if eventsByMonth[targetKey] == nil {
-                isLoading = true
-            }
-            defer {
-                if displayedMonthKey == targetKey {
-                    isLoading = false
+        /// Fetch the visible window first. Adjacent windows make swipes immediate
+        /// and are discarded when they leave this three-period neighborhood.
+        private func load(refresh: Bool = false) async {
+            let revision = UUID()
+            loadID = revision
+            let target = interval
+            let period = selection.period
+            let neighbors = [-1, 1].map { period.interval(containing: period.shifted(selection.anchor, by: $0)) }
+            errorMessage = nil
+            monitorStates = [:]
+            if refresh { cache = cache.filter { $0.key == target } }
+            if refresh || cache[target] == nil {
+                do {
+                    let response = try await loader.releases(from: target.start, through: target.end)
+                    guard !Task.isCancelled, loadID == revision, target == interval else { return }
+                    cache[target] = response
+                } catch {
+                    guard !Task.isCancelled, loadID == revision, target == interval else { return }
+                    errorMessage = error.localizedDescription
+                    return
                 }
             }
+            cache = cache.filter { $0.key == target || neighbors.contains($0.key) }
 
+            let ids = events.filter { $0.monitorID == nil && $0.hasSourceMedia != true && $0.awaitingSearch }.map(\.entityID)
+            if !ids.isEmpty, let acquisitionService,
+                let states = try? await acquisitionService.loadStates(entityIDs: ids) {
+                guard !Task.isCancelled, loadID == revision, target == interval else { return }
+                for state in states { monitorStates[state.entityID] = state }
+            }
             let loader = loader
-            var targetErrorMessage: String?
-            var loadedEventsByKey: [String: [ReleaseCalendarEvent]] = [:]
-            await withTaskGroup(
-                of: (key: String, events: [ReleaseCalendarEvent]?, errorMessage: String?).self
-            ) { group in
-                for request in requests {
+            await withTaskGroup(of: (DateInterval, [ReleaseCalendarEvent]?).self) { group in
+                for range in neighbors where cache[range] == nil {
                     group.addTask {
-                        do {
-                            let events = try await loader.releases(
-                                from: request.interval.start,
-                                through: request.interval.end
-                            )
-                            return (request.key, events, nil)
-                        } catch is CancellationError {
-                            return (request.key, nil, nil)
-                        } catch {
-                            return (request.key, nil, error.localizedDescription)
-                        }
+                        (range, try? await loader.releases(from: range.start, through: range.end))
                     }
                 }
-
-                for await result in group {
-                    guard !Task.isCancelled else { return }
-                    if let events = result.events {
-                        loadedEventsByKey[result.key] = events
-                    } else if result.key == targetKey {
-                        targetErrorMessage = result.errorMessage
-                    }
+                for await (range, events) in group {
+                    guard !Task.isCancelled, loadID == revision, target == interval else { return }
+                    cache[range] = events
                 }
             }
-
-            guard !Task.isCancelled else { return }
-            for (key, events) in loadedEventsByKey {
-                eventsByMonth[key] = events
-            }
-            if let targetErrorMessage {
-                errorMessage = targetErrorMessage
-            } else if eventsByMonth[targetKey] != nil {
-                errorMessage = nil
-            }
-            pruneEventCache(around: targetMonth)
-        }
-
-        private func loadPendingMonth() async {
-            guard let pendingMonth,
-                let interval = ReleaseCalendarDatePolicy.gridInterval(containing: pendingMonth)
-            else { return }
-            let key = ReleaseCalendarDatePolicy.monthCacheKey(for: pendingMonth)
-            do {
-                let events = try await loader.releases(from: interval.start, through: interval.end)
-                guard !Task.isCancelled, self.pendingMonth == pendingMonth else { return }
-                eventsByMonth[key] = events
-                errorMessage = nil
-                transition(to: pendingMonth)
-                self.pendingMonth = nil
-                pruneEventCache(around: pendingMonth)
-            } catch is CancellationError {
-                return
-            } catch {
-                guard self.pendingMonth == pendingMonth else { return }
-                errorMessage = error.localizedDescription
-                self.pendingMonth = nil
-            }
-        }
-
-        private func pruneEventCache(around month: Date) {
-            let retainedKeys = Set(
-                (-2...2).compactMap { offset in
-                    Calendar.current.date(byAdding: .month, value: offset, to: month)
-                }.map { ReleaseCalendarDatePolicy.monthCacheKey(for: $0) }
-            )
-            eventsByMonth = eventsByMonth.filter { retainedKeys.contains($0.key) }
         }
     }
 #endif
 
 #if DEBUG && (os(iOS) || os(macOS))
     #Preview("Release Calendar") {
+        @Previewable @State var selection = ReleaseCalendarSelection(anchor: ReleaseCalendarPreviewFixtures.day)
         PreviewShell {
             NavigationStack {
                 ReleaseCalendarView(
                     loader: PreviewReleaseCalendarLoader(),
                     navigationPath: .constant([]),
-                    initialDate: ReleaseCalendarPreviewFixtures.day,
-                    resolveAssetURL: { _ in nil }
+                    selection: $selection
                 )
             }
         }

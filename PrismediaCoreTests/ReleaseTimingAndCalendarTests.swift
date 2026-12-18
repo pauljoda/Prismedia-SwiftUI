@@ -225,6 +225,41 @@ final class ReleaseTimingAndCalendarTests: XCTestCase {
         )
     }
 
+    func testCalendarPeriodsUseLocalWeekAndCivilDaysAcrossTheFallClockChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Chicago"))
+        calendar.firstWeekday = 2
+        let anchor = try XCTUnwrap(ReleaseCalendarDatePolicy.date(from: "2026-10-31", calendar: calendar))
+        let week = ReleaseCalendarPeriod.week.interval(containing: anchor, calendar: calendar)
+        XCTAssertEqual(ReleaseCalendarDatePolicy.wireValue(week.start, calendar: calendar), "2026-10-26")
+        XCTAssertEqual(ReleaseCalendarDatePolicy.wireValue(week.end, calendar: calendar), "2026-11-01")
+
+        let period = ReleaseCalendarPeriod.upcoming
+        let days = period.days(containing: anchor, calendar: calendar)
+        XCTAssertEqual(Set(days).count, 30)
+        XCTAssertEqual(ReleaseCalendarDatePolicy.wireValue(try XCTUnwrap(days.last), calendar: calendar), "2026-11-29")
+        let next = period.shifted(anchor, by: 1, calendar: calendar)
+        XCTAssertEqual(ReleaseCalendarDatePolicy.wireValue(next, calendar: calendar), "2026-11-30")
+        XCTAssertEqual(period.shifted(next, by: -1, calendar: calendar), anchor)
+    }
+
+    func testCalendarUncertainDatesOverlapTheWindowWithoutInventingAReleaseDay() throws {
+        let anchor = try XCTUnwrap(ReleaseCalendarDatePolicy.date(from: "2026-12-18"))
+        let selection = ReleaseCalendarSelection(period: .upcoming, anchor: anchor, search: "series")
+        let events = ["2026-11", "2026-12", "2027"].map { estimate in
+            ReleaseCalendarEvent(
+                entityID: UUID(), monitorID: nil, acquisitionID: UUID(), kind: .video, title: "Episode One",
+                parentTitle: "Season 3", grandparentTitle: "Example Series",
+                dateType: .air, value: estimate, date: estimate == "2027" ? "2027-01-01" : estimate + "-01",
+                precision: estimate == "2027" ? .year : .month
+            )
+        }
+        let schedule = ReleaseCalendarSchedule(events, selection: selection, today: anchor)
+        XCTAssertEqual(schedule.undated.keys.sorted(), ["2026-12", "2027"])
+        XCTAssertTrue(schedule.byDay.isEmpty)
+        XCTAssertTrue(schedule.days.isEmpty)
+    }
+
     func testReleaseCalendarClientUsesCanonicalRouteQueryAndWireShape() async throws {
         let entityID = UUID()
         let monitorID = UUID()
@@ -249,6 +284,19 @@ final class ReleaseTimingAndCalendarTests: XCTestCase {
                   "searchNotBefore":"2026-08-16",
                   "isSearchEligible":false,
                   "posterUrl":"/assets/example.jpg"
+                }, {
+                  "entityId":"\(UUID().uuidString)",
+                  "monitorId":null,
+                  "acquisitionId":"\(UUID().uuidString)",
+                  "kind":"movie",
+                  "title":"Requested",
+                  "dateType":"premiere",
+                  "value":"2026-08",
+                  "date":"2026-08-01",
+                  "precision":"month",
+                  "acquisitionStatus":"downloading",
+                  "hasSourceMedia":false,
+                  "isSearchGate":true
                 }]
                 """
             )
@@ -269,6 +317,14 @@ final class ReleaseTimingAndCalendarTests: XCTestCase {
         let query = URLComponents(url: loader.requests[0].url!, resolvingAgainstBaseURL: false)?.queryItems
         XCTAssertEqual(query?.first(where: { $0.name == "start" })?.value, "2026-08-01")
         XCTAssertEqual(query?.first(where: { $0.name == "end" })?.value, "2026-08-31")
+        XCTAssertEqual(query?.first(where: { $0.name == "hideNsfw" })?.value, "true")
+        XCTAssertEqual(query?.first(where: { $0.name == "includeRequests" })?.value, "true")
+        XCTAssertEqual(events.count, 2)
+        XCTAssertNil(events.last?.monitorID)
+        XCTAssertNotNil(events.last?.acquisitionID)
+        XCTAssertEqual(events.last?.hasSourceMedia, false)
+        XCTAssertEqual(events.last?.showsSearchGate, false)
+        XCTAssertEqual(events.first?.showsSearchGate, true)
         XCTAssertEqual(events.first?.dateType, .streamingRelease)
         XCTAssertEqual(events.first?.acquisitionStatus?.rawValue, "waiting-for-release")
         XCTAssertEqual(events.first?.searchNotBefore, "2026-08-16")

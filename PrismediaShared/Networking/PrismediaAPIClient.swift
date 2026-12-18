@@ -452,7 +452,7 @@ public struct PrismediaAPIClient: Sendable {
         )
     }
 
-    private var nsfwVisibilityQueryItem: URLQueryItem {
+    var nsfwVisibilityQueryItem: URLQueryItem {
         URLQueryItem(name: "hideNsfw", value: allowsNsfwContent ? "false" : "true")
     }
 

@@ -377,8 +377,11 @@ public struct PrismediaShellView: View {
                     ReleaseCalendarView(
                         loader: PrismediaReleaseCalendarLoader(client: client),
                         navigationPath: releaseCalendarPath,
-                        resolveAssetURL: client.assetURL(for:)
+                        selection: Binding(get: { router.calendarSelection }, set: { router.calendarSelection = $0 }),
+                        acquisitionService: detailDependencies.acquisitionService,
+                        requestService: detailDependencies.requestActivityService
                     )
+                    .id(environment.allowsNsfwContent)
                     .prismediaEntityDestinations(dependencies: detailDependencies)
                 }
                 .id(destination.id)

@@ -1,16 +1,13 @@
 import SwiftUI
 
 #if os(iOS) || os(macOS)
-    /// One day of the compact month grid beside the day pane: its number, a ring
-    /// when it is selected, and a dot for each of its first releases (orange for
-    /// a search gate).
+    /// One day of the compact month grid beside the day pane: its number, a highlight
+    /// when it is selected, and a marker for each of its first three releases.
     struct ReleaseCalendarMonthDayCell: View {
         let date: Date
-        let displayedMonth: Date
+        let displayedMonth: Date?
         let events: [ReleaseCalendarEvent]
         let isSelected: Bool
-        /// The row height the grid gives each week; the day's circle shrinks with it.
-        var height: CGFloat = 48
         let action: () -> Void
 
         var body: some View {
@@ -20,33 +17,32 @@ import SwiftUI
                         .font(.callout.weight(isSelected || isToday ? .bold : .regular))
                         .monospacedDigit()
                         .foregroundStyle(numberStyle)
-                        .frame(width: circleSize, height: circleSize)
+                        .minimumScaleFactor(0.65)
+                        .frame(maxWidth: .infinity, minHeight: PrismediaSpacing.section)
                         .background {
                             if isSelected {
                                 Circle().fill(PrismediaColor.accent)
+                            } else if isToday {
+                                Circle().strokeBorder(PrismediaColor.accent, lineWidth: PrismediaLayout.hairline)
                             }
                         }
-                    HStack(spacing: 3) {
+                    HStack(spacing: PrismediaSpacing.extraExtraSmall) {
                         ForEach(events.prefix(ReleaseCalendarDatePolicy.visibleDayEventLimit)) { event in
                             Circle()
-                                .fill(event.isSearchGate ? PrismediaColor.warning : PrismediaColor.textSecondary)
-                                .frame(width: 5, height: 5)
+                                .fill(PrismediaColor.entityAccent(for: event.kind))
+                                .frame(width: PrismediaSpacing.extraSmall, height: PrismediaSpacing.extraSmall)
                         }
                     }
-                    .frame(height: 5)
+                    .frame(height: PrismediaSpacing.extraSmall)
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: height)
+                .frame(minHeight: PrismediaLayout.minimumHitTarget)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .opacity(isInDisplayedMonth ? 1 : 0.45)
             .accessibilityLabel(accessibilityLabel)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
-        }
-
-        private var circleSize: CGFloat {
-            min(34, height - 7 - PrismediaSpacing.extraExtraSmall)
         }
 
         private var numberStyle: Color {
@@ -60,7 +56,7 @@ import SwiftUI
         }
 
         private var isInDisplayedMonth: Bool {
-            Calendar.current.isDate(date, equalTo: displayedMonth, toGranularity: .month)
+            displayedMonth.map { Calendar.current.isDate(date, equalTo: $0, toGranularity: .month) } ?? true
         }
 
         private var accessibilityLabel: String {

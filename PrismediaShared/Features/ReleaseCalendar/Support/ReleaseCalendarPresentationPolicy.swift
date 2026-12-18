@@ -2,10 +2,10 @@ import Foundation
 
 public enum ReleaseCalendarPresentationPolicy {
     public static func title(for event: ReleaseCalendarEvent) -> String {
-        guard let parent = event.parentTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-            !parent.isEmpty
-        else { return event.title }
-        return "\(parent) · \(event.title)"
+        [event.grandparentTitle, event.parentTitle, event.title]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
     }
 
     public static func entityLink(for event: ReleaseCalendarEvent) -> EntityLink {
@@ -21,7 +21,7 @@ public enum ReleaseCalendarPresentationPolicy {
         _ events: [ReleaseCalendarEvent],
         calendar: Calendar = .current
     ) -> [Date: [ReleaseCalendarEvent]] {
-        Dictionary(grouping: events) { event in
+        Dictionary(grouping: events.filter { $0.precision == .day }) { event in
             ReleaseCalendarDatePolicy.date(from: event.date, calendar: calendar) ?? .distantPast
         }
         .mapValues { events in

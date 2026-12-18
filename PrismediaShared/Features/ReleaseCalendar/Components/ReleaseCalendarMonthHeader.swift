@@ -2,91 +2,45 @@ import SwiftUI
 
 #if os(iOS) || os(macOS)
     struct ReleaseCalendarMonthHeader: View {
-        let month: Date
+        let period: ReleaseCalendarPeriod
+        let anchor: Date
+        let interval: DateInterval
         let isDisabled: Bool
-        let onPrevious: () -> Void
-        let onNext: () -> Void
+        let onMove: (Int) -> Void
 
         var body: some View {
-            ViewThatFits(in: .horizontal) {
-                PrismediaGlassButtonGroup(spacing: PrismediaSpacing.large) {
-                    previousButton
-                    monthTitle
-                        .fixedSize()
-                        .frame(maxWidth: .infinity)
-                    nextButton
-                }
-
-                VStack(spacing: PrismediaSpacing.small) {
-                    monthTitle
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                    PrismediaGlassButtonGroup {
-                        previousButton
-                        Spacer()
-                        nextButton
-                    }
-                }
+            PrismediaGlassButtonGroup(spacing: PrismediaSpacing.medium) {
+                PrismediaButton("Previous \(unit)", systemImage: "chevron.backward", form: .actionIcon) { onMove(-1) }
+                    .accessibilityIdentifier("release-calendar.previous-\(unit)")
+                Text(title)
+                    .font(.title3.bold())
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("release-calendar.month")
+                PrismediaButton("Next \(unit)", systemImage: "chevron.forward", form: .actionIcon) { onMove(1) }
+                    .accessibilityIdentifier("release-calendar.next-\(unit)")
             }
             .disabled(isDisabled)
-            .padding(.horizontal, PrismediaSpacing.large)
-            .padding(.vertical, PrismediaSpacing.medium)
         }
 
-        private var monthTitle: some View {
-            Text(month, format: .dateTime.month(.wide).year())
-                .font(.title2.bold())
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("release-calendar.month")
-        }
+        private var unit: String { period == .upcoming ? "30 days" : period.rawValue.lowercased() }
 
-        private var previousButton: some View {
-            PrismediaButton(
-                "Previous month",
-                systemImage: "chevron.left",
-                form: .compactIcon,
-                action: onPrevious
+        private var title: String {
+            if period == .month { return anchor.formatted(.dateTime.month(.wide).year()) }
+            return (interval.start..<interval.end).formatted(.interval.month(.abbreviated).day().year())
+        }
+    }
+
+    #if DEBUG
+        #Preview("Release Calendar Navigation") {
+            ReleaseCalendarMonthHeader(
+                period: .week, anchor: .now, interval: ReleaseCalendarPeriod.week.interval(containing: .now),
+                isDisabled: false, onMove: { _ in }
             )
-            .frame(minWidth: PrismediaLayout.minimumHitTarget, minHeight: PrismediaLayout.minimumHitTarget)
-            .accessibilityIdentifier("release-calendar.previous-month")
+            .background(PrismediaBackdrop())
+            .preferredColorScheme(.dark)
         }
-
-        private var nextButton: some View {
-            PrismediaButton(
-                "Next month",
-                systemImage: "chevron.right",
-                form: .compactIcon,
-                action: onNext
-            )
-            .frame(minWidth: PrismediaLayout.minimumHitTarget, minHeight: PrismediaLayout.minimumHitTarget)
-            .accessibilityIdentifier("release-calendar.next-month")
-        }
-    }
-#endif
-
-#if DEBUG && (os(iOS) || os(macOS))
-    #Preview("Release Calendar Navigation") {
-        ReleaseCalendarMonthHeader(
-            month: Date(timeIntervalSince1970: 1_788_912_000),
-            isDisabled: false,
-            onPrevious: {},
-            onNext: {}
-        )
-        .background(PrismediaBackdrop())
-        .preferredColorScheme(.dark)
-    }
-
-    #Preview("Release Calendar Navigation · Accessibility") {
-        ReleaseCalendarMonthHeader(
-            month: Date(timeIntervalSince1970: 1_788_912_000),
-            isDisabled: false,
-            onPrevious: {},
-            onNext: {}
-        )
-        .frame(width: 320)
-        .environment(\.dynamicTypeSize, .accessibility3)
-        .background(PrismediaBackdrop())
-        .preferredColorScheme(.dark)
-    }
+    #endif
 #endif

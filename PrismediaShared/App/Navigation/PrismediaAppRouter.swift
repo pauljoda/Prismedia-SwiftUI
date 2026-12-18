@@ -17,6 +17,9 @@ public final class PrismediaAppRouter {
     /// Keep the active media filter when a fold rebuilds the detail stack.
     var relatedMediaFilters: [UUID: EntityKind] = [:]
     var activitySelection = ActivitySelection()
+    #if os(iOS) || os(macOS)
+        var calendarSelection = ReleaseCalendarSelection()
+    #endif
     public var searchText: String
     public var searchFilters: SearchHubFilterState
     public private(set) var rootNavigationRevision: Int
@@ -285,6 +288,9 @@ public final class PrismediaAppRouter {
         rootNavigationRevision = 0
         navigationPaths.removeAll()
         activitySelection = ActivitySelection()
+        #if os(iOS) || os(macOS)
+            calendarSelection = ReleaseCalendarSelection()
+        #endif
         relatedMediaFilters.removeAll()
         pagePaths.removeAll()
         wholeDisplayDepths.removeAll()
