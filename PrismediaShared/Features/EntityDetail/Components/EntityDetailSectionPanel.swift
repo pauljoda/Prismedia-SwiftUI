@@ -232,7 +232,7 @@ struct EntityDetailSectionPanel: View {
             sourceLoader: transcriptSourceLoader,
             currentTime: ownedPlaybackController?.currentTime,
             onSeek: ownedPlaybackController.map { controller in
-                { seconds in controller.seek(to: seconds) }
+                { @MainActor seconds in controller.seek(to: seconds) }
             } ?? onPlayVideoAt
         )
     }

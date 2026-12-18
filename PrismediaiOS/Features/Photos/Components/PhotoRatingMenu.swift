@@ -3,7 +3,7 @@ import SwiftUI
 /// Rates from one to five stars, or takes the rating back.
 struct PhotoRatingMenu: View {
     let rating: Int?
-    let rate: (Int?) -> Void
+    let rate: @MainActor (Int?) -> Void
 
     var body: some View {
         Menu {
