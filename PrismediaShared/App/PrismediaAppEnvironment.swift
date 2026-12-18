@@ -13,6 +13,7 @@ public final class PrismediaAppEnvironment {
     public private(set) var client: PrismediaAPIClient?
     public private(set) var isRestoringSession: Bool
     public private(set) var lastServerURL: URL?
+    private(set) var switchingAccount = false
     public private(set) var entityListRevision = 0
     public private(set) var contentRevision = 0
     public private(set) var allowsNsfwContent: Bool
@@ -164,12 +165,15 @@ public final class PrismediaAppEnvironment {
             ))
     }
 
-    public func signOut() async {
+    /// An explicit switch reopens login for the current server. No credentials
+    /// or profile choices survive signing out.
+    public func signOut(switchingAccount: Bool = false) async {
         let signingOutClient = client
-        try? await sessionStore.clear()
+        self.switchingAccount = switchingAccount
         session = nil
         client = nil
         allowsNsfwContent = false
+        try? await sessionStore.clear()
         await clearLocalSessionState()
         if let signingOutClient {
             try? await signingOutClient.logout()
@@ -222,7 +226,7 @@ public final class PrismediaAppEnvironment {
         do {
             let user = try await client.currentUser()
             let refreshed = session.replacingUser(user)
-            guard refreshed != session else { return }
+            guard self.session == session, refreshed != session else { return }
 
             self.session = refreshed
             allowsNsfwContent = storedPreference(for: refreshed.user)
@@ -230,10 +234,11 @@ public final class PrismediaAppEnvironment {
             self.client = configuredClient(for: refreshed)
             try? await sessionStore.save(refreshed)
         } catch let error as PrismediaAPIError where error.isAuthenticationFailure {
-            try? await sessionStore.clear()
+            guard self.session == session else { return }
             self.session = nil
             self.client = nil
             allowsNsfwContent = false
+            try? await sessionStore.clear()
             await clearLocalSessionState()
         } catch {
             // A transient server failure must not discard a valid local session.
@@ -281,6 +286,7 @@ public final class PrismediaAppEnvironment {
             #endif
         }
         serverPreferenceStore.save(newSession.serverURL)
+        switchingAccount = false
         lastServerURL = newSession.serverURL
         session = newSession
         allowsNsfwContent = storedPreference(for: newSession.user)

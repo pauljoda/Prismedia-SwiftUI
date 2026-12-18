@@ -1,59 +1,63 @@
-import SwiftUI
+#if os(iOS)
+    import SwiftUI
 
-/// The photo backup while it runs or when it stopped, above the photos. Otherwise it takes no space.
-struct PhotoBackupCard: View {
-    let backup: PhotoBackupSession
+    /// The summary opens settings in every state. Run controls are separate tap targets.
+    struct PhotoBackupCard: View {
+        @Environment(PhotosPresenter.self) private var presenter
+        @Environment(\.dynamicTypeSize) private var typeSize
+        let backup: PhotoBackupSession
 
-    var body: some View {
-        switch PhotoBackupStatus(backup) {
-        case .running:
-            card(String(localized: "Backing Up"), systemImage: "arrow.up.circle") {
-                if let progress = backup.progress {
-                    Text("\(progress.backedUp) of \(progress.total)")
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(PrismediaColor.textSecondary)
+        var body: some View {
+            VStack(spacing: PrismediaSpacing.small) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: PrismediaSpacing.medium))
+                    : AnyLayout(HStackLayout(spacing: PrismediaSpacing.medium))
+                layout {
+                    Button(action: presenter.openPhotoBackup) {
+                        HStack(spacing: PrismediaSpacing.small) {
+                            PhotoBackupSummary(backup: backup)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(PrismediaColor.textMuted)
+                                .accessibilityHidden(true)
+                        }
+                        .padding(PrismediaSpacing.medium)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("photos.backup.open")
+
+                    if backup.isRunning {
+                        PrismediaButton("Stop Backup", systemImage: "stop.fill", form: .compactIcon) { backup.stop() }
+                            .padding(.trailing, PrismediaSpacing.medium)
+                    } else if canRetry {
+                        PrismediaButton("Try Again") { backup.startFromUser() }
+                            .padding(.trailing, PrismediaSpacing.medium)
+                    }
                 }
-                Button("Stop", systemImage: "stop.fill") { backup.stop() }
-                    .labelStyle(.iconOnly)
-            }
-        case .attention:
-            card(problem, systemImage: "exclamationmark.circle") {
-                if backup.access.allowsReading {
-                    Button("Try Again") { backup.startFromUser() }.font(.subheadline.weight(.semibold))
+                if backup.isRunning, let progress = backup.progress {
+                    ProgressView(value: progress.fractionCompleted)
+                        .padding(.horizontal, PrismediaSpacing.medium)
+                        .padding(.bottom, PrismediaSpacing.medium)
+                        .accessibilityHidden(true)
                 }
             }
-        case .off, .waiting, .done:
-            EmptyView()
+            .prismediaPanel()
+            .padding(.horizontal, PrismediaSpacing.large)
+            .padding(.vertical, PrismediaSpacing.small)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("photos.backup-card")
+        }
+
+        private var canRetry: Bool {
+            guard backup.access.allowsReading, PhotoBackupStatus(backup) == .attention else { return false }
+            return switch backup.activity {
+            case .stopped(.signedOut), .stopped(.notPermitted), .stopped(.folderMissing): false
+            default: true
+            }
         }
     }
-
-    private var problem: String {
-        guard backup.access.allowsReading else { return String(localized: "Prismedia can't read your photos") }
-        guard case .stopped(let reason) = backup.activity else { return "" }
-        return reason.message
-    }
-
-    private func card(
-        _ title: String, systemImage: String, @ViewBuilder trailing: () -> some View
-    ) -> some View {
-        VStack(spacing: PrismediaSpacing.small) {
-            HStack(spacing: PrismediaSpacing.medium) {
-                Label(title, systemImage: systemImage).font(.subheadline.weight(.semibold))
-                Spacer(minLength: PrismediaSpacing.small)
-                trailing()
-            }
-            if backup.isRunning, let progress = backup.progress {
-                ProgressView(value: progress.fractionCompleted).accessibilityHidden(true)
-            }
-        }
-        .padding(PrismediaSpacing.medium)
-        .background(PrismediaColor.groupedContentBackground, in: .rect(cornerRadius: PrismediaRadius.control))
-        .padding(.horizontal, PrismediaSpacing.large)
-        .padding(.vertical, PrismediaSpacing.small)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("photos.backup-card")
-    }
-}
+#endif
 
 #if DEBUG && os(iOS)
     #Preview("Photo Backup Card") {

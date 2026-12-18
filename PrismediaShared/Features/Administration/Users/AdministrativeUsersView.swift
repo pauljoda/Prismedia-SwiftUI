@@ -5,6 +5,8 @@ struct AdministrativeUsersView: View {
     @State private var users = AdministrativeCollectionLoadState<UserAccount>()
     @State private var roots = AdministrativeCollectionLoadState<AdministrativeLibraryRoot>()
     @State private var searchText = ""
+    @State private var filter = AdministrativeUserFilter.all
+    @State private var disableTarget: UserAccount?
     @State private var editor: AdministrativeUserEditorTarget?
     @State private var passwordTarget: UserAccount?
     @State private var deleteTarget: UserAccount?
@@ -20,6 +22,15 @@ struct AdministrativeUsersView: View {
                 ContentUnavailableView("Administrator Access Required", systemImage: "lock.shield")
             } else {
                 List {
+                    if !users.items.isEmpty {
+                        Section {
+                            #if os(iOS) || os(macOS)
+                                PrismediaFilterField(label: "Search users and libraries", prompt: "Name, username or library", text: $searchText)
+                                    .listRowBackground(EmptyView())
+                                    .listRowInsets(EdgeInsets())
+                            #endif
+                        }
+                    }
                     if let message { Section { Text(message) } }
                     if let error = users.errorMessage {
                         PrismediaRetryView(
@@ -34,28 +45,57 @@ struct AdministrativeUsersView: View {
                     } else if roots.isLoading && !users.items.isEmpty {
                         ProgressView("Loading library access…")
                     }
-                    ForEach(filteredUsers) { user in
-                        AdministrativeUserRow(
-                            user: user,
-                            isCurrent: user.id == currentUser.id,
-                            isWorking: workingID != nil || !users.isReady,
-                            canEdit: roots.isReady,
-                            libraryCount: roots.isReady ? roots.items.count : 0,
-                            onEdit: { editor = AdministrativeUserEditorTarget(user: user) },
-                            onPassword: { passwordTarget = user },
-                            onToggleEnabled: { Task { await toggle(user) } },
-                            onDelete: { deleteTarget = user }
-                        )
+                    if !users.items.isEmpty {
+                        Section {
+                            Picker(selection: $filter) {
+                                ForEach(AdministrativeUserFilter.allCases, id: \.self) { scope in
+                                    Text("\(scope.rawValue) · \(users.items.filter(scope.includes).count)").tag(scope)
+                                }
+                            } label: {
+                                Label("Access", systemImage: "line.3.horizontal.decrease")
+                            }
+                            #if os(iOS) || os(macOS)
+                                .pickerStyle(.menu)
+                            #endif
+                            ForEach(filteredUsers) { user in
+                                AdministrativeUserRow(
+                                    user: user,
+                                    isCurrent: user.id == currentUser.id,
+                                    isWorking: workingID != nil || !users.isReady,
+                                    canEdit: roots.isReady,
+                                    onEdit: { editor = AdministrativeUserEditorTarget(user: user) },
+                                    onPassword: { passwordTarget = user },
+                                    onToggleEnabled: {
+                                        if user.enabled { disableTarget = user }
+                                        else { Task { await toggle(user) } }
+                                    },
+                                    onDelete: { deleteTarget = user }
+                                )
+                            }
+                        } header: {
+                            Text("\(filteredUsers.count) of \(users.items.count) users")
+                        }
                     }
                     if users.isReady && filteredUsers.isEmpty {
-                        if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        if users.items.isEmpty {
                             ContentUnavailableView("No Users", systemImage: "person.2.slash")
                         } else {
-                            ContentUnavailableView.search(text: searchText)
+                            ContentUnavailableView {
+                                Label("No Matching Users", systemImage: "person.2.slash")
+                            } description: {
+                                Text("Try another name, library or access filter.")
+                            } actions: {
+                                Button("Clear Filters") {
+                                    searchText = ""
+                                    filter = .all
+                                }
+                            }
                         }
                     }
                 }
-                .searchable(text: $searchText, prompt: "Search users")
+                #if os(tvOS)
+                    .searchable(text: $searchText, prompt: "Search users")
+                #endif
                 .overlay {
                     if users.isLoading && users.items.isEmpty && roots.errorMessage == nil {
                         PrismediaLoadingView("Loading users…")
@@ -94,12 +134,21 @@ struct AdministrativeUsersView: View {
             }
         }
         .confirmationDialog(
+            "Disable @\(disableTarget?.username ?? "")?",
+            isPresented: Binding(get: { disableTarget != nil }, set: { if !$0 { disableTarget = nil } }),
+            titleVisibility: .visible, presenting: disableTarget
+        ) { user in
+            Button("Disable Account", role: .destructive) { Task { await toggle(user) } }
+        } message: { _ in
+            Text("This user will lose access until an administrator enables their account again.")
+        }
+        .confirmationDialog(
             "Delete \(deleteTarget?.username ?? "user")?",
             isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button("Delete User", role: .destructive) { Task { await delete() } }
-        } message: {
+            titleVisibility: .visible, presenting: deleteTarget
+        ) { user in
+            Button("Delete User", role: .destructive) { Task { await delete(user) } }
+        } message: { _ in
             Text(
                 "Their sessions, watch history, favorites, and library access are removed. The server prevents deletion of the last enabled administrator."
             )
@@ -109,9 +158,15 @@ struct AdministrativeUsersView: View {
 
     private var filteredUsers: [UserAccount] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return users.items }
-        return users.items.filter {
-            $0.username.localizedStandardContains(query) || $0.displayName.localizedStandardContains(query)
+        let matchedRoots = roots.items.filter { $0.label.localizedStandardContains(query) }
+        return users.items.filter { user in
+            guard filter.includes(user) else { return false }
+            return query.isEmpty || user.username.localizedStandardContains(query)
+                || ("@" + user.username).localizedStandardContains(query)
+                || user.displayName.localizedStandardContains(query)
+                || matchedRoots.contains { root in
+                    (!root.isNsfw || user.allowNsfw) && (user.isAdmin || user.libraryRootIDs?.contains(root.id) == true)
+                }
         }
     }
 
@@ -154,8 +209,8 @@ struct AdministrativeUsersView: View {
         } catch { message = error.localizedDescription }
     }
 
-    private func delete() async {
-        guard let user = deleteTarget, user.id != currentUser.id, workingID == nil, users.isReady else { return }
+    private func delete(_ user: UserAccount) async {
+        guard user.id != currentUser.id, workingID == nil, users.isReady else { return }
         workingID = user.id
         defer {
             workingID = nil

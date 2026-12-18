@@ -5,6 +5,7 @@ struct AdministrativeUserPasswordSheet: View {
     @State private var password = ""
     @State private var confirmation = ""
     @State private var isSaving = false
+    @State private var confirming = false
     @State private var error: String?
     let user: UserAccount
     let service: any UserAdministrationServicing
@@ -46,13 +47,18 @@ struct AdministrativeUserPasswordSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     PrismediaToolbarActionButton("Reset", systemImage: "arrow.counterclockwise") {
-                        Task { await reset() }
+                        confirming = true
                     }
                     .disabled(password.count < 8 || confirmation != password || isSaving)
                 }
             }
         }
         .interactiveDismissDisabled(isSaving)
+        .confirmationDialog("Reset password for @\(user.username)?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Reset Password", role: .destructive) { Task { await reset() } }
+        } message: {
+            Text("Every session for this account will be signed out.")
+        }
     }
 
     private func reset() async {

@@ -14,6 +14,18 @@ final class PhotoBackupTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    func testOnlyEnabledLibraryCreatorsCanConnectADeviceBackup() {
+        func connected(_ role: UserRole, creator: Bool = false, enabled: Bool = true) -> PhotoBackupAccount? {
+            let user = UserAccount(id: account.userID, username: "sample", displayName: "Sample",
+                                   role: role, canCreateLibraries: creator, enabled: enabled)
+            return PhotoBackupAccount(session: AuthSession(serverURL: account.serverURL, accessToken: "test", user: user))
+        }
+        XCTAssertEqual(connected(.admin), account)
+        XCTAssertEqual(connected(.member, creator: true), account)
+        XCTAssertNil(connected(.member))
+        XCTAssertNil(connected(.admin, enabled: false))
+    }
+
     // MARK: Planning
 
     func testPlansOnlyPartsThatAreChosenAndMissing() {

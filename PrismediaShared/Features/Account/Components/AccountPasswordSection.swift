@@ -5,6 +5,8 @@ struct AccountPasswordSection: View {
     @State private var newPassword = ""
     @State private var confirmation = ""
     @State private var isSaving = false
+    @State private var confirm = false
+    @State private var failed = false
     @State private var message: String?
     let service: any AccountServicing
     let onChanged: () async -> Void
@@ -22,13 +24,19 @@ struct AccountPasswordSection: View {
             } else if !confirmation.isEmpty && confirmation != newPassword {
                 Text("Passwords do not match.").font(.footnote).foregroundStyle(PrismediaColor.destructive)
             }
-            Button("Change Password", systemImage: "key") { Task { await change() } }
+            Button(isSaving ? "Changing…" : "Change Password", systemImage: "key") { confirm = true }
                 .disabled(!isReady || isSaving)
-            if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+            if let message { Text(message).font(.footnote).foregroundStyle(failed ? PrismediaColor.destructive : PrismediaColor.textSecondary) }
         } header: {
             Text("Password")
         } footer: {
             Text("Changing your password keeps this device signed in and signs out every other session.")
+        }
+        .disabled(isSaving)
+        .confirmationDialog("Change password?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Change Password", role: .destructive) { Task { await change() } }
+        } message: {
+            Text("All other devices will be signed out.")
         }
     }
 
@@ -37,7 +45,9 @@ struct AccountPasswordSection: View {
     }
 
     private func change() async {
+        guard isReady, !isSaving else { return }
         isSaving = true
+        failed = false
         defer { isSaving = false }
         do {
             try await service.changePassword(currentPassword: currentPassword, newPassword: newPassword)
@@ -47,6 +57,7 @@ struct AccountPasswordSection: View {
             message = "Password changed. Other devices were signed out."
             await onChanged()
         } catch {
+            failed = true
             message = error.localizedDescription
         }
     }

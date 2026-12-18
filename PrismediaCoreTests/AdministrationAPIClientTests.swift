@@ -248,10 +248,29 @@ final class AdministrationAPIClientTests: XCTestCase {
     }
 
     @MainActor
+    func testEditingMemberNamePreservesExistingGrantsAndDoesNotRewritePermissions() async throws {
+        let member = userJSON.replacingOccurrences(of: "[]", with: #"["\#(rootID)"]"#)
+        let loader = MockHTTPDataLoader(responses: [.json("{\"items\":[\(member)]}"), .json(userJSON)])
+        let service = UserAdministrationService(
+            client: PrismediaAPIClient(serverURL: serverURL, accessToken: "token", loader: loader)
+        )
+        let members = try await service.users()
+        let user = try XCTUnwrap(members.first)
+        var draft = AdministrativeUserDraft(user: user)
+        XCTAssertEqual(draft.rootIDs, [rootID])
+        draft.displayName = "Reader Two"
+        let session = AdministrativeUserSaveSession(user: user)
+        let result = await session.save(draft, currentUserID: UUID(), service: service)
+        XCTAssertNotNil(result)
+        XCTAssertEqual(loader.requests.map(\.httpMethod), ["GET", "PATCH"])
+        let patch = try jsonBody(loader.requests[1])
+        XCTAssertEqual(Set(patch.keys), ["displayName"])
+    }
+
+    @MainActor
     func testUserSaveRetriesLibraryFailureAgainstTheConfirmedAccount() async throws {
         let loader = MockHTTPDataLoader(responses: [
-            .json(userJSON), .json("{}", statusCode: 500),
-            .json(userJSON), .json("", statusCode: 204),
+            .json(userJSON), .json("{}", statusCode: 500), .json("", statusCode: 204),
         ])
         let service = UserAdministrationService(
             client: PrismediaAPIClient(serverURL: serverURL, accessToken: "token", loader: loader)
@@ -273,9 +292,9 @@ final class AdministrationAPIClientTests: XCTestCase {
         XCTAssertEqual(retried?.id, userID)
         XCTAssertFalse(session.libraryAccessNeedsRetry)
         XCTAssertNil(session.error)
-        XCTAssertEqual(loader.requests.map(\.httpMethod), ["POST", "PUT", "PATCH", "PUT"])
+        XCTAssertEqual(loader.requests.map(\.httpMethod), ["POST", "PUT", "PUT"])
         XCTAssertEqual(try jsonBody(loader.requests[0])["username"] as? String, "reader")
-        XCTAssertEqual(try jsonBody(loader.requests[3])["libraryRootIds"] as? [String], [rootID.uuidString])
+        XCTAssertEqual(try jsonBody(loader.requests[2])["libraryRootIds"] as? [String], [rootID.uuidString])
     }
 
     @MainActor
@@ -291,6 +310,7 @@ final class AdministrationAPIClientTests: XCTestCase {
         var draft = AdministrativeUserDraft(user: admin)
         draft.role = .member
         draft.enabled = false
+        draft.displayName = "Administrator"
 
         let saved = await session.save(draft, currentUserID: userID, service: service)
         XCTAssertNotNil(saved)

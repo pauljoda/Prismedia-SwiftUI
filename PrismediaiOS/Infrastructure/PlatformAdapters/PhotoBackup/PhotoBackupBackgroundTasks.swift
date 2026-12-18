@@ -128,9 +128,10 @@
         private func connectStoredSession() async {
             guard session.service == nil, let stored = try? await KeychainSessionStore().load() else { return }
             let client = PrismediaAPIClient(serverURL: stored.serverURL).authenticated(with: stored.accessToken)
-            session.connect(
-                account: PhotoBackupAccount(session: stored),
-                service: PhotoBackupService(client: client))
+            guard let user = try? await client.currentUser(), user.id == stored.user.id,
+                  let account = PhotoBackupAccount(session: stored.replacingUser(user)),
+                  session.service == nil else { return }
+            session.connect(account: account, service: PhotoBackupService(client: client))
             scheduleNextRun()
         }
 

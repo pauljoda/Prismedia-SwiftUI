@@ -7,10 +7,16 @@ struct PhotoBackupOptionsSection: View {
     @Binding var allowsCellular: Bool
 
     var body: some View {
-        Section("Options") {
-            Toggle("Videos", isOn: $includesVideos)
-            Toggle("Live Photo Videos", isOn: $includesLivePhotoVideos)
+        Section {
+            Toggle("Include Videos", isOn: $includesVideos)
+            Toggle("Include Live Photo Motion", isOn: $includesLivePhotoVideos)
             Toggle("Use Cellular Data", isOn: $allowsCellular)
+        } header: {
+            Text("Backup Options")
+        } footer: {
+            if !allowsCellular {
+                Text("Backup waits for Wi-Fi when only cellular data is available.")
+            }
         }
     }
 }

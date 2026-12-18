@@ -160,8 +160,12 @@
                     // Lines up with the photos, and ends before the years.
                     .padding(.leading, isWide ? leadingInset - PrismediaSpacing.large : 0)
                     .padding(.trailing, trailingInset)
-                    grids
-                        .padding(.leading, leadingInset + sideMargin)
+                    if store.timeline.total == 0 {
+                        // Keep empty-state actions below the header, including Photo Backup on a new server.
+                        empty.frame(maxWidth: .infinity)
+                    } else {
+                        grids.padding(.leading, leadingInset + sideMargin)
+                    }
                 }
                 .frame(width: width, alignment: .leading)
             }
@@ -186,7 +190,6 @@
             .onChange(of: headerHeight) { showRestored() }
             .simultaneousGesture(pinch)
             .overlay(alignment: .trailing) { scrubber }
-            .overlay { if store.timeline.total == 0 { empty } }
             .onChange(of: layoutRequest, initial: true) { layOut() }
             .refreshable { await store.reload() }
             .accessibilityIdentifier("photos.timeline")

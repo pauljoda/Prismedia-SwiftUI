@@ -33,8 +33,7 @@ struct SignInHeader: View {
                 Label(serverName, systemImage: "server.rack")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

@@ -67,24 +67,38 @@ struct SignInForm: View {
             hint: isNewPassword ? "Use at least 8 characters." : nil
         ) {
             VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-                Group {
-                    if showsPassword {
-                        TextField("Password", text: $state.password)
-                    } else {
-                        SecureField("Password", text: $state.password)
+                HStack(spacing: PrismediaSpacing.small) {
+                    Group {
+                        if showsPassword {
+                            TextField("Password", text: $state.password)
+                        } else {
+                            SecureField("Password", text: $state.password)
+                        }
                     }
+                    .prismediaTextInputStyle()
+                    .controlSize(.large)
+                    .prismediaCredentialTextInput()
+                    .accessibilityLabel("Password")
+                    .accessibilityIdentifier("auth.password.field")
+                    .focused(focusedField, equals: .password)
+                    .submitLabel(isLoginStep ? .go : .next)
+                    #if os(iOS) || os(tvOS)
+                        .textContentType(isNewPassword ? .newPassword : .password)
+                    #endif
+                    .onSubmit(onPasswordSubmit)
+                    #if os(iOS)
+                        Button(showsPassword ? "Hide Password" : "Show Password",
+                               systemImage: showsPassword ? "eye.slash" : "eye") {
+                            let wasFocused = focusedField.wrappedValue == .password
+                            showsPassword.toggle()
+                            if wasFocused { focusedField.wrappedValue = .password }
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("auth.password.visibility")
+                    #endif
                 }
-                .prismediaTextInputStyle()
-                .controlSize(.large)
-                .prismediaCredentialTextInput()
-                .accessibilityLabel("Password")
-                .accessibilityIdentifier("auth.password.field")
-                .focused(focusedField, equals: .password)
-                .submitLabel(isLoginStep ? .go : .next)
-                #if os(iOS) || os(tvOS)
-                    .textContentType(isNewPassword ? .newPassword : .password)
-                #endif
-                .onSubmit(onPasswordSubmit)
 
                 #if os(tvOS)
                     Toggle(isOn: $showsPassword) {

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PrismediaAccountMenu: View {
+    @State private var exit: AccountExit?
     let user: UserAccount
     @Binding var allowsNsfwContent: Bool
     let onOpenAccount: () -> Void
@@ -14,7 +15,7 @@ struct PrismediaAccountMenu: View {
         Menu {
             Section {
                 Label(user.displayName, systemImage: "person.crop.circle")
-                Text("@\(user.username)")
+                Text("@\(user.username) · \(user.isAdmin ? "Administrator" : "Member")")
             }
 
             Button("Account", systemImage: "person.crop.circle", action: onOpenAccount)
@@ -33,12 +34,10 @@ struct PrismediaAccountMenu: View {
 
             Divider()
 
-            Button(
-                "Sign Out",
-                systemImage: "rectangle.portrait.and.arrow.right",
-                role: .destructive,
-                action: onSignOut
-            )
+            Button("Switch Account", systemImage: "person.2") { exit = .switchAccount }
+            Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                exit = .signOut
+            }
         } label: {
             if usesSymbolLabel {
                 Label("Account", systemImage: "person.crop.circle")
@@ -55,6 +54,7 @@ struct PrismediaAccountMenu: View {
         #endif
         .accessibilityLabel("Account, \(user.displayName)")
         .accessibilityIdentifier("shell.account")
+        .modifier(AccountExitConfirmation(action: $exit, user: user, onSignOut: onSignOut))
     }
 
     private var accountInitials: String {
@@ -75,6 +75,7 @@ struct PrismediaAccountMenu: View {
             onOpenSettings: {},
             onSignOut: {}
         )
+        .environment(PrismediaPreviewData.model(signedIn: true))
         .padding()
         .preferredColorScheme(.dark)
     }

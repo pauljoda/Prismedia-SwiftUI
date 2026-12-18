@@ -23,8 +23,12 @@
                     }
                 } else if let service = backup.service {
                     PhotoBackupSetupForm(service: service, backup: backup)
+                } else {
+                    ContentUnavailableView("Backup Unavailable", systemImage: "lock",
+                        description: Text("Sign in with an account that can create libraries."))
                 }
             }
+            .id(backup.account?.storageKey)
             .prismediaScreenBackground()
             .navigationTitle("Photo Backup")
             .task(id: backup.configuration) { await backup.refreshProgress() }

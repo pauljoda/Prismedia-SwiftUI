@@ -1,7 +1,7 @@
 import Foundation
 
 /// Editable account values, separate from the last account confirmed by the server.
-struct AdministrativeUserDraft {
+struct AdministrativeUserDraft: Equatable {
     var username: String
     var displayName: String
     var password = ""
@@ -24,7 +24,7 @@ struct AdministrativeUserDraft {
     }
 
     func isValid(requiresPassword: Bool) -> Bool {
-        (1...64).contains(trimmedUsername.count) && (!requiresPassword || password.count >= 8)
+        (1...64).contains(trimmedUsername.utf16.count) && (!requiresPassword || password.count >= 8)
     }
 
     mutating func setAllowNsfw(_ allowed: Bool, roots: [AdministrativeLibraryRoot]) {
@@ -41,12 +41,17 @@ struct AdministrativeUserDraft {
         )
     }
 
-    func updateMutation(isSelf: Bool) -> AdministrativeUserUpdateMutation {
+    /// Only changed properties belong in PATCH. In particular, resending a stale
+    /// permission could overwrite another administrator's more recent decision.
+    func updateMutation(from original: AdministrativeUserDraft, isSelf: Bool) -> AdministrativeUserUpdateMutation {
         AdministrativeUserUpdateMutation(
-            username: trimmedUsername, displayName: trimmedDisplayName,
-            role: isSelf ? nil : role, allowNsfw: allowNsfw,
-            canCreateLibraries: canCreateLibraries, canRequestContent: canRequestContent,
-            enabled: isSelf ? nil : enabled
+            username: trimmedUsername == original.trimmedUsername ? nil : trimmedUsername,
+            displayName: trimmedDisplayName == original.trimmedDisplayName ? nil : trimmedDisplayName,
+            role: isSelf || role == original.role ? nil : role,
+            allowNsfw: allowNsfw == original.allowNsfw ? nil : allowNsfw,
+            canCreateLibraries: canCreateLibraries == original.canCreateLibraries ? nil : canCreateLibraries,
+            canRequestContent: canRequestContent == original.canRequestContent ? nil : canRequestContent,
+            enabled: isSelf || enabled == original.enabled ? nil : enabled
         )
     }
 

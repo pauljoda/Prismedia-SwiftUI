@@ -336,6 +336,27 @@ final class PrismediaAppEnvironmentTests: XCTestCase {
         XCTAssertEqual(store.clearCount, 0)
     }
 
+    func testSwitchingAccountsClearsIdentityButRetainsTheServerForFreshCredentials() async throws {
+        let store = RecordingSessionStore(savedSession: storedSession)
+        let newLogin = loginResponseJSON
+            .replacingOccurrences(of: storedUser.id.uuidString.lowercased(), with: UUID().uuidString)
+            .replacingOccurrences(of: "paul", with: "reader")
+        let loader = MockHTTPDataLoader(responses: [.json("", statusCode: 204), .json(newLogin)])
+        let model = makeModel(store: store, loader: loader, initialSession: storedSession)
+        await model.signOut(switchingAccount: true)
+        XCTAssertTrue(model.switchingAccount)
+        XCTAssertEqual(model.lastServerURL, serverURL)
+        XCTAssertNil(model.session)
+        XCTAssertNil(store.savedSession)
+        XCTAssertFalse(model.allowsNsfwContent)
+
+        try await model.signIn(server: ServerAddress(text: serverURL.absoluteString), username: "reader", password: "example-password")
+        XCTAssertFalse(model.switchingAccount)
+        XCTAssertEqual(model.session?.user.username, "reader")
+        XCTAssertNotEqual(model.session?.user.id, storedUser.id)
+        XCTAssertEqual(store.savedSession, model.session)
+    }
+
     func testSignOutClearsStoreAndCallsLogout() async {
         let store = RecordingSessionStore(savedSession: storedSession)
         let localSessionStateCleaner = RecordingLocalSessionStateCleaner()

@@ -7,32 +7,34 @@
         @Environment(PhotosPresenter.self) private var presenter
 
         var body: some View {
-            Button(action: openSettings) {
+            Button(action: presenter.openPhotoBackup) {
                 Label("Photo Backup", systemImage: status.systemImage)
                     .symbolEffect(.pulse, isActive: status == .running)
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(status == .attention ? PrismediaColor.warning : PrismediaColor.textPrimary)
             }
-            .accessibilityValue(status.title)
+            .accessibilityValue(status.detail(for: backup))
             .accessibilityIdentifier("photos.backup")
             .task { await backup.refreshProgress() }
         }
 
-        private func openSettings() {
-            presenter.showSheet(
+        private var status: PhotoBackupStatus { PhotoBackupStatus(backup) }
+    }
+
+    extension PhotosPresenter {
+        func openPhotoBackup() {
+            showSheet(
                 NavigationStack {
                     PhotoBackupSettingsView()
                         .prismediaInlineNavigationTitle()
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 PrismediaToolbarActionButton(
-                                    "Done", systemImage: "checkmark", action: presenter.closeSheet)
+                                    "Done", systemImage: "checkmark", action: closeSheet)
                             }
                         }
                 })
         }
-
-        private var status: PhotoBackupStatus { PhotoBackupStatus(backup) }
     }
 
     #if DEBUG

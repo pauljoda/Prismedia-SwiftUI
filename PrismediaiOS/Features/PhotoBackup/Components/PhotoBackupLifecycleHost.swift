@@ -41,10 +41,12 @@
 
         private func connect() {
             guard !environment.isRestoringSession else { return }
-            backup.session.connect(
-                account: environment.session.map(PhotoBackupAccount.init(session:)),
-                service: environment.client.map { PhotoBackupService(client: $0) }
-            )
+            guard let session = environment.session, let account = PhotoBackupAccount(session: session),
+                  let client = environment.client else {
+                backup.session.connect(account: nil, service: nil)
+                return
+            }
+            backup.session.connect(account: account, service: PhotoBackupService(client: client))
             if scenePhase == .active { backup.session.start() }
         }
     }

@@ -68,7 +68,11 @@ public struct SignInView: View {
             guard state.serverURLText.isEmpty,
                 let rememberedServer = environment.lastServerURL
             else { return }
-            state.serverURLText = rememberedServer.absoluteString
+            if environment.switchingAccount, let address = try? ServerAddress(text: rememberedServer.absoluteString) {
+                state = .login(server: address)
+            } else {
+                state.serverURLText = rememberedServer.absoluteString
+            }
         }
     }
 
@@ -109,7 +113,9 @@ public struct SignInView: View {
         GeometryReader { geometry in
             ScrollView {
                 authenticationContent(compact: usesCompactLayout, showsBrand: showsBrand)
-                    .frame(maxWidth: SignInLayout.maximumFormWidth)
+                    #if os(macOS)
+                        .frame(maxWidth: SignInLayout.maximumFormWidth)
+                    #endif
                     .padding(.horizontal, PrismediaSpacing.extraExtraLarge)
                     .padding(
                         .vertical,
@@ -209,7 +215,9 @@ public struct SignInView: View {
             canSubmit: state.canSubmit,
             action: advance
         )
-        .frame(maxWidth: SignInLayout.maximumFormWidth)
+        #if os(macOS)
+            .frame(maxWidth: SignInLayout.maximumFormWidth)
+        #endif
         .frame(maxWidth: .infinity)
         .padding(.horizontal, PrismediaSpacing.extraExtraLarge)
         .padding(.top, PrismediaSpacing.medium)
@@ -227,6 +235,9 @@ public struct SignInView: View {
     private var changeServerButton: some View {
         Button {
             state.returnToServerSelection()
+            #if os(iOS)
+                showsPassword = false
+            #endif
             focusedField = nil
         } label: {
             Label("Change Server", systemImage: "chevron.backward")
@@ -245,7 +256,7 @@ public struct SignInView: View {
         case .server:
             return "Connect to Prismedia"
         case .login:
-            return "Welcome back"
+            return environment.switchingAccount ? "Switch account" : "Welcome back"
         case .firstRunSetup:
             return "Set up Prismedia"
         }
@@ -256,7 +267,7 @@ public struct SignInView: View {
         case .server:
             return "Enter the address you use to open your library."
         case .login:
-            return "Sign in to continue to your library."
+            return environment.switchingAccount ? "Sign in with another account." : "Sign in to continue to your library."
         case .firstRunSetup:
             return "Create the administrator account for this server."
         }

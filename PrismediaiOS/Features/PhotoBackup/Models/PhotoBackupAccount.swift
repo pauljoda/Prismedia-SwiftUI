@@ -10,7 +10,9 @@ struct PhotoBackupAccount: Equatable, Sendable {
         self.userID = userID
     }
 
-    init(session: AuthSession) {
+    /// Backup uses the same library-creation permission as the server upload routes.
+    init?(session: AuthSession) {
+        guard session.user.enabled, session.user.isAdmin || session.user.canCreateLibraries else { return nil }
         self.init(serverURL: session.serverURL, userID: session.user.id)
     }
 

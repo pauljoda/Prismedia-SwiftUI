@@ -14,6 +14,12 @@ public struct UserAccount: Codable, Hashable, Identifiable, Sendable {
     public let updatedAt: Date?
     public let libraryRootIDs: [UUID]?
 
+    private enum CodingKeys: String, CodingKey {
+        case id, username, displayName, role, allowNsfw, canCreateLibraries, canRequestContent
+        case enabled, lastLoginAt, createdAt, updatedAt
+        case libraryRootIDs = "libraryRootIds"
+    }
+
     public var isAdmin: Bool {
         role == .admin
     }

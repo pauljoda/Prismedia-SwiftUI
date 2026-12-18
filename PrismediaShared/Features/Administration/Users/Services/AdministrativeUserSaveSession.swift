@@ -10,7 +10,12 @@ final class AdministrativeUserSaveSession {
     private(set) var isSaving = false
     private(set) var error: String?
 
-    init(user: UserAccount?) { account = user }
+    private(set) var confirmed: AdministrativeUserDraft
+
+    init(user: UserAccount?) {
+        account = user
+        confirmed = AdministrativeUserDraft(user: user)
+    }
 
     func dismissError() { error = nil }
 
@@ -27,18 +32,27 @@ final class AdministrativeUserSaveSession {
         do {
             let saved: UserAccount
             if let account {
-                saved = try await service.update(
-                    id: account.id,
-                    mutation: draft.updateMutation(isSelf: account.id == currentUserID)
-                )
+                let changes = draft.updateMutation(from: confirmed, isSelf: account.id == currentUserID)
+                if changes == AdministrativeUserUpdateMutation() {
+                    saved = account
+                } else {
+                    saved = try await service.update(id: account.id, mutation: changes)
+                }
             } else {
                 saved = try await service.create(draft.createMutation)
             }
             account = saved
             hasSavedAccount = true
-            if !saved.isAdmin {
+            // PATCH omits library grants. Keep the last confirmed set until
+            // the separate replacement succeeds, even across partial retries.
+            let priorGrants = confirmed.rootIDs
+            confirmed = draft
+            confirmed.password = ""
+            confirmed.rootIDs = priorGrants
+            if !saved.isAdmin && (draft.rootIDs != priorGrants || libraryAccessNeedsRetry) {
                 libraryAccessNeedsRetry = true
                 try await service.replaceLibraryAccess(id: saved.id, rootIDs: Array(draft.rootIDs))
+                confirmed.rootIDs = draft.rootIDs
             }
             libraryAccessNeedsRetry = false
             return saved

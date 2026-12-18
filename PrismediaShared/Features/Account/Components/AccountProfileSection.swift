@@ -2,6 +2,8 @@ import SwiftUI
 
 struct AccountProfileSection: View {
     @State private var displayName: String
+    @State private var editing = false
+    @State private var failed = false
     @State private var isSaving = false
     @State private var message: String?
     let user: UserAccount
@@ -16,20 +18,53 @@ struct AccountProfileSection: View {
     }
 
     var body: some View {
-        Section("Profile") {
-            LabeledContent("Username", value: "@\(user.username)")
-            LabeledContent("Role", value: user.isAdmin ? "Administrator" : "Member")
-            TextField("Display name", text: $displayName)
-                .textContentType(.name)
+        Section {
+            HStack(spacing: PrismediaSpacing.medium) {
+                AccountAvatar(user: user, prominent: true)
+                VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
+                    Text(user.displayName).font(.title3.bold())
+                    Text("@\(user.username) · \(user.isAdmin ? "Administrator" : "Member")")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                Button(editing ? "Cancel" : "Edit Profile", systemImage: editing ? "xmark" : "pencil") {
+                    displayName = user.displayName
+                    message = nil
+                    editing.toggle()
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.glass)
                 .disabled(isSaving)
-            Button("Save Profile", systemImage: "checkmark") { Task { await save() } }
-                .disabled(
-                    !isValid || isSaving
-                        || displayName.trimmingCharacters(in: .whitespacesAndNewlines) == user.displayName)
-            if let message {
-                Text(message).font(.footnote).foregroundStyle(
-                    message == "Profile saved." ? .secondary : PrismediaColor.destructive)
+                .accessibilityIdentifier("account.edit-profile")
             }
+            .padding(.vertical, PrismediaSpacing.small)
+            if editing {
+                PrismediaFormField("Display name") {
+                    TextField("Display name", text: $displayName)
+                        .textContentType(.name)
+                        .disabled(isSaving)
+                        .onChange(of: displayName) { message = nil }
+                }
+                if !isValid {
+                    Text("Use 1 to 128 characters.").font(.footnote).foregroundStyle(PrismediaColor.destructive)
+                }
+                Button(isSaving ? "Saving…" : "Save Profile", systemImage: "checkmark") { Task { await save() } }
+                    .disabled(!isValid || isSaving || displayName.trimmingCharacters(in: .whitespacesAndNewlines) == user.displayName)
+            }
+            if let message {
+                Text(message).font(.footnote).foregroundStyle(failed ? PrismediaColor.destructive : PrismediaColor.textSecondary)
+            }
+            #if os(iOS) || os(macOS)
+                DisclosureGroup {
+                    LabeledContent("Libraries", value: user.isAdmin ? "All" : "Assigned only")
+                    LabeledContent("Create libraries", value: user.isAdmin || user.canCreateLibraries ? "Allowed" : "Off")
+                    LabeledContent("Request content", value: user.isAdmin || user.canRequestContent ? "Allowed" : "Off")
+                    LabeledContent("NSFW content", value: user.allowNsfw ? "Allowed" : "Off")
+                } label: {
+                    Label("Permissions", systemImage: "lock.shield")
+                }
+            #endif
         }
     }
 
@@ -39,15 +74,19 @@ struct AccountProfileSection: View {
     }
 
     private func save() async {
+        guard isValid, !isSaving else { return }
         isSaving = true
+        failed = false
         defer { isSaving = false }
         do {
             _ = try await service.updateProfile(
                 displayName: displayName.trimmingCharacters(in: .whitespacesAndNewlines)
             )
             await onSaved()
+            editing = false
             message = "Profile saved."
         } catch {
+            failed = true
             message = error.localizedDescription
         }
     }

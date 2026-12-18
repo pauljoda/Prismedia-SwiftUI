@@ -3,6 +3,8 @@ import SwiftUI
 struct AccountView: View {
     @Environment(PrismediaAppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
+    @State private var exit: AccountExit?
+    @State private var sessionRevision = 0
     let user: UserAccount
     let service: any AccountServicing
     let playbackPreferences: VideoPlaybackPreferences
@@ -13,40 +15,43 @@ struct AccountView: View {
                 AccountProfileSection(user: user, service: service) {
                     await environment.verifyCurrentSession()
                 }
-                #if os(iOS)
-                    if user.isAdmin || user.canCreateLibraries {
-                        Section {
-                            NavigationLink {
-                                PhotoBackupSettingsView()
-                            } label: {
-                                Label("Photo Backup", systemImage: "photo.on.rectangle.angled")
-                            }
-                            .accessibilityIdentifier("account.photo-backup")
+                Section {
+                    #if os(iOS)
+                        if user.isAdmin || user.canCreateLibraries {
+                            PhotoBackupStatusRow()
+                        }
+                    #endif
+                    if user.allowNsfw {
+                        Toggle(isOn: Binding(
+                            get: { environment.allowsNsfwContent },
+                            set: { environment.setAllowsNsfwContent($0) }
+                        )) {
+                            Label("Show NSFW Content", systemImage: "eye")
                         }
                     }
-                #endif
-                if user.allowNsfw {
-                    Section("Visibility") {
-                        Toggle(
-                            "Allow NSFW Content",
-                            isOn: Binding(
-                                get: { environment.allowsNsfwContent },
-                                set: { environment.setAllowsNsfwContent($0) }
-                            )
-                        )
+                    NavigationLink {
+                        Form { AccountPasswordSection(service: service) { sessionRevision += 1 } }
+                            .prismediaScreenBackground()
+                            .navigationTitle("Change Password")
+                    } label: {
+                        Label("Change Password", systemImage: "key")
                     }
                 }
                 VideoPlaybackEngineSettingsSection(
                     playbackPreferences: playbackPreferences
                 )
-                AccountPasswordSection(service: service) {}
                 AccountSessionsSection(service: service) { await environment.signOut() }
+                    .id(sessionRevision)
                 Section {
+                    Button("Switch Account", systemImage: "person.2") { exit = .switchAccount }
                     Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                        Task { await environment.signOut() }
+                        exit = .signOut
                     }
                 }
             }
+            .modifier(AccountExitConfirmation(action: $exit, user: user, onSignOut: {
+                Task { await environment.signOut() }
+            }))
             .prismediaScreenBackground()
             .navigationTitle("Account")
             .toolbar {
@@ -73,6 +78,9 @@ struct AccountView: View {
                 )
             )
         }
+        #if os(iOS)
+            .environment(PhotoBackupPreviewData.session())
+        #endif
     }
 
     #Preview("Account · Accessibility") {
@@ -87,5 +95,8 @@ struct AccountView: View {
             )
             .environment(\.dynamicTypeSize, .accessibility3)
         }
+        #if os(iOS)
+            .environment(PhotoBackupPreviewData.session())
+        #endif
     }
 #endif

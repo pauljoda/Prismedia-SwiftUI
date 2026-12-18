@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Chooses where this device's photos go and turns backup on.
 struct PhotoBackupSetupForm: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let service: any PhotoBackupServicing
     let backup: PhotoBackupSession
 
@@ -45,6 +46,7 @@ struct PhotoBackupSetupForm: View {
                 setupSections
             }
         }
+        .disabled(isTurningOn)
         .task { await load() }
         .sheet(isPresented: $isChoosingFolder) {
             if let library {
@@ -63,11 +65,29 @@ struct PhotoBackupSetupForm: View {
     @ViewBuilder
     private var setupSections: some View {
         Section {
-            Picker("Folder", selection: $choice) {
-                ForEach(PhotoBackupFolderChoice.allCases) { Text($0.title).tag($0) }
+            HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.medium) {
+                Image(systemName: "icloud.and.arrow.up")
+                    .foregroundStyle(PrismediaColor.materialSpectrumYellow)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
+                    Text("Back up this device").font(.headline)
+                    Text(backup.access == .undetermined
+                        ? "Your photos go to your Prismedia server. You’ll choose photo access when you turn on backup."
+                        : "Save copies to your Prismedia server without changing your photo library.")
+                        .font(.subheadline)
+                        .foregroundStyle(PrismediaColor.textSecondary)
+                }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            .padding(.vertical, PrismediaSpacing.extraSmall)
+            .accessibilityElement(children: .combine)
+        }
+
+        Section {
+            if typeSize.isAccessibilitySize {
+                folderPicker.pickerStyle(.menu)
+            } else {
+                folderPicker.pickerStyle(.segmented).labelsHidden()
+            }
 
             Picker("Library", selection: $libraryID) {
                 ForEach(libraries.items) { Text($0.label).tag(Optional($0.id)) }
@@ -75,9 +95,12 @@ struct PhotoBackupSetupForm: View {
 
             switch choice {
             case .new:
-                LabeledContent("Device Name") {
-                    TextField("Device Name", text: $deviceName)
-                        .multilineTextAlignment(.trailing)
+                LabeledContent("Folder Name") {
+                    TextField("Folder Name", text: $deviceName, axis: .vertical)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                        .onChange(of: deviceName) { _, value in
+                            if value.contains(where: \.isNewline) { deviceName = value.filter { !$0.isNewline } }
+                        }
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("photo-backup.device-name")
                 }
@@ -114,7 +137,13 @@ struct PhotoBackupSetupForm: View {
             ) {
                 Task { await turnOn() }
             }
-            .disabled(choice == .new ? trimmedName.isEmpty : folder == nil)
+            .disabled(backup.access == .denied || library == nil || (choice == .new ? trimmedName.isEmpty : folder == nil))
+        }
+    }
+
+    private var folderPicker: some View {
+        Picker("Folder", selection: $choice) {
+            ForEach(PhotoBackupFolderChoice.allCases) { Text($0.title).tag($0) }
         }
     }
 
@@ -136,15 +165,16 @@ struct PhotoBackupSetupForm: View {
     }
 
     private func turnOn() async {
-        guard let library, !isTurningOn else { return }
+        guard let library, let account = backup.account, !isTurningOn else { return }
         isTurningOn = true
         errorMessage = nil
         defer { isTurningOn = false }
-        guard await backup.requestAccess().allowsReading else { return }
+        guard await backup.requestAccess().allowsReading, account == backup.account else { return }
         do {
             switch choice {
             case .new:
                 let created = try await service.createFolder(named: trimmedName, in: library)
+                guard account == backup.account else { return }
                 await start(in: created, of: library, isNewFolder: true)
             case .existing:
                 guard let folder else { return }
@@ -172,10 +202,11 @@ struct PhotoBackupSetupForm: View {
 
     /// The server may spell the folder differently, so its own listing decides the path.
     private func useTakenFolder() {
-        guard let library else { return }
+        guard let library, let account = backup.account else { return }
         Task {
             do {
                 let existing = try await service.folders(in: library, path: "")
+                guard account == backup.account else { return }
                 folder = existing.first { $0.name.localizedCaseInsensitiveCompare(trimmedName) == .orderedSame }
                 choice = .existing
                 if folder != nil { await turnOn() }

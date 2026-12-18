@@ -13,7 +13,7 @@ final class PhotoBackupSession {
     private(set) var service: (any PhotoBackupServicing)?
 
     @ObservationIgnored weak var background: (any PhotoBackupBackgroundExecuting)?
-    @ObservationIgnored private var account: PhotoBackupAccount?
+    private(set) var account: PhotoBackupAccount?
     @ObservationIgnored private var run: Task<Void, Never>?
     @ObservationIgnored private var runID = 0
     private let source: any PhotoBackupSource
@@ -38,6 +38,7 @@ final class PhotoBackupSession {
         self.service = service
         guard account != self.account else { return }
         stop()
+        runID += 1
         self.account = account
         configuration = account.flatMap(configurations.load(for:))
         activity = .idle
@@ -55,6 +56,7 @@ final class PhotoBackupSession {
     func turnOn(_ configuration: PhotoBackupConfiguration, isNewFolder: Bool) async {
         guard let account else { return }
         if isNewFolder { await ledger.reset(for: configuration.destination, account: account) }
+        guard account == self.account, !Task.isCancelled else { return }
         self.configuration = configuration
         configurations.save(configuration, for: account)
         startFromUser()

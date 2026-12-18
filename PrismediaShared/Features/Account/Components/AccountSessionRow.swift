@@ -1,31 +1,36 @@
 import SwiftUI
 
 struct AccountSessionRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let session: AccountSession
     let isWorking: Bool
     let onRevoke: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: PrismediaSpacing.medium) {
-            Image(systemName: session.isCurrent ? "iphone.gen3" : "display")
-                .foregroundStyle(session.isCurrent ? PrismediaColor.accent : PrismediaColor.textSecondary)
-            VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-                Text(title)
-                HStack {
-                    if session.isCurrent { Text("This device").foregroundStyle(.tint) }
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: PrismediaSpacing.small))
+            : AnyLayout(HStackLayout(spacing: PrismediaSpacing.medium))
+        layout {
+            HStack(alignment: .top, spacing: PrismediaSpacing.medium) {
+                Image(systemName: session.isCurrent ? "checkmark.circle" : "display")
+                    .foregroundStyle(session.isCurrent ? PrismediaColor.accent : PrismediaColor.textSecondary)
+                VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
+                    Text(title).font(.subheadline.weight(.semibold))
+                    if session.isCurrent { Text("This device").font(.caption.bold()) }
                     Text("Active \(session.lastSeenAt, format: .relative(presentation: .named))")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                if let version = session.applicationVersion {
-                    Text("Version \(version)").font(.caption2).foregroundStyle(.tertiary)
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let version = session.applicationVersion {
+                        Text("Version \(version)").font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
             Button(session.isCurrent ? "Sign Out" : "Revoke", role: .destructive, action: onRevoke)
+                .buttonStyle(.glass)
                 .disabled(isWorking)
+                .accessibilityHint(Text(title))
         }
-        .accessibilityElement(children: .combine)
     }
 
     private var title: String {
