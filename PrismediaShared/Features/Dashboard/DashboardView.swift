@@ -15,6 +15,8 @@ struct DashboardView: View {
     @State private var pinRefresh = 0
     private let continueService: ContinueService?
     private let onOpenActivity: ((ActivitySection) -> Void)?
+    @State private var suggestions: [PersonalDiscoveryShelf] = []
+    private let discovery: PersonalDiscoveryService?
     private let pinService: SearchPinService?
     private let onOpenSearch: (String, SearchHubFilterState) -> Void
     private let service: DashboardService
@@ -33,6 +35,7 @@ struct DashboardView: View {
     init(
         loader: any DashboardLoading,
         pinService: SearchPinService? = nil,
+        discovery: PersonalDiscoveryService? = nil,
         continueService: ContinueService? = nil,
         onOpenActivity: ((ActivitySection) -> Void)? = nil,
         onOpenSearch: @escaping (String, SearchHubFilterState) -> Void = { _, _ in },
@@ -53,6 +56,7 @@ struct DashboardView: View {
         _allowsNsfwContent = allowsNsfwContent
         service = DashboardService(loader: loader)
         self.pinService = pinService
+        self.discovery = discovery
         self.continueService = continueService
         self.onOpenActivity = onOpenActivity
         self.onOpenSearch = onOpenSearch
@@ -142,6 +146,7 @@ struct DashboardView: View {
                                     items: snapshot.recentItems,
                                     onSelect: onOpenActivity.map { open in { open(.history) } }
                                 )
+                                PersonalDiscoveryShelves(shelves: suggestions)
                                 ForEach(snapshot.sections) { section in
                                     DashboardShelfView(
                                         title: section.title,
@@ -249,6 +254,17 @@ struct DashboardView: View {
                 pinsFailed = true
             }
         }
+        #if os(iOS) || os(macOS)
+            .task(id: activePinRevision) {
+                guard let discovery, activePinRevision != nil, discovery.showsOnHome else {
+                    suggestions = []
+                    return
+                }
+                let loaded = (try? await discovery.shelves()) ?? []
+                guard !Task.isCancelled else { return }
+                suggestions = loaded
+            }
+        #endif
         .accessibilityIdentifier("shell.dashboard")
     }
 

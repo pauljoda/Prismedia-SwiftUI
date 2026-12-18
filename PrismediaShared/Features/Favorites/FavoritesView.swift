@@ -9,6 +9,7 @@ struct FavoritesView: View {
     @State private var selectedSectionID: FavoritesSection.ID?
 
     private let service: FavoritesService
+    private let discovery: PersonalDiscoveryService?
     private let gridLoader: any EntityGridLoading
     private let detailDependencies: EntityDetailDependencies
     private let reloadRevision: Int
@@ -17,6 +18,7 @@ struct FavoritesView: View {
 
     init(
         loader: any FavoritesLoading,
+        discovery: PersonalDiscoveryService? = nil,
         gridLoader: any EntityGridLoading,
         detailDependencies: EntityDetailDependencies,
         navigationPath: Binding<NavigationPath> = .constant(NavigationPath()),
@@ -25,6 +27,7 @@ struct FavoritesView: View {
         mutationService: (any EntityGridMutationServicing)? = nil
     ) {
         service = FavoritesService(loader: loader)
+        self.discovery = discovery
         self.gridLoader = gridLoader
         self.detailDependencies = detailDependencies
         _navigationPath = navigationPath
@@ -36,64 +39,78 @@ struct FavoritesView: View {
     var body: some View {
         NavigationStack(path: $navigationPath) {
             Group {
-                switch snapshot.state {
-                case .idle, .loading:
-                    PrismediaLoadingView("Loading favorites…")
-
-                case .content:
-                    if usesSectionPanes {
-                        PrismediaWidePanes {
-                            FavoritesSectionList(
-                                sections: favoritedSections,
-                                selectedID: focusedSection?.id,
-                                onSelect: { selectedSectionID = $0.id }
-                            )
-                        } secondary: {
-                            if let focusedSection {
-                                sectionGrid(focusedSection.definition)
-                                    .id(focusedSection.id)
-                            }
-                        } combined: {
-                            sectionRails
-                        }
-                    } else {
-                        sectionRails
-                    }
-
-                case .empty:
-                    ScrollView {
-                        ContentUnavailableView(
-                            "No Favorites Yet",
-                            systemImage: "heart",
-                            description: Text(
-                                "Entities you mark as favorites will appear here."
-                            )
+                #if os(iOS) || os(macOS)
+                    if let discovery {
+                        PersonalLibraryContents(
+                            discovery: discovery, gridLoader: gridLoader, dependencies: detailDependencies,
+                            actionPolicy: actionPolicy, revision: reloadRevision, onManage: openSection
                         )
-                        .frame(maxWidth: .infinity, minHeight: 320)
+                        .id(gridLoader.allowsNsfwContent)
+                    } else {
+                        overview
                     }
-                    .scrollBounceBehavior(.always, axes: .vertical)
-                }
+                #else
+                    overview
+                #endif
             }
             .prismediaScreenBackground()
             .navigationTitle("Favorites")
             .prismediaInlineNavigationTitle()
-            .refreshable {
-                await PrismediaRefreshAction.perform {
-                    _ = await reload(preservingContent: true)
-                }
-            }
             .navigationDestination(for: FavoritesSectionDefinition.self) { section in
                 sectionGrid(section)
             }
             .prismediaEntityDestinations(dependencies: detailDependencies)
         }
+        .accessibilityIdentifier("shell.favorites")
+    }
+
+    private var overview: some View {
+        Group {
+            switch snapshot.state {
+            case .idle, .loading:
+                PrismediaLoadingView("Loading favorites…")
+
+            case .content:
+                if usesSectionPanes {
+                    PrismediaWidePanes {
+                        FavoritesSectionList(
+                            sections: favoritedSections,
+                            selectedID: focusedSection?.id,
+                            onSelect: { selectedSectionID = $0.id }
+                        )
+                    } secondary: {
+                        if let focusedSection {
+                            sectionGrid(focusedSection.definition)
+                                .id(focusedSection.id)
+                        }
+                    } combined: {
+                        sectionRails
+                    }
+                } else {
+                    sectionRails
+                }
+
+            case .empty:
+                ScrollView {
+                    ContentUnavailableView(
+                        "No Favorites Yet",
+                        systemImage: "heart",
+                        description: Text(
+                            "Entities you mark as favorites will appear here."
+                        )
+                    )
+                    .frame(maxWidth: .infinity, minHeight: 320)
+                }
+                .scrollBounceBehavior(.always, axes: .vertical)
+            }
+        }
+        .refreshable { _ = await reload(preservingContent: true) }
         .task(id: reloadRevision) {
             guard loadedRevision != reloadRevision else { return }
             if await reload(preservingContent: true) {
                 loadedRevision = reloadRevision
             }
         }
-        .accessibilityIdentifier("shell.favorites")
     }
 
     private var sectionRails: some View {

@@ -3,6 +3,63 @@ import XCTest
 @testable import PrismediaCore
 
 final class FavoritesServiceTests: XCTestCase {
+    func testMixedViewsKeepActiveFiltersWhileSeparatingRatingsFromHearts() {
+        var selection = FavoritesSelection()
+        XCTAssertEqual(selection.query.favorite, true)
+        XCTAssertEqual(selection.query.sort, PrismediaContractCodes.EntityListSort.favoritedAt)
+        XCTAssertTrue(selection.query.sortDescending)
+        XCTAssertTrue(selection.query.kinds.isEmpty)
+        selection.kind = .movie
+        selection.hasFile = false
+        selection.select(.discover)
+        selection.select(.rated)
+        XCTAssertNil(selection.query.favorite)
+        XCTAssertEqual(selection.query.ratingMin, 1)
+        XCTAssertEqual(selection.query.sort, PrismediaContractCodes.EntityListSort.rating)
+        XCTAssertEqual(selection.query.kind, .movie)
+        XCTAssertEqual(selection.query.hasFile, false)
+        selection.minimumRating = 4
+        selection.select(.favorites)
+        XCTAssertEqual(selection.query.ratingMin, 4)
+        XCTAssertEqual(selection.query.favorite, true)
+        selection.clearFilters()
+        XCTAssertNil(selection.query.ratingMin)
+        XCTAssertNil(selection.query.hasFile)
+        XCTAssertNil(selection.query.kind)
+        XCTAssertEqual(selection.query.favorite, true)
+    }
+
+    @MainActor
+    func testDiscoveryUsesViewerVisibilityAndStoresHomeChoicePerServerAndAccount() async throws {
+        let server = URL(string: "https://media.example.test")!
+        let userID = UUID()
+        let loader = MockHTTPDataLoader(responses: [
+            .json("""
+            {"shelves":[{"title":"Rediscover","items":[
+                {"id":"\(UUID().uuidString)","kind":"movie","title":"The Snow Line","rating":5,"isFavorite":true}
+            ]},{"title":"Empty","items":[]}]}
+            """)
+        ])
+        let client = PrismediaAPIClient(serverURL: server, accessToken: "token", loader: loader)
+        let suite = "discovery-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let service = PersonalDiscoveryService(loader: client, userID: userID, server: server, defaults: defaults)
+        let shelves = try await service.shelves()
+        XCTAssertEqual(shelves.map(\.title), ["Rediscover"])
+        XCTAssertEqual(shelves.first?.items.first?.rating, 5)
+        let url = try XCTUnwrap(loader.requests.first?.url)
+        XCTAssertEqual(url.path, "/api/entities/personal-discovery")
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(query?.first(where: { $0.name == "hideNsfw" })?.value, "true")
+        XCTAssertTrue(service.showsOnHome)
+        service.showsOnHome = false
+        XCTAssertFalse(PersonalDiscoveryService(loader: client, userID: userID, server: server, defaults: defaults).showsOnHome)
+        XCTAssertTrue(PersonalDiscoveryService(loader: client, userID: UUID(), server: server, defaults: defaults).showsOnHome)
+        let otherServer = URL(string: "https://other.example.test")!
+        XCTAssertTrue(PersonalDiscoveryService(loader: client, userID: userID, server: otherServer, defaults: defaults).showsOnHome)
+    }
+
     @MainActor
     func testFavoritesOverviewLoadsEveryKindInOneBoundedRequest() async {
         let book = favoriteItem(1, kind: .book, title: "Book")

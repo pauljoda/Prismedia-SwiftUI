@@ -272,6 +272,7 @@ public struct PrismediaShellView: View {
             DashboardView(
                 loader: PrismediaDashboardLoader(client: client),
                 pinService: SearchPinService(client: client),
+                discovery: PersonalDiscoveryService(loader: client, userID: user.id, server: client.serverURL),
                 continueService: ContinueService(
                     loader: PrismediaConsumptionStatisticsLoader(client: client),
                     dependencies: detailDependencies
@@ -314,6 +315,7 @@ public struct PrismediaShellView: View {
         case .favorites:
             FavoritesView(
                 loader: PrismediaFavoritesLoader(client: client),
+                discovery: PersonalDiscoveryService(loader: client, userID: user.id, server: client.serverURL),
                 gridLoader: PrismediaEntityGridLoader(client: client),
                 detailDependencies: detailDependencies,
                 navigationPath: pagePathBinding(

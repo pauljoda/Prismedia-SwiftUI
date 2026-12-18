@@ -489,6 +489,7 @@ public enum PrismediaContractCodes {
         public static let `title` = "title"
         public static let `dateAdded` = "date-added"
         public static let `dateTaken` = "date-taken"
+        public static let `favoritedAt` = "favorited-at"
         public static let `rating` = "rating"
         public static let `random` = "random"
         public static let `lastActive` = "last-active"
