@@ -25,7 +25,8 @@ final class AdministrationAPIClientTests: XCTestCase {
         let sessions = try await client.listOwnSessions()
         try await client.revokeOwnSession(id: sessionID)
 
-        XCTAssertEqual(sessions.first?.isCurrent, true)
+        XCTAssertEqual(sessions.items.first?.isCurrent, true)
+        XCTAssertNil(sessions.deviceCleanup, "Older servers still support manual session management.")
         XCTAssertEqual(
             loader.requests.map(\.url?.path),
             [
@@ -37,6 +38,44 @@ final class AdministrationAPIClientTests: XCTestCase {
         let passwordBody = try jsonBody(loader.requests[1])
         XCTAssertEqual(passwordBody["currentPassword"] as? String, "old-secret")
         XCTAssertEqual(passwordBody["newPassword"] as? String, "new-secret")
+    }
+
+    func testDeviceCleanupUsesOneUpdateAndReturnsOnlyRemainingSessions() async throws {
+        let loader = MockHTTPDataLoader(responses: [
+            .json(#"{"items":[{"id":"\#(sessionID)","createdAt":"2026-07-01T12:00:00Z","lastSeenAt":"2026-07-16T12:00:00Z","isCurrent":false}],"deviceCleanup":{"enabled":false,"days":60}}"#),
+            .json(#"{"items":[],"deviceCleanup":{"enabled":true,"days":30}}"#),
+            .json(#"{"items":[],"deviceCleanup":{"enabled":false,"days":30}}"#),
+        ])
+        let service = AccountService(client: PrismediaAPIClient(serverURL: serverURL, accessToken: "token", loader: loader))
+        let initial = try await service.sessions()
+        XCTAssertEqual(initial.items.map(\.id), [sessionID])
+        XCTAssertEqual(initial.deviceCleanup, AccountDeviceCleanup(enabled: false, days: 60))
+
+        let enabled = AccountDeviceCleanup(enabled: true, days: 30)
+        let updated = try await service.updateDeviceCleanup(enabled)
+        XCTAssertEqual(updated.deviceCleanup, enabled)
+        XCTAssertTrue(updated.items.isEmpty)
+
+        let disabled = AccountDeviceCleanup(enabled: false, days: 30)
+        let off = try await service.updateDeviceCleanup(disabled)
+        XCTAssertEqual(off.deviceCleanup, disabled)
+        XCTAssertEqual(loader.requests.map(\.httpMethod), ["GET", "PUT", "PUT"])
+        for (request, policy) in zip(loader.requests.dropFirst(), [enabled, disabled]) {
+            XCTAssertEqual(request.url?.path, "/api/auth/sessions/cleanup")
+            let body = try jsonBody(request)
+            XCTAssertEqual(body["enabled"] as? Bool, policy.enabled)
+            XCTAssertEqual(body["days"] as? Int, policy.days)
+        }
+    }
+
+    func testDeviceCleanupConfirmsChangesThatCanEndExistingSessions() {
+        let off = AccountDeviceCleanup(enabled: false, days: 60)
+        let normal = AccountDeviceCleanup(enabled: true, days: 60)
+        let shorter = AccountDeviceCleanup(enabled: true, days: 30)
+        XCTAssertTrue(normal.requiresConfirmation(from: off))
+        XCTAssertTrue(shorter.requiresConfirmation(from: normal))
+        XCTAssertFalse(normal.requiresConfirmation(from: shorter))
+        XCTAssertFalse(off.requiresConfirmation(from: normal))
     }
 
     func testLibraryRootWorkflowUsesBrowseCreatePatchRescanAccessAndConfigurationOnlyDeleteContracts() async throws {

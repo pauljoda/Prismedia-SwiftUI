@@ -4,7 +4,13 @@ import Foundation
     struct AccountPreviewService: AccountServicing {
         func updateProfile(displayName: String) async throws -> UserAccount { PrismediaPreviewData.user }
         func changePassword(currentPassword: String, newPassword: String) async throws {}
-        func sessions() async throws -> [AccountSession] {
+        func sessions() async throws -> AccountSessionsResponse {
+            AccountSessionsResponse(items: devices, deviceCleanup: AccountDeviceCleanup(enabled: false, days: 60))
+        }
+        func updateDeviceCleanup(_ policy: AccountDeviceCleanup) async throws -> AccountSessionsResponse {
+            AccountSessionsResponse(items: devices, deviceCleanup: policy)
+        }
+        private var devices: [AccountSession] {
             [
                 AccountSession(
                     id: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!,

@@ -172,7 +172,16 @@ final class PhotoBackupTests: XCTestCase {
             ledger: PhotoBackupLedgerStore(directory: directory))
         session.connect(account: account, service: service)
 
+        XCTAssertTrue(session.showsTimelineCard)
+        session.dismissSetup()
+        XCTAssertFalse(session.showsTimelineCard)
+        session.connect(account: PhotoBackupAccount(serverURL: account.serverURL, userID: UUID()), service: service)
+        XCTAssertTrue(session.showsTimelineCard)
+        session.connect(account: account, service: service)
+        XCTAssertFalse(session.showsTimelineCard)
+
         await session.turnOn(configuration, isNewFolder: true)
+        XCTAssertTrue(session.showsTimelineCard)
         let finished = await session.waitUntilFinished()
         XCTAssertTrue(finished)
         XCTAssertEqual(session.progress, PhotoBackupProgress(backedUp: 1, total: 1))

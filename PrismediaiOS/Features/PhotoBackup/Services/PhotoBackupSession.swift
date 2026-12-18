@@ -31,6 +31,16 @@ final class PhotoBackupSession {
         access = source.access()
     }
 
+    private var dismissedSetup = false
+    var showsTimelineCard: Bool { account != nil && (configuration != nil || !dismissedSetup) }
+
+    /// Hides only this account’s setup invitation on this device. Active backups remain visible.
+    func dismissSetup() {
+        guard let account, configuration == nil else { return }
+        configurations.dismissSetup(for: account)
+        dismissedSetup = true
+    }
+
     var isRunning: Bool { activity == .running }
 
     /// Follows the signed-in account. Signing out stops the backup but keeps its choices for next time.
@@ -40,6 +50,7 @@ final class PhotoBackupSession {
         stop()
         runID += 1
         self.account = account
+        dismissedSetup = account.map(configurations.dismissedSetup(for:)) ?? false
         configuration = account.flatMap(configurations.load(for:))
         activity = .idle
         progress = nil

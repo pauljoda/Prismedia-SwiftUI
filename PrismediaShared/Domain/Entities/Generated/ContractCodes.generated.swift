@@ -1266,6 +1266,7 @@ public enum PrismediaContractCodes {
         public static let `invalidConsumptionEventKind` = "invalid_consumption_event_kind"
         public static let `invalidConsumptionStatisticsWindow` = "invalid_consumption_statistics_window"
         public static let `invalidCredentials` = "invalid_credentials"
+        public static let `invalidDeviceCleanupDays` = "invalid_device_cleanup_days"
         public static let `invalidEntity` = "invalid_entity"
         public static let `invalidEntityImageUpload` = "invalid_entity_image_upload"
         public static let `invalidEntityKind` = "invalid_entity_kind"

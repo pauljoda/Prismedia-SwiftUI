@@ -18,8 +18,13 @@ extension PrismediaAPIClient {
         )
     }
 
-    public func listOwnSessions() async throws -> [AccountSession] {
-        try await send(AccountSessionsResponse.self, path: "/api/auth/sessions").items
+    public func listOwnSessions() async throws -> AccountSessionsResponse {
+        try await send(AccountSessionsResponse.self, path: "/api/auth/sessions")
+    }
+
+    /// Applies the idle limit and returns the remaining sessions in the same request.
+    public func updateOwnDeviceCleanup(_ policy: AccountDeviceCleanup) async throws -> AccountSessionsResponse {
+        try await send(AccountSessionsResponse.self, path: "/api/auth/sessions/cleanup", method: "PUT", body: policy)
     }
 
     public func revokeOwnSession(id: UUID) async throws {

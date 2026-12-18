@@ -122,6 +122,9 @@ public struct PrismediaShellView: View {
                 )
                 .environment(\.prismediaPageIsActive, router.selectedTab == .search)
             }
+            #if os(iOS)
+                .accessibilityIdentifier(BrowseTabHold.identifier)
+            #endif
         }
         .prismediaAdaptiveAppTabStyle()
         .onAppear {
@@ -551,6 +554,10 @@ public struct PrismediaShellView: View {
                                 videoPlaybackSession: session
                             )
                             .tabBarMinimizeBehavior(.onScrollDown)
+                            .gesture(BrowseTabHold(enabled: user.allowNsfw) {
+                                guard environment.session?.user.allowNsfw == true else { return }
+                                environment.setAllowsNsfwContent(!environment.allowsNsfwContent)
+                            })
                         }
                     })
             }

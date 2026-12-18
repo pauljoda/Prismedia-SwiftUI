@@ -13,7 +13,11 @@ public struct AccountService: AccountServicing {
         try await client.changeOwnPassword(currentPassword: currentPassword, newPassword: newPassword)
     }
 
-    public func sessions() async throws -> [AccountSession] { try await client.listOwnSessions() }
+    public func sessions() async throws -> AccountSessionsResponse { try await client.listOwnSessions() }
+
+    public func updateDeviceCleanup(_ policy: AccountDeviceCleanup) async throws -> AccountSessionsResponse {
+        try await client.updateOwnDeviceCleanup(policy)
+    }
 
     public func revoke(sessionID: UUID) async throws { try await client.revokeOwnSession(id: sessionID) }
 }

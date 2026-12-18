@@ -17,5 +17,15 @@ struct PhotoBackupConfigurationStore {
         defaults?.set(configuration.flatMap { try? JSONEncoder().encode($0) }, forKey: key(account))
     }
 
+    private static let dismissalPrefix = "prismedia.photo-backup.dismissed.v1."
+
+    func dismissedSetup(for account: PhotoBackupAccount) -> Bool {
+        defaults?.bool(forKey: Self.dismissalPrefix + account.storageKey) ?? false
+    }
+
+    func dismissSetup(for account: PhotoBackupAccount) {
+        defaults?.set(true, forKey: Self.dismissalPrefix + account.storageKey)
+    }
+
     private func key(_ account: PhotoBackupAccount) -> String { Self.keyPrefix + account.storageKey }
 }

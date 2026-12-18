@@ -10,7 +10,7 @@
 
         var body: some View {
             PhotoBrowser(photos: photos, showsAnniversaries: true) {
-                if allowsBackup { PhotoBackupCard(backup: backup) }
+                if allowsBackup && backup.showsTimelineCard { PhotoBackupCard(backup: backup) }
             }
             .navigationTitle("Timeline")
             .toolbar {

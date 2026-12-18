@@ -16,10 +16,12 @@
                     Button(action: presenter.openPhotoBackup) {
                         HStack(spacing: PrismediaSpacing.small) {
                             PhotoBackupSummary(backup: backup)
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(PrismediaColor.textMuted)
-                                .accessibilityHidden(true)
+                            if backup.configuration != nil {
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(PrismediaColor.textMuted)
+                                    .accessibilityHidden(true)
+                            }
                         }
                         .padding(PrismediaSpacing.medium)
                         .contentShape(.rect)
@@ -27,7 +29,13 @@
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("photos.backup.open")
 
-                    if backup.isRunning {
+                    if backup.configuration == nil {
+                        PrismediaButton("Dismiss Photo Backup suggestion", systemImage: "xmark", form: .compactIcon) {
+                            backup.dismissSetup()
+                        }
+                        .accessibilityIdentifier("photos.backup.dismiss")
+                        .padding(.trailing, PrismediaSpacing.medium)
+                    } else if backup.isRunning {
                         PrismediaButton("Stop Backup", systemImage: "stop.fill", form: .compactIcon) { backup.stop() }
                             .padding(.trailing, PrismediaSpacing.medium)
                     } else if canRetry {

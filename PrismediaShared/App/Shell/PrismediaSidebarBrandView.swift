@@ -33,6 +33,9 @@ struct PrismediaSidebarBrandView: View {
         }
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.65, perform: toggleNsfwContent)
+        #if os(iOS)
+            .sensoryFeedback(.impact(weight: .medium), trigger: environment.allowsNsfwContent)
+        #endif
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("shell.sidebar.brand")
         .accessibilityLabel(
