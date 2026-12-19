@@ -29,6 +29,7 @@ struct DashboardView: View {
     private let reloadRevision: Int
     private let onSelectSection: (DashboardSectionDefinition) -> Void
     private let onOpenAccount: () -> Void
+    private let onOpenAssistant: (() -> Void)?
     private let onOpenSettings: (() -> Void)?
     private let onSignOut: () -> Void
 
@@ -49,6 +50,7 @@ struct DashboardView: View {
         reloadRevision: Int = 0,
         onSelectSection: @escaping (DashboardSectionDefinition) -> Void,
         onOpenAccount: @escaping () -> Void = {},
+        onOpenAssistant: (() -> Void)? = nil,
         onOpenSettings: (() -> Void)?,
         onSignOut: @escaping () -> Void
     ) {
@@ -68,6 +70,7 @@ struct DashboardView: View {
         self.reloadRevision = reloadRevision
         self.onSelectSection = onSelectSection
         self.onOpenAccount = onOpenAccount
+        self.onOpenAssistant = onOpenAssistant
         self.onOpenSettings = onOpenSettings
         self.onSignOut = onSignOut
     }
@@ -196,6 +199,13 @@ struct DashboardView: View {
                             }
                         }
                         .sharedBackgroundVisibility(.hidden)
+                    }
+                    if let onOpenAssistant {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Assistant", systemImage: "sparkles", action: onOpenAssistant)
+                                .accessibilityIdentifier("dashboard.assistant")
+                        }
+                        .sharedBackgroundVisibility(usesCompactHome ? .hidden : .automatic)
                     }
                 #elseif os(tvOS)
                     ToolbarItem(placement: .principal) {

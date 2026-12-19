@@ -1,0 +1,149 @@
+import Foundation
+import Observation
+
+/// The signed-in person's assistant chat. App-scoped so a conversation survives navigation, the
+/// fold, and closing the panel; replaced when the account or adult-content setting changes.
+@MainActor @Observable
+public final class AssistantSession {
+    /// Whether the chat panel or sheet is showing.
+    public var isPresented = false
+    /// Whether the server offers the assistant. Nil until checked.
+    public private(set) var isAvailable: Bool?
+    public private(set) var serverStatus: AssistantServerStatus?
+    public private(set) var messages: [AssistantMessage] = []
+    public private(set) var conversationID: UUID?
+    public private(set) var conversations: [AssistantConversationSummary] = []
+    public private(set) var phase = AssistantChatPhase.idle
+    /// What the person was viewing when they opened the chat.
+    public private(set) var context: AssistantContext?
+    /// Whether to send `context` with the next message.
+    public var includesContext = true
+
+    private var streamTask: Task<Void, Never>?
+    private var activeRunID: UUID?
+
+    public init() {}
+
+    /// Opens the chat, remembering what was on screen.
+    public func present(context: AssistantContext?) {
+        if phase != .streaming { self.context = context }
+        includesContext = context != nil
+        isPresented = true
+    }
+
+    /// Checks once whether the server offers the assistant; older servers do not.
+    public func checkAvailability(using service: some AssistantServicing) async {
+        guard isAvailable == nil else { return }
+        do {
+            serverStatus = try await service.status()
+            isAvailable = true
+        } catch {
+            isAvailable = false
+        }
+    }
+
+    /// Sends `text` and streams the reply into the transcript.
+    public func send(_ text: String, using service: some AssistantServicing, showsNsfw: Bool) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, phase != .streaming else { return }
+        messages.append(AssistantMessage(id: UUID().uuidString, role: .user, parts: [.text(id: "user", text: trimmed)]))
+        let context = includesContext ? context : nil
+        let conversationID = conversationID
+        run(using: service) {
+            try await service.send(conversationID: conversationID, text: trimmed, context: context, showsNsfw: showsNsfw)
+        }
+    }
+
+    /// Stops the reply and the server run behind it.
+    public func stop(using service: some AssistantServicing) {
+        streamTask?.cancel()
+        streamTask = nil
+        phase = .idle
+        guard let runID = activeRunID else { return }
+        activeRunID = nil
+        Task { try? await service.cancel(runID: runID) }
+    }
+
+    /// Clears the transcript to start a new conversation.
+    public func startNew(using service: some AssistantServicing) {
+        stop(using: service)
+        messages = []
+        conversationID = nil
+    }
+
+    /// Loads the history list.
+    public func refreshConversations(using service: some AssistantServicing) async {
+        conversations = (try? await service.conversations()) ?? conversations
+    }
+
+    /// Opens a saved conversation, resuming its last reply if it is still running.
+    public func open(_ id: UUID, using service: some AssistantServicing) async {
+        stop(using: service)
+        do {
+            messages = try await service.conversation(id: id)
+            conversationID = id
+            phase = .idle
+            if let last = messages.last, last.role == .assistant, last.runInfo?.isActive == true, let runID = last.runID {
+                messages.removeLast()
+                run(using: service) { try await service.resume(runID: runID) }
+            }
+        } catch {
+            phase = .failed(String(localized: "Could not open the conversation."))
+        }
+    }
+
+    /// Deletes a saved conversation; clears the transcript when it is the open one.
+    public func delete(_ id: UUID, using service: some AssistantServicing) async {
+        do {
+            try await service.deleteConversation(id: id)
+            conversations.removeAll { $0.id == id }
+            if conversationID == id { startNew(using: service) }
+        } catch {
+            phase = .failed(String(localized: "Could not delete the conversation."))
+        }
+    }
+
+    private func run(
+        using service: some AssistantServicing,
+        _ open: @escaping @MainActor () async throws -> AsyncThrowingStream<AssistantStreamChunk, Error>
+    ) {
+        phase = .streaming
+        let replyID = UUID().uuidString
+        messages.append(AssistantMessage(id: replyID, role: .assistant))
+        let index = messages.count - 1
+        streamTask = Task { [weak self] in
+            var reply = AssistantMessage(id: replyID, role: .assistant)
+            var failure: String?
+            do {
+                for try await chunk in try await open() {
+                    guard let self, !Task.isCancelled else { return }
+                    if case .start(_, let conversation, let run) = chunk {
+                        if let conversation { self.conversationID = conversation }
+                        self.activeRunID = run
+                    }
+                    if let message = reply.apply(chunk) { failure = message }
+                    if self.messages.indices.contains(index) { self.messages[index] = reply }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                failure = Self.message(for: error)
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.activeRunID = nil
+            self.streamTask = nil
+            if let failure, reply.runInfo?.status != PrismediaContractCodes.AssistantRunStatus.failed {
+                self.phase = .failed(failure)
+            } else {
+                self.phase = .idle
+            }
+            await self.refreshConversations(using: service)
+        }
+    }
+
+    private static func message(for error: Error) -> String {
+        if case PrismediaAPIError.httpStatus(_, let problem?) = error { return problem.message }
+        if (error as? URLError)?.code == .notConnectedToInternet { return String(localized: "You are offline.") }
+        return String(localized: "The assistant could not be reached.")
+    }
+}

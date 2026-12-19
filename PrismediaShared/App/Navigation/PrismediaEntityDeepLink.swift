@@ -30,7 +30,7 @@ public enum PrismediaEntityDeepLink {
               let entityID = UUID(uuidString: segments[1])
         else { return nil }
 
-        return EntityLink(entityID: entityID, kind: kind, intent: intent(from: components))
+        return EntityLink(entityID: entityID, kind: kind, intent: intent(from: components), startSeconds: startSeconds(from: components))
     }
 
     private static func queryLink(from components: URLComponents) -> EntityLink? {
@@ -42,10 +42,19 @@ public enum PrismediaEntityDeepLink {
             let idValue = values["id"] ?? values["entityid"],
             let entityID = UUID(uuidString: idValue)
         else { return nil }
-        return EntityLink(entityID: entityID, kind: kind, intent: intent(from: components))
+        return EntityLink(entityID: entityID, kind: kind, intent: intent(from: components), startSeconds: startSeconds(from: components))
+    }
+
+    /// `t=` in seconds starts playback there, as on the web; it implies playback.
+    private static func startSeconds(from components: URLComponents) -> Double? {
+        guard let value = components.queryItems?.first(where: { $0.name.lowercased() == "t" })?.value,
+            let seconds = Double(value), seconds.isFinite, seconds >= 0
+        else { return nil }
+        return seconds
     }
 
     private static func intent(from components: URLComponents) -> EntityNavigationIntent {
+        if startSeconds(from: components) != nil { return .playback }
         let value = components.queryItems?
             .first { $0.name.lowercased() == "intent" }?
             .value?
@@ -118,7 +127,8 @@ public enum PrismediaEntityDeepLink {
             kind: kind,
             parentEntityID: parentEntityID,
             parentKind: parentEntityID == nil ? nil : navigation?.requiredAncestorKind,
-            intent: intent(from: components)
+            intent: intent(from: components),
+            startSeconds: startSeconds(from: components)
         )
     }
 

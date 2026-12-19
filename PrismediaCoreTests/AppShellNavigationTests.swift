@@ -488,6 +488,17 @@ final class AppShellNavigationTests: XCTestCase {
         XCTAssertTrue(replaceableKinds.isSubset(of: uploadableKinds))
     }
 
+    func testDeepLinkTimeStartsPlaybackThere() throws {
+        let id = UUID(uuidString: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")!
+        let web = try XCTUnwrap(PrismediaEntityDeepLink.link(from: URL(string: "https://media.example/videos/\(id.uuidString)?t=55")!))
+        let native = try XCTUnwrap(PrismediaEntityDeepLink.link(from: URL(string: "prismedia://entity?kind=video&id=\(id.uuidString)&t=12.5")!))
+
+        XCTAssertEqual(web.intent, .playback)
+        XCTAssertEqual(web.startSeconds, 55)
+        XCTAssertEqual(native.startSeconds, 12.5)
+        XCTAssertNil(PrismediaEntityDeepLink.link(from: URL(string: "https://media.example/videos/\(id.uuidString)?t=-3")!)?.startSeconds)
+    }
+
     func testEntityDeepLinksKeepCanonicalAndLegacyFormsDistinct() throws {
         let id = UUID(uuidString: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")!
         let parentID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!

@@ -9,6 +9,8 @@ public struct EntityLink: Hashable, Sendable {
     public let sourceThumbnail: EntityThumbnail?
     public let thumbnailPreview: EntityLinkPreview?
     public let mediaSequence: EntityMediaSequence?
+    /// Where playback starts, in seconds, when `intent` is `.playback`. Nil uses the saved position.
+    public let startSeconds: Double?
     // The selected page changes without changing navigation identity.
     let mediaPosition: EntityMediaPosition?
     public var previewSubtitle: String? { thumbnailPreview?.subtitle }
@@ -21,8 +23,10 @@ public struct EntityLink: Hashable, Sendable {
         intent: EntityNavigationIntent = .detail,
         sourceThumbnail: EntityThumbnail? = nil,
         thumbnailPreview: EntityLinkPreview? = nil,
-        mediaSequence: EntityMediaSequence? = nil
+        mediaSequence: EntityMediaSequence? = nil,
+        startSeconds: Double? = nil
     ) {
+        self.startSeconds = startSeconds
         self.entityID = entityID
         self.kind = kind
         self.parentEntityID = parentEntityID

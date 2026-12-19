@@ -17,6 +17,7 @@ public struct PrismediaShellView: View {
         @State private var scanRetries = AttentionScanSession()
         @State private var pictureEditor: VisualFilterPresentation?
         @State private var photosContinuity = PhotosContinuity()
+        @State private var assistant = AssistantSession()
     #endif
 
     private let launchBrandNamespace: Namespace.ID?
@@ -177,6 +178,14 @@ public struct PrismediaShellView: View {
                         )
                         .accessibilityIdentifier("shell.sidebar.toggle")
                     }
+                    if assistant.isAvailable == true {
+                        ToolbarItem(placement: .topBarLeading) {
+                            PrismediaToolbarActionButton("Assistant", systemImage: "sparkles") {
+                                openAssistant(videoPlaybackSession: videoPlaybackSession)
+                            }
+                            .accessibilityIdentifier("shell.assistant")
+                        }
+                    }
                 }
             #endif
         }
@@ -303,6 +312,7 @@ public struct PrismediaShellView: View {
                     router.selectDashboardSection(section)
                 },
                 onOpenAccount: accountAction(videoPlaybackSession: videoPlaybackSession),
+                onOpenAssistant: compactAssistantAction(videoPlaybackSession: videoPlaybackSession),
                 onOpenSettings: settingsAction(
                     for: user,
                     videoPlaybackSession: videoPlaybackSession
@@ -562,12 +572,14 @@ public struct PrismediaShellView: View {
                                 client: client,
                                 videoPlaybackSession: session
                             )
+                            .modifier(AssistantPresentationHost(session: assistant, client: client, user: user))
                         } else {
                             tabView(
                                 user: user,
                                 client: client,
                                 videoPlaybackSession: session
                             )
+                            .modifier(AssistantPresentationHost(session: assistant, client: client, user: user))
                             .tabBarMinimizeBehavior(.onScrollDown)
                             .gesture(BrowseTabHold(enabled: user.allowNsfw) {
                                 guard environment.session?.user.allowNsfw == true else { return }
@@ -578,6 +590,11 @@ public struct PrismediaShellView: View {
             }
             // Both playback hosts are replaced when the size class changes.
             .photosPresentations()
+            .task(id: user.id) {
+                await assistant.checkAvailability(using: PrismediaAssistantService(client: client))
+            }
+            .onChange(of: user.id) { assistant = AssistantSession() }
+            .onChange(of: environment.allowsNsfwContent) { assistant = AssistantSession() }
             .sheet(item: $attentionSheet, onDismiss: { environment.entityDidMutate() }) { sheet in
                 if let session = environment.session, session.user.isAdmin {
                     AttentionSheet(presentation: sheet, session: session)
@@ -593,6 +610,33 @@ public struct PrismediaShellView: View {
             }
             // Photo covers are presented outside the video host as well.
             .environment(\.visualFilterService, client)
+        }
+    #endif
+
+    /// The Home entry point on compact iOS; regular width has one in the shared toolbar.
+    private func compactAssistantAction(videoPlaybackSession: VideoPlaybackSession) -> (() -> Void)? {
+        #if os(iOS)
+            guard assistant.isAvailable == true,
+                !AppShellLayoutPolicy.usesWideShell(horizontalSizeClass: horizontalSizeClass, verticalSizeClass: verticalSizeClass)
+            else { return nil }
+            return { openAssistant(videoPlaybackSession: videoPlaybackSession) }
+        #else
+            return nil
+        #endif
+    }
+
+    #if os(iOS)
+        /// Opens the assistant with whatever is playing or on screen as its context.
+        private func openAssistant(videoPlaybackSession: VideoPlaybackSession) {
+            assistant.present(context: assistantContext(videoPlaybackSession: videoPlaybackSession))
+        }
+
+        private func assistantContext(videoPlaybackSession: VideoPlaybackSession) -> AssistantContext? {
+            if let detail = videoPlaybackSession.activeVideoDetail, let controller = videoPlaybackSession.activeController {
+                return AssistantContext(entityID: detail.id, title: detail.title, positionSeconds: controller.currentTime)
+            }
+            guard case .destination(let id) = router.selectedTab, let link = router.path(for: id).last else { return nil }
+            return AssistantContext(entityID: link.entityID, title: link.thumbnailPreview?.title)
         }
     #endif
 

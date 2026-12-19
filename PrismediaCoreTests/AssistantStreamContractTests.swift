@@ -1,0 +1,122 @@
+import XCTest
+
+@testable import PrismediaCore
+
+/// Guards the assistant's wire contract with the server: the AI SDK UI message stream it sends while a
+/// reply streams, and the stored parts it returns for history, must build the same message.
+@MainActor
+final class AssistantStreamContractTests: XCTestCase {
+    private let runID = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+    private let episodeID = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
+
+    private var streamLines: [String] {
+        [
+            #"data: {"type":"start","messageMetadata":{"conversationId":"33333333-3333-3333-3333-333333333333","runId":"\#(runID)"}}"#,
+            "",
+            ": keep-alive",
+            #"data: {"type":"start-step"}"#,
+            #"data: {"type":"tool-input-available","toolCallId":"c1","toolName":"search_moments","input":{"terms":["fever"]}}"#,
+            #"data: {"type":"tool-output-available","toolCallId":"c1","output":{"candidates":[{"entityId":"\#(episodeID)","kind":"video-episode","title":"Pikachu's Fever","seriesTitle":"Pocket Critters","seasonNumber":1,"episodeNumber":3,"owned":true,"confidence":"strong","score":4.5,"bestMomentSeconds":55,"evidence":[{"ref":"e1","kind":"subtitle-cue","entityId":"\#(episodeID)","text":"He has a fever.","startSeconds":60}]}]}}"#,
+            #"data: {"type":"data-evidence","id":"e1","data":{"ref":"e1","kind":"subtitle-cue","entityId":"\#(episodeID)","text":"He has a fever.","startSeconds":60}}"#,
+            #"data: {"type":"text-start","id":"t1"}"#,
+            #"data: {"type":"text-delta","id":"t1","delta":"It is "}"#,
+            #"data: {"type":"text-delta","id":"t1","delta":"S01E03 [e1]."}"#,
+            #"data: {"type":"data-run","id":"run","data":{"runId":"\#(runID)","status":"running"}}"#,
+            #"data: {"type":"data-run","id":"run","data":{"runId":"\#(runID)","status":"completed"}}"#,
+            #"data: {"type":"finish","finishReason":"stop"}"#,
+            "data: [DONE]",
+        ]
+    }
+
+    func testStreamedChunksBuildTheReply() throws {
+        var reply = AssistantMessage(id: "r", role: .assistant)
+        for line in streamLines {
+            guard let payload = AssistantEventStreamParser.payload(of: line),
+                let chunk = AssistantEventStreamParser.chunk(from: payload)
+            else { continue }
+            XCTAssertNil(reply.apply(chunk))
+        }
+
+        XCTAssertEqual(reply.runID, runID)
+        XCTAssertEqual(reply.texts, ["It is S01E03 [e1]."])
+        XCTAssertEqual(reply.runInfo?.status, PrismediaContractCodes.AssistantRunStatus.completed)
+        XCTAssertEqual(reply.parts.filter { if case .run = $0 { true } else { false } }.count, 1)
+        guard case .tool(let step)? = reply.parts.first else { return XCTFail("Expected the tool step first.") }
+        let candidate = try XCTUnwrap(AssistantToolOutputs.moments(in: step).first)
+        XCTAssertEqual(candidate.entityId, episodeID)
+        XCTAssertEqual(candidate.bestMomentSeconds, 55)
+        XCTAssertEqual(AssistantCitationText.citedReferences(in: reply.texts, known: Set(reply.evidenceByReference.keys)), ["e1"])
+    }
+
+    func testStoredPartsRebuildTheSameReply() throws {
+        let json = #"""
+        {"id":"33333333-3333-3333-3333-333333333333","title":"Fever","messages":[
+          {"id":"u","role":"user","parts":[{"type":"text","text":"Pikachu is sick"}]},
+          {"id":"a","role":"assistant","runId":"\#(runID)","runStatus":"completed","parts":[
+            {"type":"step-start"},
+            {"type":"tool-search_provider_episodes","toolCallId":"c2","state":"output-available","input":{"terms":["cold"]},
+             "output":{"candidates":[{"seriesId":"\#(episodeID)","seriesTitle":"Pocket Critters","seasonNumber":2,"episodeNumber":7,
+               "title":"A Cold Snap","overview":null,"airDate":null,"localEntityId":null,"score":2,"evidence":[],
+               "request":{"kind":"season","pluginId":"tmdb","namespace":"tmdbseason","value":"2"}}]}},
+            {"type":"text","text":"Not in your library.","state":"done"},
+            {"type":"data-run","id":"run","data":{"runId":"\#(runID)","status":"completed"}}
+          ]}
+        ]}
+        """#
+        let detail = try PrismediaJSON.decoder().decode(AssistantConversationDetail.self, from: Data(json.utf8))
+        let messages = AssistantHistoryDecoder.messages(from: detail)
+
+        XCTAssertEqual(messages.map(\.role), [.user, .assistant])
+        XCTAssertEqual(messages[1].texts, ["Not in your library."])
+        guard case .tool(let step)? = messages[1].parts.first else { return XCTFail("Expected the tool step.") }
+        let missing = try XCTUnwrap(AssistantToolOutputs.missingEpisodes(in: step).first)
+        XCTAssertEqual(missing.request.kind, PrismediaContractCodes.RequestMediaKind.season)
+        XCTAssertNil(missing.localEntityId)
+    }
+
+    func testChatPostsTheMessageAndSurfacesProblems() async throws {
+        let streamer = LineStreamer(status: 400, lines: [#"{"code":"request_invalid","message":"Add a model first."}"#])
+        let client = PrismediaAPIClient(serverURL: URL(string: "https://media.example.test")!, accessToken: "token")
+        let service = PrismediaAssistantService(client: client, streamer: streamer)
+
+        do {
+            _ = try await service.send(
+                conversationID: nil, text: "hello",
+                context: AssistantContext(entityID: episodeID, title: nil, positionSeconds: 12), showsNsfw: false
+            )
+            XCTFail("Expected the problem to surface.")
+        } catch PrismediaAPIError.httpStatus(400, let problem) {
+            XCTAssertEqual(problem?.message, "Add a model first.")
+        }
+
+        let request = try XCTUnwrap(streamer.requests.first)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/assistant/chat")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "text/event-stream")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer token")
+        let body = try XCTUnwrap(request.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        XCTAssertEqual(body["text"] as? String, "hello")
+        XCTAssertEqual((body["context"] as? [String: Any])?["positionSeconds"] as? Double, 12)
+    }
+}
+
+private final class LineStreamer: HTTPLineStreaming, @unchecked Sendable {
+    private let status: Int
+    private let lines: [String]
+    private(set) var requests: [URLRequest] = []
+
+    init(status: Int, lines: [String]) {
+        self.status = status
+        self.lines = lines
+    }
+
+    func lines(for request: URLRequest) async throws -> (AsyncThrowingStream<String, Error>, URLResponse) {
+        requests.append(request)
+        let lines = lines
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        return (AsyncThrowingStream { continuation in
+            for line in lines { continuation.yield(line) }
+            continuation.finish()
+        }, response)
+    }
+}

@@ -984,6 +984,18 @@ public struct PrismediaAPIClient: Sendable {
         return data
     }
 
+    /// Builds an authorized request for a server-sent event stream.
+    func eventStreamRequest(
+        path: String,
+        method: String = "GET",
+        body: (some Encodable)? = Optional<LoginRequest>.none
+    ) throws -> URLRequest {
+        var request = try request(path: path, method: method, queryItems: [], headers: [:], body: body)
+        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 300
+        return request
+    }
+
     func sendRawRequest(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await loader.data(for: request)
         return try Self.validated(data, response)

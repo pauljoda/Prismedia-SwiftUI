@@ -76,6 +76,9 @@ public struct EntityDetailView: View {
         self.imageViewerSession = imageViewerSession
         #if os(iOS)
             _isVideoFullscreenLaunchActive = State(initialValue: link.intent == .playback)
+            _videoPlaybackStartOverrideSeconds = State(
+                initialValue: link.intent == .playback ? link.startSeconds : nil
+            )
         #else
             _isVideoFullscreenLaunchActive = State(initialValue: false)
         #endif

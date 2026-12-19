@@ -131,6 +131,98 @@ public enum PrismediaContractCodes {
         public static let `audioOnly` = "audio_only"
     }
 
+    public enum AssistantAutonomyLevel {
+        public static let `investigate` = "investigate"
+        public static let `prepare` = "prepare"
+        public static let `maintain` = "maintain"
+    }
+
+    public enum AssistantEgressCategory {
+        public static let `metadata` = "metadata"
+        public static let `transcriptExcerpts` = "transcript-excerpts"
+        public static let `frames` = "frames"
+        public static let `audio` = "audio"
+    }
+
+    public enum AssistantEventKind {
+        public static let `status` = "status"
+        public static let `text` = "text"
+        public static let `toolCall` = "tool-call"
+        public static let `toolResult` = "tool-result"
+        public static let `evidence` = "evidence"
+        public static let `proposal` = "proposal"
+        public static let `decision` = "decision"
+        public static let `usage` = "usage"
+        public static let `error` = "error"
+    }
+
+    public enum AssistantEvidenceConfidence {
+        public static let `strong` = "strong"
+        public static let `likely` = "likely"
+        public static let `possible` = "possible"
+    }
+
+    public enum AssistantEvidenceKind {
+        public static let `subtitleCue` = "subtitle-cue"
+        public static let `overview` = "overview"
+        public static let `title` = "title"
+        public static let `providerRecord` = "provider-record"
+        public static let `frame` = "frame"
+        public static let `probe` = "probe"
+        public static let `decodeReceipt` = "decode-receipt"
+        public static let `catalogFinding` = "catalog-finding"
+    }
+
+    public enum AssistantMessageRole {
+        public static let `user` = "user"
+        public static let `assistant` = "assistant"
+    }
+
+    public enum AssistantProviderKind {
+        public static let `openAiCompatible` = "openai-compatible"
+        public static let `anthropic` = "anthropic"
+    }
+
+    public enum AssistantRunOrigin {
+        public static let `chat` = "chat"
+        public static let `managedSeries` = "managed-series"
+        public static let `externalAgent` = "external-agent"
+    }
+
+    public enum AssistantRunStatus {
+        public static let `queued` = "queued"
+        public static let `running` = "running"
+        public static let `awaitingApproval` = "awaiting-approval"
+        public static let `completed` = "completed"
+        public static let `failed` = "failed"
+        public static let `cancelled` = "cancelled"
+    }
+
+    public enum AssistantToolKind {
+        public static let `searchMoments` = "search_moments"
+        public static let `findTitles` = "find_titles"
+        public static let `getEntity` = "get_entity"
+        public static let `listChildren` = "list_children"
+        public static let `readTranscript` = "read_transcript"
+        public static let `searchProviderEpisodes` = "search_provider_episodes"
+        public static let `investigateSeries` = "investigate_series"
+        public static let `probeFile` = "probe_file"
+        public static let `diagnosePlayback` = "diagnose_playback"
+        public static let `verifyFile` = "verify_file"
+        public static let `extractFrames` = "extract_frames"
+        public static let `compareFiles` = "compare_files"
+        public static let `previewCatalogRepair` = "preview_catalog_repair"
+    }
+
+    public enum AssistantToolRisk {
+        public static let `read` = "read"
+        public static let `readExternal` = "read-external"
+        public static let `compute` = "compute"
+        public static let `stage` = "stage"
+        public static let `mutate` = "mutate"
+        public static let `destructive` = "destructive"
+    }
+
     public enum AudioPlaybackDiagnosticEvent {
         public static let `playing` = "playing"
         public static let `pause` = "pause"
