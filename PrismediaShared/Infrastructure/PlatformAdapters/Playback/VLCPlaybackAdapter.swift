@@ -6,6 +6,7 @@
     final class VLCPlaybackAdapter: NSObject, VLCMediaPlayerDelegate {
         private weak var controller: VideoPlaybackController?
         private var mediaPlayer: VLCMediaPlayer?
+        private var aspectTask: Task<Void, Never>?
         private var appliedAdjustments = VisualAdjustments.neutral
         private var request: VideoCompatibilityPlaybackRequest?
         private var openingState = VideoCompatibilityPlaybackOpeningState()
@@ -293,12 +294,30 @@
             guard player.hasVideoOut else { return }
             let size = player.videoSize
             guard size.width > 0, size.height > 0 else { return }
+            reconcileDisplayAspect(on: player)
             if let target = pendingVideoOutputTargetSeconds {
                 let current = Double(player.time.intValue) / 1_000
                 guard abs(current - target) <= 3 else { return }
             }
             pendingVideoOutputTargetSeconds = nil
             controller?.videoSurfaceReadinessChanged(true)
+        }
+
+        private func reconcileDisplayAspect(on player: VLCMediaPlayer) {
+            guard aspectTask == nil, let request, request.trustMatroskaCues,
+                let track = player.videoTracks.first(where: { $0.isSelected })?.video
+            else { return }
+            let width = track.width
+            let height = track.height
+            let needsCheck = track.sourceAspectRatio != track.sourceAspectRatioDenominator
+                && track.orientation == .topLeft && track.projection == .rectangular
+            aspectTask = Task { [weak self, weak player] in
+                guard needsCheck,
+                    let ratio = try? await MatroskaDisplayAspect.load(from: request, width: width, height: height),
+                    !Task.isCancelled, let player, self?.mediaPlayer === player
+                else { return }
+                player.videoAspectRatio = ratio
+            }
         }
 
         private func disableNativeSubtitleRendering(on player: VLCMediaPlayer) {
@@ -332,6 +351,8 @@
         }
 
         private func tearDownPlayer() {
+            aspectTask?.cancel()
+            aspectTask = nil
             mediaPlayer?.delegate = nil
             mediaPlayer?.stop()
             mediaPlayer?.drawable = nil
