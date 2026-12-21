@@ -123,21 +123,12 @@ struct EntityThumbnailGrid<ItemContent: View>: View {
     }
 
     private var columns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible(), spacing: PrismediaSpacing.large, alignment: .top)]
-        }
-
-        return [
-            GridItem(
-                .adaptive(
-                    minimum: density.minimumColumnWidth(
-                        default: displayMode == .wall ? minimumColumnWidth * 0.72 : minimumColumnWidth
-                    )
-                ),
-                spacing: PrismediaSpacing.large,
-                alignment: .top
+        EntityThumbnailGridColumns.make(
+            for: dynamicTypeSize,
+            minimumWidth: density.minimumColumnWidth(
+                default: displayMode == .wall ? minimumColumnWidth * 0.72 : minimumColumnWidth
             )
-        ]
+        )
     }
 }
 

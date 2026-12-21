@@ -48,9 +48,9 @@ import SwiftUI
                         items: snapshot.items,
                         mediaSequence: service.mediaSequence(
                             for: snapshot, configuration: configuration, pageSize: configuration.pageSize),
-                        minimumColumnWidth: configuration.minimumColumnWidth, displayMode: .list
+                        minimumColumnWidth: configuration.minimumColumnWidth
                     ) { item, _ in
-                        FavoritesItemRow(
+                        FavoriteThumbnail(
                             item: item, dependencies: dependencies,
                             collectionItems: policy.collectionReferences(in: [item]),
                             onRate: { ratingItem = item }, onFavorite: { toggleFavorite(item) },
@@ -58,6 +58,7 @@ import SwiftUI
                         )
                         .disabled(busy.contains(item.id))
                     }
+                    .environment(\.usesLibraryGridCaption, true)
                 }
                 if snapshot.hasNextPage {
                     if let message = snapshot.paginationErrorMessage {

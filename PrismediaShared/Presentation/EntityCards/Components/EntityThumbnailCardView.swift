@@ -166,13 +166,8 @@ public struct EntityThumbnailCardView: View {
                 horizontalPadding: 0
             )
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(PrismediaColor.textMuted)
         }
-        .padding(PrismediaSpacing.medium)
-        .prismediaCard(cornerRadius: PrismediaRadius.badge)
+        .contentShape(Rectangle())
     }
 
     private var artwork: some View {

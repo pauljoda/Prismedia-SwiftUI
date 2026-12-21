@@ -1,6 +1,6 @@
 import SwiftUI
 
-public struct EntityThumbnailNavigationSurface: View {
+public struct EntityThumbnailNavigationSurface<MenuActions: View>: View {
     @Environment(PrismediaAppRouter.self) private var router
     @Environment(\.entityMediaSequence) private var mediaSequence
     @Environment(\.entityThumbnailShowsText) private var showsThumbnailText
@@ -15,6 +15,9 @@ public struct EntityThumbnailNavigationSurface: View {
     private let intent: EntityNavigationIntent
     private let onPrimaryAction: ((EntityThumbnail) -> Void)?
 
+    private let actionHint: String?
+    private let menuActions: MenuActions
+
     public init(
         item: EntityThumbnail,
         layout: EntityThumbnailLayout = .grid,
@@ -22,7 +25,9 @@ public struct EntityThumbnailNavigationSurface: View {
         previewSubtitle: String? = nil,
         subtitleLineLimit: Int? = 1,
         intent: EntityNavigationIntent = .detail,
-        onPrimaryAction: ((EntityThumbnail) -> Void)? = nil
+        actionHint: String? = nil,
+        onPrimaryAction: ((EntityThumbnail) -> Void)? = nil,
+        @ViewBuilder menuActions: () -> MenuActions = { EmptyView() }
     ) {
         self.item = item
         self.layout = layout
@@ -30,7 +35,9 @@ public struct EntityThumbnailNavigationSurface: View {
         self.previewSubtitle = previewSubtitle
         self.subtitleLineLimit = subtitleLineLimit
         self.intent = intent
+        self.actionHint = actionHint
         self.onPrimaryAction = onPrimaryAction
+        self.menuActions = menuActions()
     }
 
     public var body: some View {
@@ -41,6 +48,7 @@ public struct EntityThumbnailNavigationSurface: View {
     private var navigationSurface: some View {
         ZStack(alignment: .topTrailing) {
             primaryNavigationControl
+                .environment(\.thumbnailHasMenu, showsContextMenu)
 
             if showsContextMenu {
                 contextMenu
@@ -81,8 +89,12 @@ public struct EntityThumbnailNavigationSurface: View {
 
     private var contextMenu: some View {
         Menu {
-            Button(interaction.detailActionLabel, systemImage: "info.circle") {
-                open(intent: .detail)
+            if hasCustomActions {
+                menuActions
+            } else {
+                Button(interaction.detailActionLabel, systemImage: "info.circle") {
+                    open(intent: .detail)
+                }
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -98,7 +110,6 @@ public struct EntityThumbnailNavigationSurface: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("More actions for \(item.displayTitle)")
-        .accessibilityHint("Shows playback and navigation actions")
     }
 
     private var interaction: EntityThumbnailInteractionPolicy {
@@ -110,11 +121,13 @@ public struct EntityThumbnailNavigationSurface: View {
     }
 
     private var primaryAccessibilityHint: String {
-        intent == .detail ? interaction.primaryAccessibilityHint : "Opens \(item.displayTitle)"
+        actionHint ?? (intent == .detail ? interaction.primaryAccessibilityHint : "Opens \(item.displayTitle)")
     }
 
+    private var hasCustomActions: Bool { MenuActions.self != EmptyView.self }
+
     private var showsContextMenu: Bool {
-        intent == .detail && interaction.showsContextMenu
+        hasCustomActions || (intent == .detail && interaction.showsContextMenu)
     }
 
     private var separatesArtworkAndCaption: Bool {

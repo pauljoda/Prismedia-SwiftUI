@@ -1,11 +1,15 @@
 import SwiftUI
 
-struct ActivityRow: View {
+struct ActivityThumbnail: View {
     @Environment(MusicPlayerController.self) private var player
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var pending = false
+    @State private var failed = false
+    @State private var confirming = false
     let entry: ActivityEntry
     let service: ContinueService
     var dismissed = false
+    var layout: EntityThumbnailLayout = .grid
+    var preferredWidth: CGFloat?
     let onNavigate: (EntityLink) -> Void
     let onChanged: () -> Void
 
@@ -18,71 +22,62 @@ struct ActivityRow: View {
     }
 
     var body: some View {
-        HStack(spacing: PrismediaSpacing.small) {
-            Button {
-                open()
-            } label: {
-                let layout = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: PrismediaSpacing.small))
-                    : AnyLayout(HStackLayout(spacing: PrismediaSpacing.medium))
-                layout {
-                    DashboardActivityArtwork(item: item, height: PrismediaLayout.activityArtworkHeight)
-                        .frame(width: PrismediaLayout.activityArtworkHeight)
-                    VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
-                        HStack(spacing: PrismediaSpacing.extraSmall) {
-                            Image(systemName: canPlay ? "play.fill" : symbol)
-                                .accessibilityHidden(true)
-                                .foregroundStyle(PrismediaColor.entityAccent(for: item.kind))
-                            Text(item.kind.displayLabel)
-                            if let event = entry.event {
-                                Text("·")
-                                Text(event.occurredAt, style: .time)
-                            }
-                        }
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        Text(item.title).font(PrismediaTypography.subsectionTitle)
-                        if let event = entry.event {
-                            Text(eventLabel(event)).font(.subheadline).foregroundStyle(.secondary)
-                        } else {
-                            if !activity.subtitle.isEmpty {
-                                Text(activity.subtitle).font(.caption).foregroundStyle(.secondary)
-                            }
-                            DashboardActivityMeter(activity: activity)
-                        }
+        if let event = entry.event, !canPlay && !canRead {
+            EntityThumbnailNavigationSurface(
+                item: item, layout: layout, preferredWidth: preferredWidth,
+                previewSubtitle: eventLabel(event), subtitleLineLimit: nil,
+                actionHint: actionHint, onPrimaryAction: { _ in open() }
+            )
+        } else {
+            EntityThumbnailNavigationSurface(
+                item: item, layout: layout, preferredWidth: preferredWidth,
+                previewSubtitle: entry.event.map(eventLabel), subtitleLineLimit: nil,
+                actionHint: actionHint, onPrimaryAction: { _ in open() }
+            ) {
+                Button("Show Details", systemImage: "info.circle") { onNavigate(activity.detailLink) }
+                if entry.event == nil {
+                    if !dismissed && service.canComplete(item) {
+                        Button("Mark Complete", systemImage: "checkmark.circle") { confirming = true }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                    Button(
+                        dismissed ? "Restore to Continue" : "Dismiss from Continue",
+                        systemImage: dismissed ? "arrow.uturn.backward" : "minus.circle"
+                    ) { update(complete: false) }
                 }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(actionHint)
-
-            if entry.event != nil {
-                if !entry.detailOnly && (canPlay || canRead) {
-                    PrismediaButton("Show Details", systemImage: "info.circle", form: .actionIcon) {
-                        onNavigate(activity.detailLink)
-                    }
-                }
-            } else {
-                ContinueMenu(item: item, dismissed: dismissed, service: service, onChanged: onChanged) {
-                    onNavigate(activity.detailLink)
-                }
+            .disabled(pending)
+            .confirmationDialog("Mark “\(item.title)” complete?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Mark Complete") { update(complete: true) }
+            }
+            .alert("Couldn’t Update Continue", isPresented: $failed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Check your connection or open the title to review its progress.")
             }
         }
-        .padding(PrismediaSpacing.medium)
-        .background(PrismediaColor.elevatedContentBackground, in: .rect(cornerRadius: PrismediaRadius.control))
+    }
+
+    private func update(complete: Bool) {
+        guard !pending else { return }
+        pending = true
+        Task {
+            defer { pending = false }
+            do {
+                if complete {
+                    try await service.complete(item)
+                } else {
+                    try await service.loader.setDismissed(!dismissed, id: item.id)
+                }
+                onChanged()
+                service.dependencies.onEntityMutated()
+            } catch {
+                failed = true
+            }
+        }
     }
 
     private var canRead: Bool {
         !entry.detailOnly && activity.intent == .resumeBook && !item.isWanted
-    }
-
-    private var symbol: String {
-        canRead ? activity.symbol : "chevron.forward"
     }
 
     private var actionHint: String {
@@ -99,7 +94,8 @@ struct ActivityRow: View {
 
     private func eventLabel(_ event: ConsumptionStatisticsEvent) -> String {
         let label = StatisticsEventFilter.allCases.first { $0.kind == event.kind }?.rawValue ?? "Activity"
-        let verb = event.kind == .skipped ? "Skipped" : label
+        let time = event.occurredAt.formatted(date: .omitted, time: .shortened)
+        let verb = "\(time) · \(event.kind == .skipped ? "Skipped" : label)"
         if event.kind != .completed, let position = event.positionSeconds, position > 0 {
             return "\(verb) · \(VideoPlaybackPresentation.clockTime(position))"
         }
@@ -137,7 +133,7 @@ struct ActivityRow: View {
 #if DEBUG
     #Preview("Continue") {
         PreviewShell(signedIn: true) {
-            ActivityRow(
+            ActivityThumbnail(
                 entry: ActivityEntry(item: PrismediaPreviewData.book, event: nil),
                 service: ContinueService(loader: StatisticsPreviewLoader(), dependencies: .statisticsPreview),
                 onNavigate: { _ in }, onChanged: {}

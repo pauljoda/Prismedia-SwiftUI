@@ -41,9 +41,8 @@ public enum PrismediaLayout {
         public static let loadingSpectrumGlowRadius: CGFloat = 11
         public static let loadingImpactGlowRadius: CGFloat = 42
     #endif
-    /// Short activity rows share their minimum column width with library lists.
+    /// Minimum width for each column in a library list.
     public static let listColumnMinimumWidth: CGFloat = 280
-    public static let activityArtworkHeight: CGFloat = 72
     public static let readableContentWidth: CGFloat = 760
     /// The narrowest page that splits into two scrolling panes, so each still
     /// has phone-like room. The detail column beside the sidebar on the open

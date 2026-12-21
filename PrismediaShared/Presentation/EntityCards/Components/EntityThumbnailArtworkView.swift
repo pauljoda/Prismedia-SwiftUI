@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct EntityThumbnailArtworkView: View {
+    @Environment(\.thumbnailHasMenu) private var hasMenu
     @State private var artworkPalette: ArtworkPalette?
 
     let item: EntityThumbnail
@@ -106,7 +107,7 @@ struct EntityThumbnailArtworkView: View {
     }
 
     private var topTrailingActionPadding: CGFloat {
-        EntityThumbnailInteractionPolicy(item: item, layout: layout).showsContextMenu
+        hasMenu
             ? PrismediaLayout.minimumHitTarget
             : 0
     }

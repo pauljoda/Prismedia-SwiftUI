@@ -102,8 +102,7 @@ struct DashboardView: View {
                                 if let continueService, let onOpenActivity, !snapshot.continueItems.isEmpty {
                                     DashboardActivityView(
                                         items: snapshot.continueItems,
-                                        service: DashboardActivityService(loader: detailDependencies.detailLoader),
-                                        actions: continueService, compact: usesCompactHome,
+                                        actions: continueService,
                                         onOpen: { onOpenActivity(.resume) },
                                         onChanged: { id in snapshot.continueItems.removeAll { $0.id == id } },
                                         onNavigate: navigate

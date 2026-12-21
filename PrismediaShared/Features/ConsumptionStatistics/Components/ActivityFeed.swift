@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// History and Continue share filters and rows, but page events by offset and titles by cursor.
+/// History and Continue share filters and thumbnails, but page events by offset and titles by cursor.
 struct ActivityFeed: View {
     @Binding var selection: ActivitySelection
     let service: ContinueService
@@ -24,13 +24,13 @@ struct ActivityFeed: View {
                     }
                     ForEach(days.keys.sorted(by: >), id: \.self) { day in
                         Section {
-                            rows(days[day] ?? [])
+                            thumbnails(days[day] ?? [])
                         } header: {
                             Text(dayLabel(day)).font(.title3.bold()).accessibilityAddTraits(.isHeader)
                         }
                     }
                 } else {
-                    rows(page.entries)
+                    thumbnails(page.entries)
                 }
                 if loading {
                     ProgressView().frame(maxWidth: .infinity)
@@ -63,16 +63,13 @@ struct ActivityFeed: View {
         }
     }
 
-    private func rows(_ entries: [ActivityEntry]) -> some View {
+    private func thumbnails(_ entries: [ActivityEntry]) -> some View {
         LazyVGrid(
-            columns: [GridItem(
-                typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: PrismediaLayout.listColumnMinimumWidth),
-                spacing: PrismediaSpacing.medium
-            )],
-            spacing: PrismediaSpacing.medium
+            columns: EntityThumbnailGridColumns.make(for: typeSize),
+            alignment: .leading, spacing: PrismediaSpacing.large
         ) {
             ForEach(entries) { entry in
-                ActivityRow(
+                ActivityThumbnail(
                     entry: entry, service: service, dismissed: selection.dismissed,
                     onNavigate: onNavigate,
                     onChanged: {
@@ -83,6 +80,7 @@ struct ActivityFeed: View {
                 )
             }
         }
+        .environment(\.wrapsShelfTitles, true)
     }
 
     private var filters: some View {

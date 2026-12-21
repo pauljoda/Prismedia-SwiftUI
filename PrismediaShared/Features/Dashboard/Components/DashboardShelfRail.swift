@@ -1,7 +1,8 @@
 import SwiftUI
 
-struct DashboardShelfRail: View {
+struct DashboardShelfRail<Thumbnail: View>: View {
     let items: [EntityThumbnail]
+    @ViewBuilder let thumbnail: (EntityThumbnail, CGFloat) -> Thumbnail
 
     var body: some View {
         EntityThumbnailRail(
@@ -12,15 +13,18 @@ struct DashboardShelfRail: View {
                 leading: PrismediaSpacing.large,
                 bottom: PrismediaSpacing.extraSmall,
                 trailing: PrismediaSpacing.large
-            )
-        ) { item, width in
-            EntityThumbnailNavigationSurface(
-                item: item,
-                layout: .rail,
-                preferredWidth: width
-            )
-        }
+            ),
+            itemContent: thumbnail
+        )
         .environment(\.wrapsShelfTitles, true)
+    }
+}
+
+extension DashboardShelfRail where Thumbnail == EntityThumbnailNavigationSurface<EmptyView> {
+    init(items: [EntityThumbnail]) {
+        self.init(items: items) { item, width in
+            EntityThumbnailNavigationSurface(item: item, layout: .rail, preferredWidth: width)
+        }
     }
 }
 

@@ -1,6 +1,8 @@
 import SwiftUI
 
 extension EnvironmentValues {
+    /// Keep artwork badges clear of the thumbnail’s action menu.
+    @Entry var thumbnailHasMenu = false
     @Entry var entityThumbnailShowsText = true
     /// A dashboard shelf can grow vertically to show the complete title.
     @Entry var wrapsShelfTitles = false
