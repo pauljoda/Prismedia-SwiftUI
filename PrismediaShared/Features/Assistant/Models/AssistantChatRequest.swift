@@ -8,4 +8,5 @@ struct AssistantChatRequest: Encodable, Sendable {
     let showNsfw: Bool
     var model: AssistantModelChoice?
     var extended = false
+    var attachments: [AssistantAttachment]?
 }

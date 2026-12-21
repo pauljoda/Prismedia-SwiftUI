@@ -6,6 +6,20 @@ struct PrismediaAssistantService: AssistantServicing {
     let client: PrismediaAPIClient
     var streamer: HTTPLineStreaming = URLSession.shared
 
+    func searchContext(_ term: String, cursor: String?) async throws -> EntityListResponse {
+        let kinds = generatedEntityKindDefinitions.values.map(\.kind).sorted { $0.rawValue < $1.rawValue }
+        let query = EntityListQuery(kinds: kinds, sort: PrismediaContractCodes.EntityListSort.relevance, cursor: cursor)
+        return try await client.listEntities(query, limit: 30, search: term)
+    }
+
+    func upload(_ url: URL, progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> AssistantUpload {
+        try await client.stageAssistantFile(url, progress: progress)
+    }
+
+    func discardUpload(_ id: UUID) async {
+        await client.discardAssistantFile(id)
+    }
+
     func status() async throws -> AssistantServerStatus { try await client.assistantStatus() }
 
     func conversations() async throws -> [AssistantConversationSummary] { try await client.assistantConversations() }
@@ -20,14 +34,14 @@ struct PrismediaAssistantService: AssistantServicing {
     }
 
     func tasks() async throws -> [AssistantTaskSummary] {
-        try await client.send([AssistantTaskSummary].self, path: "/api/assistant/tasks")
+        try await client.send([AssistantTaskSummary].self, path: "/api/assistant/tasks", queryItems: client.assistantVisibility)
     }
 
     func transition(_ action: AssistantTaskAction, runID: UUID) async throws {
         let path = "/api/assistant/runs/\(runID.uuidString.lowercased())"
         switch action {
         case .pause: try await client.sendExpectingNoContent(path: path + "/pause", method: "POST")
-        case .resume: try await client.sendExpectingNoContent(path: path + "/resume", method: "POST")
+        case .resume: try await client.sendExpectingNoContent(path: path + "/resume", method: "POST", queryItems: client.assistantVisibility)
         case .cancel: try await cancel(runID: runID)
         }
     }
@@ -35,9 +49,9 @@ struct PrismediaAssistantService: AssistantServicing {
     func decide(_ decision: AssistantDecision, proposalID: UUID) async throws -> AssistantProposal {
         let path = "/api/assistant/proposals/\(proposalID.uuidString.lowercased())"
         if decision == .undo {
-            return try await client.send(AssistantProposal.self, path: path + "/undo", method: "POST")
+            return try await client.send(AssistantProposal.self, path: path + "/undo", method: "POST", queryItems: client.assistantVisibility)
         }
-        return try await client.send(AssistantProposal.self, path: path + "/decision", method: "POST",
+        return try await client.send(AssistantProposal.self, path: path + "/decision", method: "POST", queryItems: client.assistantVisibility,
                                      body: ["approve": decision == .approve])
     }
 
@@ -47,7 +61,7 @@ struct PrismediaAssistantService: AssistantServicing {
 
     func monitors(showsNsfw: Bool) async throws -> [AssistantSeriesMonitor] {
         try await client.send([AssistantSeriesMonitor].self, path: "/api/series-optimization",
-                              queryItems: [URLQueryItem(name: "showNsfw", value: String(showsNsfw))])
+                              queryItems: [URLQueryItem(name: "showNsfw", value: String(showsNsfw && client.allowsNsfwContent))])
     }
 
     func deleteConversation(id: UUID) async throws { try await client.deleteAssistantConversation(id: id) }
@@ -55,16 +69,17 @@ struct PrismediaAssistantService: AssistantServicing {
     func send(
         conversationID: UUID?,
         text: String,
-        context: AssistantContext?,
+        context: [AssistantContext],
         showsNsfw: Bool,
         model: AssistantModelChoice?,
-        extended: Bool
+        extended: Bool, attachments: [AssistantAttachment] = []
     ) async throws -> AsyncThrowingStream<AssistantStreamChunk, Error> {
         let body = AssistantChatRequest(
             conversationId: conversationID,
             text: text,
-            context: context.map { AssistantContextReference(entityId: $0.entityID, route: nil, positionSeconds: $0.positionSeconds) },
-            showNsfw: showsNsfw, model: model, extended: extended
+            context: AssistantContextReference(context),
+            showNsfw: showsNsfw && client.allowsNsfwContent, model: model, extended: extended,
+            attachments: attachments.isEmpty ? nil : attachments
         )
         return try await stream(try client.assistantChatRequest(body))
     }

@@ -17,8 +17,72 @@ public final class AssistantSession {
     /// What the person was viewing when they opened the chat.
     public private(set) var context: AssistantContext?
     /// Whether to send `context` with the next message.
-    public var includesContext = true
-    public var choice: AssistantModelChoice?
+    private var includesContext = true
+    static let contextLimit = 8
+    private var selected: [AssistantContext] = []
+    var draft = ""
+    var pickerPresented = false
+    var searchTerm = ""
+
+    var pendingContext: [AssistantContext] {
+        guard includesContext, let context,
+              selected.count < Self.contextLimit || selected.contains(where: { $0.entityID == context.entityID })
+        else { return selected }
+        return [context] + selected.filter { $0.entityID != context.entityID }
+    }
+
+    func addContext(_ item: EntityThumbnail) {
+        guard pendingContext.count < Self.contextLimit,
+              !pendingContext.contains(where: { $0.entityID == item.id }) else { return }
+        if context?.entityID == item.id { includesContext = true }
+        selected.append(AssistantContext(entityID: item.id, title: item.title, kind: item.kind))
+    }
+
+    func removeContext(_ id: UUID) {
+        if id == context?.entityID { includesContext = false }
+        selected.removeAll { $0.entityID == id }
+    }
+
+    private func clearDraft(discard: Bool = true) {
+        if discard { files.forEach { $0.discard() } }
+        files = []
+        fileError = nil
+        selected = []
+        draft = ""
+        pickerPresented = false
+        searchTerm = ""
+    }
+    public var choice: AssistantModelChoice? {
+        didSet { if oldValue != choice { files.forEach { $0.consent = nil } } }
+    }
+    private(set) var files: [AssistantDraftFile] = []
+    var fileError: String?
+    var waitingForFiles: Bool { files.contains { $0.uploaded == nil } }
+
+    func attach(_ url: URL, temporary: Bool = false, using service: any AssistantServicing) {
+        guard files.count < 6 else {
+            if temporary { try? FileManager.default.removeItem(at: url) }
+            fileError = String(localized: "Attach up to six files per message.")
+            return
+        }
+        fileError = nil
+        files.append(AssistantDraftFile(url: url, temporary: temporary, service: service))
+    }
+
+    func removeFile(_ file: AssistantDraftFile) {
+        file.discard()
+        files.removeAll { $0.id == file.id }
+        fileError = nil
+    }
+
+    func resetForPrivacyChange() {
+        detach()
+        loadID = UUID()
+        clearDraft()
+        messages = []
+        conversations = []
+        isPresented = false
+    }
     public var extended = false
     public var controlsPresented = false
     var spend: AssistantChatSpend {
@@ -66,9 +130,11 @@ public final class AssistantSession {
     /// Sends `text` and streams the reply into the transcript.
     public func send(_ text: String, using service: some AssistantServicing, showsNsfw: Bool) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, phase != .streaming, !isPaused else { return }
+        guard !trimmed.isEmpty, !waitingForFiles, phase != .streaming, !isPaused else { return }
         messages.append(AssistantMessage(id: UUID().uuidString, role: .user, parts: [.text(id: "user", text: trimmed)]))
-        let context = includesContext ? context : nil
+        let context = pendingContext
+        let attachments = files.compactMap { $0.attachment(for: choice) }
+        clearDraft(discard: false)
         let conversationID = conversationID
         let model = choice
         let investigation = extended
@@ -76,7 +142,7 @@ public final class AssistantSession {
         loadID = UUID()
         run(using: service) {
             try await service.send(conversationID: conversationID, text: trimmed, context: context, showsNsfw: showsNsfw,
-                                   model: model, extended: investigation)
+                                   model: model, extended: investigation, attachments: attachments)
         }
     }
 
@@ -98,6 +164,7 @@ public final class AssistantSession {
     /// Clears the transcript to start a new conversation.
     public func startNew(using service: some AssistantServicing) {
         detach()
+        clearDraft()
         loadID = UUID()
         choice = nil
         extended = false
@@ -118,6 +185,7 @@ public final class AssistantSession {
         do {
             let detail = try await service.conversation(id: id)
             guard loadID == ticket else { return }
+            if conversationID != id { clearDraft() }
             choice = detail.model
             extended = false
             messages = AssistantHistoryDecoder.messages(from: detail)

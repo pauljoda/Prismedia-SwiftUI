@@ -9,7 +9,6 @@ public struct AssistantChatView: View {
     let canRequest: Bool
     let isAdmin: Bool
     let actions: AssistantChatActions
-    @State private var draft = ""
 
     public init(
         session: AssistantSession,
@@ -36,6 +35,9 @@ public struct AssistantChatView: View {
                             Text("Dialogue search only.")
                                 .font(PrismediaTypography.caption)
                                 .foregroundStyle(PrismediaColor.textMuted)
+                        }
+                        if session.messages.isEmpty && session.serverStatus?.modelConfigured == true && session.draft.isEmpty {
+                            AssistantStarters(session: session)
                         }
                         ForEach(session.messages) { message in
                             switch message.role {
@@ -66,22 +68,24 @@ public struct AssistantChatView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: session.messages) { _, _ in
+                    guard !session.messages.isEmpty else { return }
                     withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
                 }
-                .onAppear { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
+                .onAppear {
+                    if !session.messages.isEmpty { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
+                }
             }
             .safeAreaInset(edge: .bottom) {
                 if session.isPaused {
                     Button("Manage paused task") { session.controlsPresented = true }.padding()
                 } else {
                     AssistantComposer(
-                        text: $draft,
-                        includesContext: $session.includesContext,
-                        context: session.context,
+                        text: $session.draft,
+                        session: session,
+                        service: service,
                         isStreaming: session.phase == .streaming,
                         onSend: {
-                            session.send(draft, using: service, showsNsfw: showsNsfw)
-                            draft = ""
+                            session.send(session.draft, using: service, showsNsfw: showsNsfw)
                         },
                         onStop: { session.stop(using: service) }
                     )
@@ -118,6 +122,16 @@ public struct AssistantChatView: View {
             }
             .prismediaScreenBackground()
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $session.pickerPresented) {
+            AssistantContextPicker(session: session, service: service, showsNsfw: showsNsfw)
+        }
+        #elseif os(macOS)
+        .sheet(isPresented: $session.pickerPresented) {
+            AssistantContextPicker(session: session, service: service, showsNsfw: showsNsfw)
+                .frame(minWidth: 640, minHeight: 440)
+        }
+        #endif
         .sheet(isPresented: $session.controlsPresented) {
             AssistantControls(session: session, service: service, isAdmin: isAdmin, showsNsfw: showsNsfw)
         }

@@ -2,7 +2,11 @@ import Foundation
 
 /// Server access the assistant chat needs.
 @MainActor
-public protocol AssistantServicing {
+public protocol AssistantServicing: Sendable {
+    /// A page of visible library items, including individual episodes and chapters.
+    func searchContext(_ term: String, cursor: String?) async throws -> EntityListResponse
+    func upload(_ url: URL, progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> AssistantUpload
+    func discardUpload(_ id: UUID) async
     func status() async throws -> AssistantServerStatus
     func conversations() async throws -> [AssistantConversationSummary]
     func conversation(id: UUID) async throws -> AssistantConversationDetail
@@ -17,10 +21,10 @@ public protocol AssistantServicing {
     func send(
         conversationID: UUID?,
         text: String,
-        context: AssistantContext?,
+        context: [AssistantContext],
         showsNsfw: Bool,
         model: AssistantModelChoice?,
-        extended: Bool
+        extended: Bool, attachments: [AssistantAttachment]
     ) async throws -> AsyncThrowingStream<AssistantStreamChunk, Error>
     /// Streams a run's reply again from the start.
     func resume(runID: UUID) async throws -> AsyncThrowingStream<AssistantStreamChunk, Error>

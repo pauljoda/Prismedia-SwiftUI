@@ -106,6 +106,53 @@ final class AssistantStreamContractTests: XCTestCase {
         XCTAssertNil(missing.localEntityId)
     }
 
+    func testContextKeepsOnlyThePlayingItemsPositionAndRespectsSelectionLimit() throws {
+        let session = AssistantSession()
+        session.present(context: AssistantContext(entityID: episodeID, title: "Playing", positionSeconds: 42))
+        session.addContext(EntityThumbnail(id: episodeID, kind: .videoEpisode, title: "Duplicate"))
+        for index in 1...9 {
+            session.addContext(EntityThumbnail(id: UUID(), kind: .movie, title: "Movie \(index)"))
+        }
+        XCTAssertEqual(session.pendingContext.count, 8)
+        XCTAssertEqual(AssistantContextReference(session.pendingContext)?.positionSeconds, 42)
+        session.removeContext(episodeID)
+        XCTAssertEqual(session.pendingContext.count, 7)
+        XCTAssertNil(AssistantContextReference(session.pendingContext)?.positionSeconds)
+        session.startNew(using: PrismediaAssistantService(client: PrismediaAPIClient(serverURL: URL(string: "https://media.example.test")!)))
+        XCTAssertTrue(session.pendingContext.isEmpty)
+    }
+
+    func testResumingAStreamUsesTheCurrentDevicePreference() throws {
+        let client = PrismediaAPIClient(serverURL: URL(string: "https://media.example.test")!)
+        func visibility() throws -> String? {
+            let url = try XCTUnwrap(client.assistantRunStreamRequest(runID: runID).url)
+            return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "showNsfw" }?.value
+        }
+        XCTAssertEqual(try visibility(), "false")
+        client.updateNsfwContentPreference(true)
+        XCTAssertEqual(try visibility(), "true")
+        client.updateNsfwContentPreference(false)
+        XCTAssertEqual(try visibility(), "false")
+    }
+
+    func testTemporaryUploadUsesBoundedChunksAndExactOffsets() async throws {
+        let chunk = 8 * 1024 * 1024
+        let size = chunk + 17
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data(repeating: 1, count: size).write(to: file)
+        let loader = MockHTTPDataLoader(responses: [0, chunk, size].map {
+            .json(#"{"id":"\#(runID)","bytes":"\#(size)","received":\#($0)}"#)
+        })
+        let client = PrismediaAPIClient(serverURL: URL(string: "https://media.example.test")!, accessToken: "token", loader: loader)
+        let staged = try await client.stageAssistantFile(file) { _ in }
+        XCTAssertEqual(staged.received, Int64(size))
+        let requests = loader.requests.dropFirst()
+        XCTAssertEqual(requests.map { $0.httpBody?.count }, [chunk, 17])
+        XCTAssertEqual(requests.map { $0.url?.query }, ["offset=0", "offset=\(chunk)"])
+        XCTAssertTrue(requests.allSatisfy { $0.httpMethod == "PUT" && $0.value(forHTTPHeaderField: "Authorization") == "Bearer token" })
+    }
+
     func testChatPostsTheMessageAndSurfacesProblems() async throws {
         let streamer = LineStreamer(status: 400, lines: [#"{"code":"request_invalid","message":"Add a model first."}"#])
         let client = PrismediaAPIClient(serverURL: URL(string: "https://media.example.test")!, accessToken: "token")
@@ -114,8 +161,10 @@ final class AssistantStreamContractTests: XCTestCase {
         do {
             _ = try await service.send(
                 conversationID: nil, text: "hello",
-                context: AssistantContext(entityID: episodeID, title: nil, positionSeconds: 12), showsNsfw: false,
-                model: AssistantModelChoice(providerId: runID, model: "fixture"), extended: true
+                context: [AssistantContext(entityID: episodeID, title: nil, positionSeconds: 12),
+                          AssistantContext(entityID: runID, title: "Private display name")], showsNsfw: true,
+                model: AssistantModelChoice(providerId: runID, model: "fixture"), extended: true,
+                attachments: [AssistantAttachment(id: runID, shareContent: false)]
             )
             XCTFail("Expected the problem to surface.")
         } catch PrismediaAPIError.httpStatus(400, let problem) {
@@ -130,7 +179,14 @@ final class AssistantStreamContractTests: XCTestCase {
         let body = try XCTUnwrap(request.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
         XCTAssertEqual(body["extended"] as? Bool, true)
         XCTAssertEqual((body["model"] as? [String: Any])?["model"] as? String, "fixture")
+        let attachment = try XCTUnwrap((body["attachments"] as? [[String: Any]])?.first)
+        XCTAssertEqual(attachment["shareContent"] as? Bool, false)
+        XCTAssertEqual(attachment["id"] as? String, runID.uuidString)
         XCTAssertEqual(body["text"] as? String, "hello")
+        XCTAssertEqual(body["showNsfw"] as? Bool, false)
+        let context = try XCTUnwrap(body["context"] as? [String: Any])
+        XCTAssertEqual(context["additionalEntityIds"] as? [String], [runID.uuidString])
+        XCTAssertNil(context["title"])
         XCTAssertEqual((body["context"] as? [String: Any])?["positionSeconds"] as? Double, 12)
     }
 }

@@ -60,10 +60,14 @@ public struct PrismediaShellView: View {
             .onChange(of: environment.session) { old, new in
                 if old?.user.id != new?.user.id || old?.serverURL != new?.serverURL || old?.accessToken != new?.accessToken
                     || old?.user.isAdmin != new?.user.isAdmin {
+                    assistant.resetForPrivacyChange()
                     assistant = AssistantSession()
                 }
             }
-            .onChange(of: environment.allowsNsfwContent) { assistant = AssistantSession() }
+            .onChange(of: environment.allowsNsfwContent) {
+                assistant.resetForPrivacyChange()
+                assistant = AssistantSession()
+            }
             .modifier(MetadataSheetHost())
             .modifier(RequestSheetHost())
             .modifier(AdministrativeFilesHost())
@@ -649,7 +653,22 @@ public struct PrismediaShellView: View {
     #if os(iOS) || os(macOS)
         /// Opens the assistant with whatever is playing or on screen as its context.
         private func openAssistant(videoPlaybackSession: VideoPlaybackSession) {
-            assistant.present(context: assistantContext(videoPlaybackSession: videoPlaybackSession))
+            guard let candidate = assistantContext(videoPlaybackSession: videoPlaybackSession),
+                  let client = environment.client else {
+                assistant.present(context: nil)
+                return
+            }
+            // Playback may outlive a visibility change. Never reuse its cached title without
+            // resolving the current account's visible thumbnail first.
+            let session = assistant
+            Task {
+                let visible = try? await client.fetchEntityThumbnails(ids: [candidate.entityID])
+                guard session === assistant else { return }
+                let item = visible?.first { $0.id == candidate.entityID && (client.allowsNsfwContent || !$0.isNsfw) }
+                session.present(context: item.map {
+                    AssistantContext(entityID: $0.id, title: $0.title, positionSeconds: candidate.positionSeconds, kind: $0.kind)
+                })
+            }
         }
 
         private func assistantContext(videoPlaybackSession: VideoPlaybackSession) -> AssistantContext? {

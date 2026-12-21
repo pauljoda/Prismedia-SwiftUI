@@ -7,7 +7,7 @@ struct AssistantContextChip: View {
 
     var body: some View {
         HStack(spacing: PrismediaSpacing.extraSmall) {
-            Image(systemName: "scope")
+            Image(systemName: context.kind?.thumbnailFallbackSystemImage ?? "scope")
             Text(label).lineLimit(1)
             Button(action: onRemove) {
                 Image(systemName: "xmark")
@@ -15,7 +15,7 @@ struct AssistantContextChip: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Remove context"))
+            .accessibilityLabel(Text("Remove \(label) from context"))
         }
         .font(PrismediaTypography.caption)
         .foregroundStyle(PrismediaColor.textSecondary)

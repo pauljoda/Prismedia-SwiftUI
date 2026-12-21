@@ -40,6 +40,11 @@
         }
 
         struct Service: AssistantServicing {
+            func searchContext(_ term: String, cursor: String?) async throws -> EntityListResponse { EntityListResponse(items: []) }
+            func upload(_ url: URL, progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> AssistantUpload {
+                throw CancellationError()
+            }
+            func discardUpload(_ id: UUID) async {}
             func status() async throws -> AssistantServerStatus {
                 AssistantServerStatus(modelConfigured: true, providerName: "Local", model: "preview", indexedSubtitleTracks: 4)
             }
@@ -67,8 +72,8 @@
             }
             func monitors(showsNsfw: Bool) async throws -> [AssistantSeriesMonitor] { [] }
             func deleteConversation(id: UUID) async throws {}
-            func send(conversationID: UUID?, text: String, context: AssistantContext?, showsNsfw: Bool,
-                      model: AssistantModelChoice?, extended: Bool) async throws
+            func send(conversationID: UUID?, text: String, context: [AssistantContext], showsNsfw: Bool,
+                      model: AssistantModelChoice?, extended: Bool, attachments: [AssistantAttachment]) async throws
                 -> AsyncThrowingStream<AssistantStreamChunk, Error> {
                 AsyncThrowingStream { continuation in
                     continuation.yield(.textStart(id: "a"))

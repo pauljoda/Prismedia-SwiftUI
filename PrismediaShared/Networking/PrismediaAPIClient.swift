@@ -797,6 +797,16 @@ public struct PrismediaAPIClient: Sendable {
         return components
     }
 
+    /// Append one bounded file chunk using the same authentication and response validation as JSON requests.
+    func appendBytes<T: Decodable>(_ type: T.Type, path: String, offset: Int64, data: Data) async throws -> T {
+        var upload = try request(path: path, method: "PUT",
+                                 queryItems: [URLQueryItem(name: "offset", value: String(offset))],
+                                 headers: ["Content-Type": "application/octet-stream"], body: Optional<LoginRequest>.none)
+        upload.httpBody = data
+        let response = try await sendRawRequest(upload)
+        return try PrismediaJSON.decoder().decode(type, from: response)
+    }
+
     private func request(
         path: String,
         method: String,
@@ -987,10 +997,11 @@ public struct PrismediaAPIClient: Sendable {
     /// Builds an authorized request for a server-sent event stream.
     func eventStreamRequest(
         path: String,
+        queryItems: [URLQueryItem] = [],
         method: String = "GET",
         body: (some Encodable)? = Optional<LoginRequest>.none
     ) throws -> URLRequest {
-        var request = try request(path: path, method: method, queryItems: [], headers: [:], body: body)
+        var request = try request(path: path, method: method, queryItems: queryItems, headers: [:], body: body)
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 300
         return request

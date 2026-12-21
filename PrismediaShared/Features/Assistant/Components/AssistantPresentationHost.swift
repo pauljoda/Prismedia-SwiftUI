@@ -9,6 +9,7 @@ import SwiftUI
         @Environment(PrismediaAppRouter.self) private var router
         @Environment(RequestWorkspaceSession.self) private var requests
         #if os(iOS)
+            @State private var detent: PresentationDetent = .large
             @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         #endif
         @Bindable var session: AssistantSession
@@ -27,7 +28,7 @@ import SwiftUI
                 )
                 .inspectorColumnWidth(min: 320, ideal: 380, max: 520)
                 #if os(iOS)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.medium, .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 #endif
             }

@@ -11,5 +11,8 @@ public struct AssistantModelOption: Decodable, Identifiable, Sendable {
     public let completionPricePerMillion: Double?
     public let isDefault: Bool
     public let usesChatGptPlan: Bool?
+    public var allowsAttachments: Bool?
+    public var capabilitiesKnown: Bool?
+    public var capabilities: [String]?
     public var id: AssistantModelChoice { AssistantModelChoice(providerId: providerId, model: model) }
 }
