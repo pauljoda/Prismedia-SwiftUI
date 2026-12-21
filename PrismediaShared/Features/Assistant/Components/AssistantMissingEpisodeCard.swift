@@ -9,6 +9,10 @@ struct AssistantMissingEpisodeCard: View {
     let actions: AssistantChatActions
     @State private var requestState = RequestState.idle
 
+    private var accent: Color {
+        PrismediaColor.entityAccent(for: EntityKind(rawValue: PrismediaContractCodes.EntityKind.videoEpisode))
+    }
+
     private enum RequestState: Equatable {
         case idle
         case sending
@@ -21,11 +25,11 @@ struct AssistantMissingEpisodeCard: View {
             HStack(alignment: .top, spacing: PrismediaSpacing.medium) {
                 Text("\(rank)")
                     .font(PrismediaTypography.numericCaption)
-                    .foregroundStyle(PrismediaColor.textMuted)
+                    .foregroundStyle(accent.mix(with: PrismediaColor.onMedia, by: 0.35))
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
                     Text("\(episode.seriesTitle) · S\(String(format: "%02d", episode.seasonNumber))E\(String(format: "%02d", episode.episodeNumber))")
                         .font(PrismediaTypography.caption)
-                        .foregroundStyle(PrismediaColor.textMuted)
+                        .foregroundStyle(PrismediaColor.textSecondary)
                         .lineLimit(1)
                     Text(episode.title)
                         .font(PrismediaTypography.cardTitle)
@@ -39,12 +43,20 @@ struct AssistantMissingEpisodeCard: View {
                     }
                 }
             }
-            HStack(spacing: PrismediaSpacing.small) {
-                Text(notOwnedLabel)
-                    .font(PrismediaTypography.caption)
-                    .foregroundStyle(PrismediaColor.textMuted)
-                Spacer(minLength: 0)
-                if canRequest { requestControl }
+            if canRequest {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: PrismediaSpacing.small) {
+                        availability.fixedSize()
+                        Spacer(minLength: 0)
+                        requestControl.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: PrismediaSpacing.small) {
+                        availability
+                        requestControl
+                    }
+                }
+            } else {
+                availability
             }
             if case .failed(let message) = requestState {
                 Text(message)
@@ -53,9 +65,27 @@ struct AssistantMissingEpisodeCard: View {
             }
         }
         .padding(PrismediaSpacing.medium)
-        .overlay {
-            RoundedRectangle(cornerRadius: PrismediaRadius.card)
-                .strokeBorder(PrismediaColor.borderSubtle, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        .background {
+            RoundedRectangle(cornerRadius: PrismediaRadius.control)
+                .fill(PrismediaColor.groupedContentBackground)
+                .overlay {
+                    RoundedRectangle(cornerRadius: PrismediaRadius.control)
+                        .fill(LinearGradient(colors: [accent.opacity(0.24), accent.opacity(0.03)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+        }
+    }
+
+    private var availability: some View {
+        VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
+            Text("Not in your library")
+                .font(PrismediaTypography.captionEmphasized)
+                .foregroundStyle(accent.mix(with: PrismediaColor.onMedia, by: 0.45))
+            if let aired = episode.airDate, !aired.isEmpty {
+                Text(verbatim: aired)
+                    .font(PrismediaTypography.numericCaption)
+                    .foregroundStyle(PrismediaColor.textSecondary)
+            }
         }
     }
 
@@ -64,9 +94,9 @@ struct AssistantMissingEpisodeCard: View {
         if requestState == .sent {
             Label("Requested", systemImage: "checkmark")
                 .font(PrismediaTypography.caption)
-                .foregroundStyle(PrismediaColor.textSecondary)
+                .foregroundStyle(PrismediaColor.success)
         } else if let entityID = episode.localEntityId {
-            PrismediaButton(String(localized: "Request"), systemImage: "arrow.down.circle", isLoading: requestState == .sending) {
+            PrismediaButton(String(localized: "Request"), systemImage: "arrow.down", form: .inlineAction, isLoading: requestState == .sending) {
                 requestState = .sending
                 Task {
                     do {
@@ -78,15 +108,10 @@ struct AssistantMissingEpisodeCard: View {
                 }
             }
         } else {
-            PrismediaButton(String(localized: "Request Season"), systemImage: "arrow.down.circle") {
+            PrismediaButton(String(localized: "Request Season"), systemImage: "arrow.down", form: .inlineAction) {
                 actions.requestSeason(episode.request)
             }
         }
-    }
-
-    private var notOwnedLabel: String {
-        guard let aired = episode.airDate, !aired.isEmpty else { return String(localized: "Not in your library") }
-        return String(localized: "Not in your library · \(aired)")
     }
 }
 

@@ -40,6 +40,9 @@
         }
 
         struct Service: AssistantServicing {
+            func thumbnails(ids: [UUID]) async throws -> [EntityThumbnail] {
+                PrismediaPreviewData.allEntities.filter { ids.contains($0.id) }
+            }
             func searchContext(_ term: String, cursor: String?) async throws -> EntityListResponse { EntityListResponse(items: []) }
             func upload(_ url: URL, progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> AssistantUpload {
                 throw CancellationError()

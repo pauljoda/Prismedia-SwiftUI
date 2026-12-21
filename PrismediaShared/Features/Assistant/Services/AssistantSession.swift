@@ -7,6 +7,9 @@ import Observation
 public final class AssistantSession {
     /// Whether the chat panel or sheet is showing.
     public var isPresented = false
+    /// Whether the chat fills the window instead of sitting beside the page. Kept while closed, so
+    /// it reopens the way it was left.
+    public var isFullPage = false
     /// Whether the server offers the assistant. Nil until checked.
     public private(set) var isAvailable: Bool?
     public private(set) var serverStatus: AssistantServerStatus?
@@ -76,10 +79,9 @@ public final class AssistantSession {
     }
 
     func resetForPrivacyChange() {
-        detach()
-        loadID = UUID()
-        clearDraft()
-        messages = []
+        resetThread()
+        context = nil
+        controlsPresented = false
         conversations = []
         isPresented = false
     }
@@ -116,14 +118,24 @@ public final class AssistantSession {
         isPresented = true
     }
 
-    /// Checks once whether the server offers the assistant; older servers do not.
+    /// Refresh on foreground so a new server or a model added in Settings appears without signing out.
     public func checkAvailability(using service: some AssistantServicing) async {
-        guard isAvailable == nil else { return }
         do {
-            serverStatus = try await service.status()
+            let status = try await service.status()
+            guard !Task.isCancelled else { return }
+            serverStatus = status
             isAvailable = true
         } catch {
-            isAvailable = false
+            guard !Task.isCancelled else { return }
+            // A missing route means Assistant was disabled or the server predates it.
+            // Preserve an open chat through temporary network and server failures.
+            if let failure = error as? PrismediaAPIError, failure.isMissingRoute {
+                serverStatus = nil
+                isAvailable = false
+                resetForPrivacyChange()
+            } else if isAvailable == nil {
+                isAvailable = false
+            }
         }
     }
 
@@ -163,6 +175,10 @@ public final class AssistantSession {
 
     /// Clears the transcript to start a new conversation.
     public func startNew(using service: some AssistantServicing) {
+        resetThread()
+    }
+
+    private func resetThread() {
         detach()
         clearDraft()
         loadID = UUID()

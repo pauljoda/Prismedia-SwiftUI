@@ -192,19 +192,13 @@ struct DashboardView: View {
                             dashboardBrandTitle
                         }
                         .sharedBackgroundVisibility(.hidden)
-                        ToolbarItem(placement: .primaryAction) {
-                            Button("Search", systemImage: "magnifyingglass") {
-                                onOpenSearch("", SearchHubFilterState())
-                            }
-                        }
-                        .sharedBackgroundVisibility(.hidden)
                     }
                     if let onOpenAssistant {
                         ToolbarItem(placement: .primaryAction) {
                             Button("Assistant", systemImage: "sparkles", action: onOpenAssistant)
                                 .accessibilityIdentifier("dashboard.assistant")
                         }
-                        .sharedBackgroundVisibility(usesCompactHome ? .hidden : .automatic)
+                        .sharedBackgroundVisibility(usesCompactHome && !prefersVerticalBars ? .hidden : .automatic)
                     }
                 #elseif os(tvOS)
                     ToolbarItem(placement: .principal) {

@@ -28,6 +28,42 @@ final class AssistantStreamContractTests: XCTestCase {
         ]
     }
 
+    func testAnswerBlocksKeepFormattingAndFitTablesIntoNarrowChats() {
+        let blocks = AssistantMarkdownBlock.parse("""
+        ### Evening music
+        - **Quiet keys** [e1]
+        - [Listen](https://example.org)
+
+        | Title | Length |
+        | --- | --- |
+        | Quiet keys | 3:27 |
+        """)
+        XCTAssertEqual(blocks.first?.heading, 3)
+        XCTAssertEqual(blocks.compactMap(\.marker), ["•", "•"])
+        XCTAssertEqual(blocks.compactMap(\.column), ["Title", "Length"])
+        XCTAssertTrue(blocks.contains { String($0.content.characters) == "Quiet keys [e1]" })
+        XCTAssertTrue(blocks.contains { $0.content.runs.contains { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true } })
+        XCTAssertFalse(blocks.contains { $0.content.runs.contains { $0.link != nil } })
+    }
+
+    func testOnlyCatalogResultsCanBecomeInteractiveTitles() throws {
+        let output: JSONValue = .array([.object([
+            "id": .string(episodeID.uuidString), "title": .string("First Light"),
+            "kind": .string(PrismediaContractCodes.EntityKind.video),
+        ])])
+        var step = AssistantToolStep(id: "titles", tool: PrismediaContractCodes.AssistantToolKind.readApp,
+                                     state: .done, output: output)
+        XCTAssertTrue(AssistantTitleReference.catalog(in: step).isEmpty)
+        step = AssistantToolStep(id: step.id, tool: PrismediaContractCodes.AssistantToolKind.findTitles,
+                                 state: .done, output: output)
+        let item = try XCTUnwrap(AssistantTitleReference.catalog(in: step).first)
+        let text = "[wrong](entity:\(episodeID)) [unknown](entity:\(runID)) [outside](https://example.org)"
+        let block = try XCTUnwrap(AssistantMarkdownBlock.parse(text, titles: [item.id: item]).first)
+        XCTAssertEqual(String(block.content.characters), "First Light unknown outside")
+        XCTAssertEqual(block.content.runs.compactMap(\.link).compactMap(AssistantTitleReference.id(for:)), [episodeID])
+        XCTAssertEqual(block.content.runs.compactMap(\.link).count, 1)
+    }
+
     func testStreamedChunksBuildTheReply() throws {
         var reply = AssistantMessage(id: "r", role: .assistant)
         for line in streamLines {
@@ -133,6 +169,37 @@ final class AssistantStreamContractTests: XCTestCase {
         XCTAssertEqual(try visibility(), "true")
         client.updateNsfwContentPreference(false)
         XCTAssertEqual(try visibility(), "false")
+    }
+
+    func testAvailabilityRecoversAfterAnOlderServerIsUpdatedWithoutSigningOut() async {
+        let loader = MockHTTPDataLoader(responses: [
+            .json("{}", statusCode: 404),
+            .json(#"{"modelConfigured":false,"indexedSubtitleTracks":0}"#),
+            .json(#"{"modelConfigured":true,"model":"local","indexedSubtitleTracks":12}"#),
+            .json("{}", statusCode: 503),
+            .json("{}", statusCode: 404),
+        ])
+        let client = PrismediaAPIClient(serverURL: URL(string: "https://media.example.test")!, accessToken: "token", loader: loader)
+        let service = PrismediaAssistantService(client: client)
+        let session = AssistantSession()
+
+        await session.checkAvailability(using: service)
+        XCTAssertEqual(session.isAvailable, false)
+        await session.checkAvailability(using: service)
+        XCTAssertEqual(session.isAvailable, true)
+        XCTAssertEqual(session.serverStatus?.modelConfigured, false)
+        await session.checkAvailability(using: service)
+        XCTAssertEqual(session.serverStatus?.modelConfigured, true)
+        session.present(context: nil)
+        session.draft = "Find this scene"
+        await session.checkAvailability(using: service)
+        XCTAssertTrue(session.isPresented)
+        XCTAssertEqual(session.draft, "Find this scene")
+        XCTAssertEqual(session.serverStatus?.model, "local")
+        await session.checkAvailability(using: service)
+        XCTAssertEqual(session.isAvailable, false)
+        XCTAssertNil(session.serverStatus)
+        XCTAssertFalse(session.isPresented)
     }
 
     func testTemporaryUploadUsesBoundedChunksAndExactOffsets() async throws {

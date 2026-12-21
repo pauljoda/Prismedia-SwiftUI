@@ -215,7 +215,7 @@ struct ConsumptionStatisticsView: View {
                     NavigationLink(value: EntityLink(thumbnail: item)) {
                         statisticRow(
                             item: item,
-                            leading: "\(index + 1)",
+                            detail: "#\(index + 1)",
                             trailing:
                                 entity.activeSeconds > 0
                                 ? "\(entity.accessedCount) opened · \(DurationPresentation.activity(entity.activeSeconds)) spent"
@@ -241,7 +241,7 @@ struct ConsumptionStatisticsView: View {
                     NavigationLink(value: EntityLink(thumbnail: item)) {
                         statisticRow(
                             item: item,
-                            leading: eventLabel(event.kind),
+                            detail: eventLabel(event.kind),
                             trailing: event.occurredAt.formatted(.relative(presentation: .named))
                         )
                     }
@@ -253,18 +253,17 @@ struct ConsumptionStatisticsView: View {
 
     private func statisticRow(
         item: EntityThumbnail,
-        leading: String,
+        detail: String,
         trailing: String
     ) -> some View {
         HStack(spacing: PrismediaSpacing.medium) {
-            Text(leading)
-                .font(.caption.bold().monospacedDigit())
-                .foregroundStyle(PrismediaColor.accent)
-                .frame(minWidth: 34)
-            DashboardActivityArtwork(item: item, height: 64).frame(width: 56)
+            DashboardActivityArtwork(item: item, height: 64)
+                .frame(width: 64, alignment: .leading)
             VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                 Text(item.title).font(.headline)
-                Text(trailing).font(.caption).foregroundStyle(.secondary)
+                Text("\(detail) · \(trailing)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
             }
             Spacer()
             Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.tertiary)

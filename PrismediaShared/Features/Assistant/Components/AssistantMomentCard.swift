@@ -16,7 +16,7 @@ struct AssistantMomentCard: View {
             HStack(alignment: .top, spacing: PrismediaSpacing.medium) {
                 Text("\(rank)")
                     .font(PrismediaTypography.numericCaption)
-                    .foregroundStyle(PrismediaColor.textMuted)
+                    .foregroundStyle(PrismediaColor.entityAccent(for: kind).mix(with: PrismediaColor.onMedia, by: 0.4))
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraExtraSmall) {
                     if let heading {
                         Text(heading)
@@ -37,10 +37,10 @@ struct AssistantMomentCard: View {
                 }
                 Text(confidenceLabel)
                     .font(PrismediaTypography.badge)
-                    .foregroundStyle(PrismediaColor.textSecondary)
+                    .foregroundStyle(confidenceColor.mix(with: PrismediaColor.onMedia, by: 0.35))
                     .padding(.horizontal, PrismediaSpacing.small)
                     .padding(.vertical, PrismediaSpacing.extraExtraSmall)
-                    .background(PrismediaColor.controlFill, in: .rect(cornerRadius: PrismediaRadius.badge))
+                    .background(confidenceColor.opacity(0.16), in: .rect(cornerRadius: PrismediaRadius.badge))
             }
 
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
@@ -49,6 +49,7 @@ struct AssistantMomentCard: View {
                         Button { actions.play(candidate.entityId, kind, start) } label: {
                             Label(AssistantClock.label(start), systemImage: "play.fill")
                                 .font(PrismediaTypography.numericCaption)
+                                .foregroundStyle(PrismediaColor.info.mix(with: PrismediaColor.onMedia, by: 0.28))
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(Text("Play from \(AssistantClock.label(start))"))
@@ -72,7 +73,7 @@ struct AssistantMomentCard: View {
                 PrismediaButton(
                     String(localized: "Play from \(AssistantClock.label(moment))"),
                     systemImage: "play.fill",
-                    variant: .prominent
+                    form: .inlineAction
                 ) { actions.play(candidate.entityId, kind, moment) }
             }
         }
@@ -86,6 +87,14 @@ struct AssistantMomentCard: View {
         let season = candidate.seasonNumber.map { String(format: "%02d", $0) } ?? "?"
         let episode = candidate.episodeNumber.map { String(format: "%02d", $0) } ?? "?"
         return "\(series) · S\(season)E\(episode)"
+    }
+
+    private var confidenceColor: Color {
+        switch candidate.confidence {
+        case PrismediaContractCodes.AssistantEvidenceConfidence.strong: PrismediaColor.success
+        case PrismediaContractCodes.AssistantEvidenceConfidence.likely: PrismediaColor.info
+        default: PrismediaColor.spectrumYellow
+        }
     }
 
     private var confidenceLabel: String {

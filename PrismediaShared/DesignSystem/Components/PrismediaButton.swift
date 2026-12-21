@@ -135,6 +135,10 @@ struct PrismediaButton: View {
                 .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
+        case .inlineAction:
+            standardLabel
+                .font(PrismediaTypography.cardTitle)
+                .fixedSize(horizontal: false, vertical: true)
         case .splitLabel:
             standardLabel
                 .font(.subheadline.weight(.semibold))

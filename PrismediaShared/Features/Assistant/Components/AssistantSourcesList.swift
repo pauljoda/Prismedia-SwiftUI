@@ -26,6 +26,7 @@ struct AssistantSourcesList: View {
                             Button { actions.play(entityID, kind, start) } label: {
                                 Label(AssistantClock.label(start), systemImage: "play.fill")
                                     .font(PrismediaTypography.numericCaption)
+                                    .foregroundStyle(PrismediaColor.info.mix(with: PrismediaColor.onMedia, by: 0.28))
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(Text("Play from \(AssistantClock.label(start))"))

@@ -2,6 +2,8 @@ import SwiftUI
 
 enum PrismediaButtonForm: Hashable, Sendable {
     case automatic
+    /// An action embedded in a content row, with compact corners even in a tall layout.
+    case inlineAction
     case fill
     /// A single-line label sharing a row with a peer of equal width.
     case splitLabel
@@ -14,6 +16,8 @@ enum PrismediaButtonForm: Hashable, Sendable {
         switch self {
         case .automatic:
             .automatic
+        case .inlineAction:
+            .roundedRectangle(radius: PrismediaRadius.compact)
         case .fill, .splitLabel, .fillIcon:
             .capsule
         case .compactIcon, .actionIcon:
@@ -25,7 +29,7 @@ enum PrismediaButtonForm: Hashable, Sendable {
         switch self {
         case .fillIcon, .compactIcon, .actionIcon:
             true
-        case .automatic, .fill, .splitLabel:
+        case .automatic, .inlineAction, .fill, .splitLabel:
             false
         }
     }

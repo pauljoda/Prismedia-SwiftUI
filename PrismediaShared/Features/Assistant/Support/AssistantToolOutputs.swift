@@ -23,6 +23,8 @@ enum AssistantToolOutputs {
         case PrismediaContractCodes.AssistantToolKind.findTitles: String(localized: "Looked up titles")
         case PrismediaContractCodes.AssistantToolKind.getEntity: String(localized: "Read details")
         case PrismediaContractCodes.AssistantToolKind.listChildren: String(localized: "Listed episodes")
+        case PrismediaContractCodes.AssistantToolKind.probeFile: String(localized: "Checked media file details")
+        case PrismediaContractCodes.AssistantToolKind.diagnosePlayback: String(localized: "Checked playback compatibility")
         case PrismediaContractCodes.AssistantToolKind.readTranscript: String(localized: "Read dialogue")
         case PrismediaContractCodes.AssistantToolKind.searchProviderEpisodes: String(localized: "Checked the provider for missing episodes")
         default: step.tool.replacingOccurrences(of: "_", with: " ")

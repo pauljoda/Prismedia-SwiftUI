@@ -8,9 +8,12 @@ struct AssistantReplyView: View {
     let canRequest: Bool
     let requestWanted: (UUID) async throws -> Void
     let actions: AssistantChatActions
+    var service: (any AssistantServicing)? = nil
     let decide: (AssistantDecision, UUID) async throws -> Void
 
     var body: some View {
+        let results = catalogResults
+        let titles = references(in: results)
         let evidence = message.evidenceByReference
         let cited = AssistantCitationText.citedReferences(in: message.texts, known: Set(evidence.keys))
         let numbers = Dictionary(uniqueKeysWithValues: cited.enumerated().map { ($1, $0 + 1) })
@@ -31,7 +34,7 @@ struct AssistantReplyView: View {
                         )
                     }
                 case .text(_, let text) where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
-                    AssistantAnswerText(text: text, numbers: numbers)
+                    AssistantAnswerText(text: text, numbers: numbers, titles: titles, actions: actions)
                 case .proposal(let proposal):
                     AssistantApproval(proposal: proposal, decide: decide).disabled(isStreaming)
                 case .notice(_, let notice):
@@ -43,13 +46,12 @@ struct AssistantReplyView: View {
                 }
             }
 
+            if !results.isEmpty, let service {
+                AssistantTitleResults(results: results, service: service, actions: actions)
+            }
+
             if isStreaming && !message.hasText {
-                HStack(spacing: PrismediaSpacing.small) {
-                    ProgressView().controlSize(.mini)
-                    Text("Working")
-                }
-                .font(PrismediaTypography.caption)
-                .foregroundStyle(PrismediaColor.textMuted)
+                AssistantTypingIndicator()
             }
 
             if let run = message.runInfo {
@@ -69,6 +71,28 @@ struct AssistantReplyView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var catalogResults: [AssistantTitleReference] {
+        var seen = Set<UUID>()
+        var results: [AssistantTitleReference] = []
+        for case .tool(let step) in message.parts {
+            for item in AssistantTitleReference.catalog(in: step)
+                where generatedEntityKindDefinitions[item.entityKind] != nil && seen.insert(item.id).inserted {
+                results.append(item)
+            }
+        }
+        return results
+    }
+
+    private func references(in results: [AssistantTitleReference]) -> [UUID: AssistantTitleReference] {
+        var titles = Dictionary(uniqueKeysWithValues: results.map { ($0.id, $0) })
+        for case .tool(let step) in message.parts {
+            for item in AssistantToolOutputs.moments(in: step) {
+                titles[item.id] = AssistantTitleReference(id: item.id, title: item.title, kind: item.kind)
+            }
+        }
+        return titles
     }
 
     /// Owned search results whose dialogue can be played, by Entity.

@@ -6,6 +6,11 @@ struct PrismediaAssistantService: AssistantServicing {
     let client: PrismediaAPIClient
     var streamer: HTTPLineStreaming = URLSession.shared
 
+    func thumbnails(ids: [UUID]) async throws -> [EntityThumbnail] {
+        let items = try await client.fetchEntityThumbnails(ids: ids)
+        return items.filter { client.allowsNsfwContent || !$0.isNsfw }
+    }
+
     func searchContext(_ term: String, cursor: String?) async throws -> EntityListResponse {
         let kinds = generatedEntityKindDefinitions.values.map(\.kind).sorted { $0.rawValue < $1.rawValue }
         let query = EntityListQuery(kinds: kinds, sort: PrismediaContractCodes.EntityListSort.relevance, cursor: cursor)

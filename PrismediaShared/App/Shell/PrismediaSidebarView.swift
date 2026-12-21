@@ -6,6 +6,7 @@ struct PrismediaSidebarView: View {
     /// While iPhone Duo is folded like a book, the width that ends the sidebar at
     /// the fold, so the sidebar and the page each keep to one side.
     var foldedWidth: CGFloat?
+    var onOpenAssistant: (() -> Void)?
     #if os(iOS)
         @ScaledMetric(relativeTo: .title) private var preferredWidth: CGFloat = 240
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -66,7 +67,22 @@ struct PrismediaSidebarView: View {
             Section {
                 ForEach(section.items) { item in
                     #if os(iOS)
-                        sidebarButton(item, accent: accent)
+                        sidebarButton(isSelected: selection == item.selection) {
+                            selection = item.selection
+                        } label: {
+                            sidebarLabel(item, accent: accent)
+                        }
+                        .accessibilityIdentifier("sidebar.\(item.id)")
+                        if item.selection == .search, let onOpenAssistant {
+                            sidebarButton(isSelected: false, action: onOpenAssistant) {
+                                Label {
+                                    Text("Assistant").foregroundStyle(PrismediaColor.textPrimary)
+                                } icon: {
+                                    Image(systemName: "sparkles").foregroundStyle(accent)
+                                }
+                            }
+                            .accessibilityIdentifier("sidebar.assistant")
+                        }
                     #else
                         NavigationLink(value: item.selection) {
                             sidebarLabel(item, accent: accent)
@@ -83,15 +99,12 @@ struct PrismediaSidebarView: View {
 
     #if os(iOS)
         private func sidebarButton(
-            _ item: AppSidebarItem,
-            accent: Color
+            isSelected: Bool,
+            action: @escaping () -> Void,
+            @ViewBuilder label: () -> some View
         ) -> some View {
-            let isSelected = selection == item.selection
-
-            return Button {
-                selection = item.selection
-            } label: {
-                sidebarLabel(item, accent: accent)
+            Button(action: action) {
+                label()
                     .labelStyle(.titleAndIcon)
                     .imageScale(dynamicTypeSize.isAccessibilitySize ? .small : .medium)
                     .fixedSize(horizontal: false, vertical: true)
@@ -125,7 +138,6 @@ struct PrismediaSidebarView: View {
             )
             .listRowBackground(Color.clear)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
-            .accessibilityIdentifier("sidebar.\(item.id)")
         }
     #endif
 

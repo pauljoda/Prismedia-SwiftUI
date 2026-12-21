@@ -19,6 +19,7 @@ public struct PrismediaShellView: View {
         @State private var photosContinuity = PhotosContinuity()
     #endif
     #if os(iOS) || os(macOS)
+        @Environment(\.scenePhase) private var scenePhase
         @State private var assistant = AssistantSession()
     #endif
 
@@ -52,10 +53,9 @@ public struct PrismediaShellView: View {
             }
         }
         #if os(iOS) || os(macOS)
-            .task(id: ObjectIdentifier(assistant)) {
-                if let client = environment.client {
-                    await assistant.checkAvailability(using: PrismediaAssistantService(client: client))
-                }
+            .task(id: scenePhase == .active ? ObjectIdentifier(assistant) : nil) {
+                guard scenePhase == .active, let client = environment.client else { return }
+                await assistant.checkAvailability(using: PrismediaAssistantService(client: client))
             }
             .onChange(of: environment.session) { old, new in
                 if old?.user.id != new?.user.id || old?.serverURL != new?.serverURL || old?.accessToken != new?.accessToken
@@ -94,6 +94,14 @@ public struct PrismediaShellView: View {
         }
     }
 
+    #if os(iOS)
+        // This action opens the current conversation above the selected page, preserving its path.
+        private static let assistantTab = PrismediaTabSelection.destination("assistant")
+        private var showsAssistantTab: Bool {
+            assistant.isAvailable == true && activeTabDestinations.count < AppMode.compactTabLimit
+        }
+    #endif
+
     private func tabView(
         user: UserAccount,
         client: PrismediaAPIClient,
@@ -128,6 +136,15 @@ public struct PrismediaShellView: View {
                 }
             }
 
+            #if os(iOS)
+                if showsAssistantTab {
+                    Tab("Assistant", systemImage: "sparkles", value: Self.assistantTab) {
+                        Color.clear
+                    }
+                    .accessibilityIdentifier("tab.assistant")
+                }
+            #endif
+
             Tab(
                 "Browse",
                 systemImage: "square.grid.2x2",
@@ -156,6 +173,18 @@ public struct PrismediaShellView: View {
         }
     }
 
+    private func sidebarAssistantAction(videoPlaybackSession: VideoPlaybackSession) -> (() -> Void)? {
+        #if os(iOS)
+            guard assistant.isAvailable == true else { return nil }
+            return {
+                assistant.isFullPage = true
+                openAssistant(videoPlaybackSession: videoPlaybackSession)
+            }
+        #else
+            return nil
+        #endif
+    }
+
     private func wideShell(
         user: UserAccount,
         client: PrismediaAPIClient,
@@ -173,7 +202,8 @@ public struct PrismediaShellView: View {
             PrismediaSidebarView(
                 sections: AppSidebarCatalog.sections(for: user),
                 selection: sidebarSelection(videoPlaybackSession: videoPlaybackSession),
-                foldedWidth: bookFold?.midX
+                foldedWidth: bookFold?.midX,
+                onOpenAssistant: sidebarAssistantAction(videoPlaybackSession: videoPlaybackSession)
             )
         } detail: {
             wideDetail(
@@ -601,14 +631,12 @@ public struct PrismediaShellView: View {
                                 client: client,
                                 videoPlaybackSession: session
                             )
-                            .modifier(AssistantPresentationHost(session: assistant, client: client, user: user))
                         } else {
                             tabView(
                                 user: user,
                                 client: client,
                                 videoPlaybackSession: session
                             )
-                            .modifier(AssistantPresentationHost(session: assistant, client: client, user: user))
                             .tabBarMinimizeBehavior(.onScrollDown)
                             .gesture(BrowseTabHold(enabled: user.allowNsfw) {
                                 guard environment.session?.user.allowNsfw == true else { return }
@@ -617,7 +645,9 @@ public struct PrismediaShellView: View {
                         }
                     })
             }
-            // Both playback hosts are replaced when the size class changes.
+            // Keep one presenter through a fold. An outgoing inspector with a focused editor
+            // can otherwise leave its empty sheet over the new shell.
+            .modifier(AssistantPresentationHost(session: assistant, client: client, user: user))
             .photosPresentations()
 
             .sheet(item: $attentionSheet, onDismiss: { environment.entityDidMutate() }) { sheet in
@@ -641,7 +671,7 @@ public struct PrismediaShellView: View {
     /// The Home entry point on compact iOS; regular width has one in the shared toolbar.
     private func compactAssistantAction(videoPlaybackSession: VideoPlaybackSession) -> (() -> Void)? {
         #if os(iOS)
-            guard assistant.isAvailable == true,
+            guard assistant.isAvailable == true, !showsAssistantTab,
                 !AppShellLayoutPolicy.usesWideShell(horizontalSizeClass: horizontalSizeClass, verticalSizeClass: verticalSizeClass)
             else { return nil }
             return { openAssistant(videoPlaybackSession: videoPlaybackSession) }
@@ -710,6 +740,13 @@ public struct PrismediaShellView: View {
         Binding(
             get: { router.selectedTab },
             set: { newSelection in
+                #if os(iOS)
+                    if newSelection == Self.assistantTab {
+                        assistant.isFullPage = true
+                        openAssistant(videoPlaybackSession: videoPlaybackSession)
+                        return
+                    }
+                #endif
                 guard newSelection != router.selectedTab else { return }
                 videoPlaybackSession.inlinePlaybackWillNavigate()
                 router.select(tab: newSelection, availableModes: availableModes)

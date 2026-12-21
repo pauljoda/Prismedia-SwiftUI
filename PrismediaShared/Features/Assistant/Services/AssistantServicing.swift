@@ -3,6 +3,8 @@ import Foundation
 /// Server access the assistant chat needs.
 @MainActor
 public protocol AssistantServicing: Sendable {
+    /// Resolve only the visible thumbnails for the current reply's catalog results.
+    func thumbnails(ids: [UUID]) async throws -> [EntityThumbnail]
     /// A page of visible library items, including individual episodes and chapters.
     func searchContext(_ term: String, cursor: String?) async throws -> EntityListResponse
     func upload(_ url: URL, progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> AssistantUpload

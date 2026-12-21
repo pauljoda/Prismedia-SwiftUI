@@ -106,7 +106,6 @@ struct SearchHubView: View {
                                 onLoadNextPage: loadNextPage
                             )
                         } else {
-                            discovery
                             SearchHubBrowseGrid(
                                 modes: modes,
                                 recentItems: snapshot.recentItems,
@@ -115,6 +114,7 @@ struct SearchHubView: View {
                                 },
                                 onSelectDestination: onSelectDestination
                             )
+                            discovery
                             if usesCompactBrowse, !snapshot.recentItems.isEmpty {
                                 DashboardShelfView(
                                     title: "Recently Added",

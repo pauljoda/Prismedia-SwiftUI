@@ -11,17 +11,21 @@ public struct AssistantChatActions {
     public var requestSeason: (AssistantProviderRequestTarget) -> Void
     /// Closes the chat.
     public var close: () -> Void
+    /// Opens server Settings, where assistant models are added. Nil when the person cannot.
+    public var openSettings: (() -> Void)?
 
     public init(
         play: @escaping (UUID, EntityKind, Double?) -> Void,
         open: @escaping (UUID, EntityKind) -> Void,
         requestSeason: @escaping (AssistantProviderRequestTarget) -> Void,
-        close: @escaping () -> Void
+        close: @escaping () -> Void,
+        openSettings: (() -> Void)? = nil
     ) {
         self.play = play
         self.open = open
         self.requestSeason = requestSeason
         self.close = close
+        self.openSettings = openSettings
     }
 
     /// Does nothing; for previews.
