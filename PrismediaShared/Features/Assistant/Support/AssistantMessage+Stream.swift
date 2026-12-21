@@ -52,6 +52,8 @@ extension AssistantMessage {
         switch type {
         case AssistantStreamVocabulary.evidencePart:
             return data.decoded(as: AssistantEvidence.self).map(AssistantMessagePart.evidence)
+        case AssistantStreamVocabulary.proposalPart:
+            return data.decoded(as: AssistantProposal.self).map(AssistantMessagePart.proposal)
         case AssistantStreamVocabulary.runPart:
             return data.decoded(as: AssistantRunInfo.self).map(AssistantMessagePart.run)
         case AssistantStreamVocabulary.noticePart:

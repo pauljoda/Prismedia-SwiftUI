@@ -1,6 +1,6 @@
 import SwiftUI
 
-#if os(iOS)
+#if os(iOS) || os(macOS)
     /// Presents the assistant beside the page on regular width and as a sheet on compact width, and
     /// turns its play, open and request actions into navigation. State lives in the app-scoped
     /// `AssistantSession`, so the conversation survives the fold replacing the shell.
@@ -8,7 +8,9 @@ import SwiftUI
         @Environment(PrismediaAppEnvironment.self) private var environment
         @Environment(PrismediaAppRouter.self) private var router
         @Environment(RequestWorkspaceSession.self) private var requests
-        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+        #if os(iOS)
+            @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+        #endif
         @Bindable var session: AssistantSession
         let client: PrismediaAPIClient
         let user: UserAccount
@@ -20,11 +22,14 @@ import SwiftUI
                     service: PrismediaAssistantService(client: client),
                     showsNsfw: environment.allowsNsfwContent,
                     canRequest: user.isAdmin || user.canRequestContent,
+                    isAdmin: user.isAdmin,
                     actions: actions
                 )
                 .inspectorColumnWidth(min: 320, ideal: 380, max: 520)
-                .presentationDetents([.medium, .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                #if os(iOS)
+                    .presentationDetents([.medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                #endif
             }
         }
 
@@ -54,6 +59,7 @@ import SwiftUI
         /// On compact width the chat is a sheet, so it steps aside before the app navigates or
         /// presents; beside the page it stays open.
         private func navigate(_ action: @escaping @MainActor () -> Void) {
+            #if os(iOS)
             guard horizontalSizeClass == .compact else {
                 action()
                 return
@@ -63,6 +69,9 @@ import SwiftUI
                 try? await Task.sleep(for: .milliseconds(350))
                 action()
             }
+            #else
+                action()
+            #endif
         }
     }
 #endif

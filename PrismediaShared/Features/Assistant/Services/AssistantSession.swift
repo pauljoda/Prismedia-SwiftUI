@@ -18,6 +18,27 @@ public final class AssistantSession {
     public private(set) var context: AssistantContext?
     /// Whether to send `context` with the next message.
     public var includesContext = true
+    public var choice: AssistantModelChoice?
+    public var extended = false
+    public var controlsPresented = false
+    var spend: AssistantChatSpend {
+        messages.compactMap(\.runInfo).reduce(into: AssistantChatSpend()) { $0.include($1) }
+    }
+
+    var isPaused: Bool {
+        let status = messages.last?.runInfo?.status
+        return status == PrismediaContractCodes.AssistantRunStatus.paused || status == PrismediaContractCodes.AssistantRunStatus.pausing
+    }
+    private var loadID = UUID()
+
+    /// Replace only the proposal that the server has just decided.
+    func record(_ proposal: AssistantProposal) {
+        for index in messages.indices {
+            if let slot = messages[index].parts.firstIndex(where: { $0.sameDataSlot(as: .proposal(proposal)) }) {
+                messages[index].parts[slot] = .proposal(proposal)
+            }
+        }
+    }
 
     private var streamTask: Task<Void, Never>?
     private var activeRunID: UUID?
@@ -45,28 +66,41 @@ public final class AssistantSession {
     /// Sends `text` and streams the reply into the transcript.
     public func send(_ text: String, using service: some AssistantServicing, showsNsfw: Bool) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, phase != .streaming else { return }
+        guard !trimmed.isEmpty, phase != .streaming, !isPaused else { return }
         messages.append(AssistantMessage(id: UUID().uuidString, role: .user, parts: [.text(id: "user", text: trimmed)]))
         let context = includesContext ? context : nil
         let conversationID = conversationID
+        let model = choice
+        let investigation = extended
+        extended = false
+        loadID = UUID()
         run(using: service) {
-            try await service.send(conversationID: conversationID, text: trimmed, context: context, showsNsfw: showsNsfw)
+            try await service.send(conversationID: conversationID, text: trimmed, context: context, showsNsfw: showsNsfw,
+                                   model: model, extended: investigation)
         }
     }
 
     /// Stops the reply and the server run behind it.
     public func stop(using service: some AssistantServicing) {
+        let runID = activeRunID
+        detach()
+        if let runID { Task { try? await service.cancel(runID: runID) } }
+    }
+
+    /// Leaving the thread detaches this stream without terminating a persistent task.
+    private func detach() {
         streamTask?.cancel()
         streamTask = nil
-        phase = .idle
-        guard let runID = activeRunID else { return }
         activeRunID = nil
-        Task { try? await service.cancel(runID: runID) }
+        phase = .idle
     }
 
     /// Clears the transcript to start a new conversation.
     public func startNew(using service: some AssistantServicing) {
-        stop(using: service)
+        detach()
+        loadID = UUID()
+        choice = nil
+        extended = false
         messages = []
         conversationID = nil
     }
@@ -78,9 +112,15 @@ public final class AssistantSession {
 
     /// Opens a saved conversation, resuming its last reply if it is still running.
     public func open(_ id: UUID, using service: some AssistantServicing) async {
-        stop(using: service)
+        detach()
+        let ticket = UUID()
+        loadID = ticket
         do {
-            messages = try await service.conversation(id: id)
+            let detail = try await service.conversation(id: id)
+            guard loadID == ticket else { return }
+            choice = detail.model
+            extended = false
+            messages = AssistantHistoryDecoder.messages(from: detail)
             conversationID = id
             phase = .idle
             if let last = messages.last, last.role == .assistant, last.runInfo?.isActive == true, let runID = last.runID {
@@ -88,6 +128,7 @@ public final class AssistantSession {
                 run(using: service) { try await service.resume(runID: runID) }
             }
         } catch {
+            guard loadID == ticket else { return }
             phase = .failed(String(localized: "Could not open the conversation."))
         }
     }

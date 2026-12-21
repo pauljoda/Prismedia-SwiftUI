@@ -44,9 +44,31 @@
                 AssistantServerStatus(modelConfigured: true, providerName: "Local", model: "preview", indexedSubtitleTracks: 4)
             }
             func conversations() async throws -> [AssistantConversationSummary] { [] }
-            func conversation(id: UUID) async throws -> [AssistantMessage] { [reply] }
+            func conversation(id: UUID) async throws -> AssistantConversationDetail {
+                AssistantConversationDetail(id: id, model: nil, title: "Preview", messages: [])
+            }
+            func modelMenu() async throws -> AssistantModelMenu {
+                AssistantModelMenu(options: [AssistantModelOption(providerId: UUID(), providerName: "Home server", model: "sample",
+                    name: "Sample model", reasoningEfforts: [], promptPricePerMillion: nil, completionPricePerMillion: nil,
+                    isDefault: true, usesChatGptPlan: false)])
+            }
+            func tasks() async throws -> [AssistantTaskSummary] {
+                [AssistantTaskSummary(runId: UUID(), conversationId: UUID(), title: "Find a scene",
+                    status: PrismediaContractCodes.AssistantRunStatus.paused, pendingApprovals: 1, modelCalls: 2,
+                    maxModelCalls: 12, maxToolCalls: 24, steps: [])]
+            }
+            func transition(_ action: AssistantTaskAction, runID: UUID) async throws {}
+            func decide(_ decision: AssistantDecision, proposalID: UUID) async throws -> AssistantProposal {
+                throw CancellationError()
+            }
+            func usage() async throws -> AssistantUsageReport {
+                let total = AssistantConsumption(calls: 4, planCalls: 2, automationCalls: 1, unpricedCalls: 0, estimatedUsd: 0.02)
+                return AssistantUsageReport(today: total, month: total)
+            }
+            func monitors(showsNsfw: Bool) async throws -> [AssistantSeriesMonitor] { [] }
             func deleteConversation(id: UUID) async throws {}
-            func send(conversationID: UUID?, text: String, context: AssistantContext?, showsNsfw: Bool) async throws
+            func send(conversationID: UUID?, text: String, context: AssistantContext?, showsNsfw: Bool,
+                      model: AssistantModelChoice?, extended: Bool) async throws
                 -> AsyncThrowingStream<AssistantStreamChunk, Error> {
                 AsyncThrowingStream { continuation in
                     continuation.yield(.textStart(id: "a"))

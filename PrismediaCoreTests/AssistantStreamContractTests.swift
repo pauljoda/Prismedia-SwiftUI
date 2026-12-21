@@ -48,6 +48,38 @@ final class AssistantStreamContractTests: XCTestCase {
         XCTAssertEqual(AssistantCitationText.citedReferences(in: reply.texts, known: Set(reply.evidenceByReference.keys)), ["e1"])
     }
 
+    func testStreamAndHistoryKeepOneProposalPerDecision() throws {
+        var reply = AssistantMessage(id: "reply", role: .assistant)
+        for status in [PrismediaContractCodes.AssistantProposalStatus.pending, PrismediaContractCodes.AssistantProposalStatus.applied] {
+            let json = #"{"type":"data-proposal","data":{"id":"\#(runID)","status":"\#(status)","summary":"Change","targets":[],"values":{"favorite":true}}}"#
+            let chunk = try XCTUnwrap(AssistantEventStreamParser.chunk(from: json))
+            XCTAssertNil(reply.apply(chunk))
+            let stored = try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+            XCTAssertEqual(reply.parts, [try XCTUnwrap(AssistantHistoryDecoder.part(stored, index: 0))])
+        }
+    }
+
+    func testPausedHistoryOverridesStaleStreamAndKeepsTheConnection() throws {
+        let json = #"""
+        {"id":"33333333-3333-3333-3333-333333333333","title":"Review","model":{"providerId":"\#(episodeID)","model":"fixture"},
+         "messages":[{"id":"a","role":"assistant","runId":"\#(runID)","runStatus":"paused","parts":[
+          {"type":"data-run","data":{"runId":"\#(runID)","status":"running","provider":"Local","inputTokens":45,"usesChatGptPlan":true,
+              "previous":{"knownUsd":0.02,"inputTokens":72,"outputTokens":6,"incomplete":false}}}]}]}
+        """#
+        let detail = try PrismediaJSON.decoder().decode(AssistantConversationDetail.self, from: Data(json.utf8))
+        let last = try XCTUnwrap(AssistantHistoryDecoder.messages(from: detail).last?.runInfo)
+        XCTAssertEqual(last.status, PrismediaContractCodes.AssistantRunStatus.paused)
+        XCTAssertFalse(last.isActive)
+        XCTAssertEqual(last.provider, "Local")
+        XCTAssertEqual(detail.model?.providerId, episodeID)
+        var spend = AssistantChatSpend()
+        spend.include(last)
+        XCTAssertEqual(spend.knownUsd, 0.02)
+        XCTAssertEqual(spend.inputTokens, 117)
+        XCTAssertEqual(spend.usesChatGptPlan, true)
+        XCTAssertFalse(spend.incomplete)
+    }
+
     func testStoredPartsRebuildTheSameReply() throws {
         let json = #"""
         {"id":"33333333-3333-3333-3333-333333333333","title":"Fever","messages":[
@@ -82,7 +114,8 @@ final class AssistantStreamContractTests: XCTestCase {
         do {
             _ = try await service.send(
                 conversationID: nil, text: "hello",
-                context: AssistantContext(entityID: episodeID, title: nil, positionSeconds: 12), showsNsfw: false
+                context: AssistantContext(entityID: episodeID, title: nil, positionSeconds: 12), showsNsfw: false,
+                model: AssistantModelChoice(providerId: runID, model: "fixture"), extended: true
             )
             XCTFail("Expected the problem to surface.")
         } catch PrismediaAPIError.httpStatus(400, let problem) {
@@ -95,6 +128,8 @@ final class AssistantStreamContractTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "text/event-stream")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer token")
         let body = try XCTUnwrap(request.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        XCTAssertEqual(body["extended"] as? Bool, true)
+        XCTAssertEqual((body["model"] as? [String: Any])?["model"] as? String, "fixture")
         XCTAssertEqual(body["text"] as? String, "hello")
         XCTAssertEqual((body["context"] as? [String: Any])?["positionSeconds"] as? Double, 12)
     }

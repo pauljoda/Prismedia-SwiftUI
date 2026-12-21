@@ -4,12 +4,20 @@ import Foundation
 enum AssistantHistoryDecoder {
     static func messages(from detail: AssistantConversationDetail) -> [AssistantMessage] {
         detail.messages.map { stored in
-            AssistantMessage(
+            var message = AssistantMessage(
                 id: stored.id,
                 role: AssistantMessageRole(rawValue: stored.role) ?? .assistant,
                 parts: stored.parts.enumerated().compactMap { index, part in self.part(part, index: index) },
                 runID: stored.runId
             )
+            // Durable task status can change while no stream is attached.
+            if let id = stored.runId, let status = stored.runStatus, message.runInfo?.status != status {
+                var current = message.runInfo ?? AssistantRunInfo(runId: id, status: status)
+                current.status = status
+                message.parts.removeAll { if case .run = $0 { return true }; return false }
+                message.parts.append(.run(current))
+            }
+            return message
         }
     }
 

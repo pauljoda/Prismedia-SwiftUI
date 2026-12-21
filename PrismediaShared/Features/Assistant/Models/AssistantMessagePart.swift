@@ -5,6 +5,7 @@ public enum AssistantMessagePart: Hashable, Sendable {
     case text(id: String, text: String)
     case tool(AssistantToolStep)
     case evidence(AssistantEvidence)
+    case proposal(AssistantProposal)
     case run(AssistantRunInfo)
     case notice(id: String, message: String)
 }

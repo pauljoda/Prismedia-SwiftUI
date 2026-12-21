@@ -6,4 +6,6 @@ struct AssistantChatRequest: Encodable, Sendable {
     let text: String
     let context: AssistantContextReference?
     let showNsfw: Bool
+    var model: AssistantModelChoice?
+    var extended = false
 }

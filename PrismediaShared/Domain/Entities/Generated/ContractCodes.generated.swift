@@ -131,6 +131,22 @@ public enum PrismediaContractCodes {
         public static let `audioOnly` = "audio_only"
     }
 
+    public enum AssistantActionKind {
+        public static let `setWatched` = "set-watched"
+        public static let `setFavorite` = "set-favorite"
+        public static let `rate` = "rate"
+        public static let `addToCollection` = "add-to-collection"
+        public static let `request` = "request"
+        public static let `appCommand` = "app-command"
+        public static let `setSetting` = "set-setting"
+        public static let `importAttachment` = "import-attachment"
+    }
+
+    public enum AssistantAppParameterLocation {
+        public static let `route` = "route"
+        public static let `query` = "query"
+    }
+
     public enum AssistantAutonomyLevel {
         public static let `investigate` = "investigate"
         public static let `prepare` = "prepare"
@@ -142,6 +158,8 @@ public enum PrismediaContractCodes {
         public static let `transcriptExcerpts` = "transcript-excerpts"
         public static let `frames` = "frames"
         public static let `audio` = "audio"
+        public static let `artwork` = "artwork"
+        public static let `attachments` = "attachments"
     }
 
     public enum AssistantEventKind {
@@ -154,6 +172,8 @@ public enum PrismediaContractCodes {
         public static let `decision` = "decision"
         public static let `usage` = "usage"
         public static let `error` = "error"
+        public static let `priorUsage` = "prior-usage"
+        public static let `attachmentReceipt` = "attachment-receipt"
     }
 
     public enum AssistantEvidenceConfidence {
@@ -178,9 +198,44 @@ public enum PrismediaContractCodes {
         public static let `assistant` = "assistant"
     }
 
+    public enum AssistantModelCapability {
+        public static let `tools` = "tools"
+        public static let `imageInput` = "image-input"
+        public static let `audioInput` = "audio-input"
+        public static let `videoInput` = "video-input"
+        public static let `reasoning` = "reasoning"
+        public static let `structuredOutput` = "structured-output"
+    }
+
+    public enum AssistantModelRole {
+        public static let `chat` = "chat"
+        public static let `utility` = "utility"
+        public static let `vision` = "vision"
+        public static let `background` = "background"
+    }
+
+    public enum AssistantProposalStatus {
+        public static let `pending` = "pending"
+        public static let `applied` = "applied"
+        public static let `declined` = "declined"
+        public static let `failed` = "failed"
+        public static let `undone` = "undone"
+        public static let `applying` = "applying"
+    }
+
     public enum AssistantProviderKind {
         public static let `openAiCompatible` = "openai-compatible"
         public static let `anthropic` = "anthropic"
+        public static let `openRouter` = "openrouter"
+        public static let `chatGpt` = "chatgpt"
+    }
+
+    public enum AssistantReasoningEffort {
+        public static let `none` = "none"
+        public static let `low` = "low"
+        public static let `medium` = "medium"
+        public static let `high` = "high"
+        public static let `extraHigh` = "xhigh"
     }
 
     public enum AssistantRunOrigin {
@@ -196,22 +251,42 @@ public enum PrismediaContractCodes {
         public static let `completed` = "completed"
         public static let `failed` = "failed"
         public static let `cancelled` = "cancelled"
+        public static let `pausing` = "pausing"
+        public static let `paused` = "paused"
     }
 
     public enum AssistantToolKind {
         public static let `searchMoments` = "search_moments"
         public static let `findTitles` = "find_titles"
+        public static let `recallTitles` = "recall_titles"
         public static let `getEntity` = "get_entity"
         public static let `listChildren` = "list_children"
         public static let `readTranscript` = "read_transcript"
         public static let `searchProviderEpisodes` = "search_provider_episodes"
         public static let `investigateSeries` = "investigate_series"
+        public static let `requestMissingEpisodes` = "request_missing_episodes"
         public static let `probeFile` = "probe_file"
         public static let `diagnosePlayback` = "diagnose_playback"
         public static let `verifyFile` = "verify_file"
         public static let `extractFrames` = "extract_frames"
         public static let `compareFiles` = "compare_files"
         public static let `previewCatalogRepair` = "preview_catalog_repair"
+        public static let `listCollections` = "list_collections"
+        public static let `markWatched` = "mark_watched"
+        public static let `setFavorite` = "set_favorite"
+        public static let `rateTitles` = "rate_titles"
+        public static let `addToCollection` = "add_to_collection"
+        public static let `requestTitles` = "request_titles"
+        public static let `continueWatching` = "continue_watching"
+        public static let `recentlyWatched` = "recently_watched"
+        public static let `recentlyAdded` = "recently_added"
+        public static let `findAppActions` = "find_app_actions"
+        public static let `describeAppAction` = "describe_app_action"
+        public static let `readApp` = "read_app"
+        public static let `proposeAppAction` = "propose_app_action"
+        public static let `findSettings` = "find_settings"
+        public static let `proposeSetting` = "propose_setting"
+        public static let `importAttachment` = "propose_import_attachment"
     }
 
     public enum AssistantToolRisk {
@@ -221,6 +296,9 @@ public enum PrismediaContractCodes {
         public static let `stage` = "stage"
         public static let `mutate` = "mutate"
         public static let `destructive` = "destructive"
+        public static let `personal` = "personal"
+        public static let `requestContent` = "request-content"
+        public static let `command` = "command"
     }
 
     public enum AudioPlaybackDiagnosticEvent {
@@ -1313,6 +1391,7 @@ public enum PrismediaContractCodes {
         public static let `acquisitionProfileInvalid` = "acquisition_profile_invalid"
         public static let `acquisitionReleaseNotFound` = "acquisition_release_not_found"
         public static let `adminRequired` = "admin_required"
+        public static let `assistantProposalDecided` = "assistant_proposal_decided"
         public static let `audioStreamNotFound` = "audio_stream_not_found"
         public static let `authRateLimited` = "auth_rate_limited"
         public static let `authenticationRequired` = "authentication_required"
@@ -1413,6 +1492,7 @@ public enum PrismediaContractCodes {
         public static let `acquisitionPreferredProtocol` = "acquisition.preferredProtocol"
         public static let `acquisitionRecycleBinCleanupDays` = "acquisition.recycleBinCleanupDays"
         public static let `acquisitionRecycleBinPath` = "acquisition.recycleBinPath"
+        public static let `assistantEnabled` = "assistant.enabled"
         public static let `autoIdentifyConfidenceThreshold` = "autoIdentify.confidenceThreshold"
         public static let `autoIdentifyEnabled` = "autoIdentify.enabled"
         public static let `autoIdentifyEntityKinds` = "autoIdentify.entityKinds"

@@ -16,6 +16,7 @@ enum AssistantStreamVocabulary {
     static let toolPartPrefix = "tool-"
     static let dataPrefix = "data-"
     static let evidencePart = "data-evidence"
+    static let proposalPart = "data-proposal"
     static let runPart = "data-run"
     static let noticePart = "data-notice"
     static let stateOutputAvailable = "output-available"

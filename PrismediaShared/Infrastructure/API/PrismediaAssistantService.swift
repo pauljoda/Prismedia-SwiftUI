@@ -10,8 +10,44 @@ struct PrismediaAssistantService: AssistantServicing {
 
     func conversations() async throws -> [AssistantConversationSummary] { try await client.assistantConversations() }
 
-    func conversation(id: UUID) async throws -> [AssistantMessage] {
-        AssistantHistoryDecoder.messages(from: try await client.assistantConversation(id: id))
+    func conversation(id: UUID) async throws -> AssistantConversationDetail {
+        try await client.assistantConversation(id: id)
+    }
+
+    func modelMenu() async throws -> AssistantModelMenu {
+        try await client.send(AssistantModelMenu.self, path: "/api/assistant/chat-models",
+                              queryItems: [URLQueryItem(name: "includeCatalog", value: "true")])
+    }
+
+    func tasks() async throws -> [AssistantTaskSummary] {
+        try await client.send([AssistantTaskSummary].self, path: "/api/assistant/tasks")
+    }
+
+    func transition(_ action: AssistantTaskAction, runID: UUID) async throws {
+        let path = "/api/assistant/runs/\(runID.uuidString.lowercased())"
+        switch action {
+        case .pause: try await client.sendExpectingNoContent(path: path + "/pause", method: "POST")
+        case .resume: try await client.sendExpectingNoContent(path: path + "/resume", method: "POST")
+        case .cancel: try await cancel(runID: runID)
+        }
+    }
+
+    func decide(_ decision: AssistantDecision, proposalID: UUID) async throws -> AssistantProposal {
+        let path = "/api/assistant/proposals/\(proposalID.uuidString.lowercased())"
+        if decision == .undo {
+            return try await client.send(AssistantProposal.self, path: path + "/undo", method: "POST")
+        }
+        return try await client.send(AssistantProposal.self, path: path + "/decision", method: "POST",
+                                     body: ["approve": decision == .approve])
+    }
+
+    func usage() async throws -> AssistantUsageReport {
+        try await client.send(AssistantUsageReport.self, path: "/api/assistant/usage")
+    }
+
+    func monitors(showsNsfw: Bool) async throws -> [AssistantSeriesMonitor] {
+        try await client.send([AssistantSeriesMonitor].self, path: "/api/series-optimization",
+                              queryItems: [URLQueryItem(name: "showNsfw", value: String(showsNsfw))])
     }
 
     func deleteConversation(id: UUID) async throws { try await client.deleteAssistantConversation(id: id) }
@@ -20,13 +56,15 @@ struct PrismediaAssistantService: AssistantServicing {
         conversationID: UUID?,
         text: String,
         context: AssistantContext?,
-        showsNsfw: Bool
+        showsNsfw: Bool,
+        model: AssistantModelChoice?,
+        extended: Bool
     ) async throws -> AsyncThrowingStream<AssistantStreamChunk, Error> {
         let body = AssistantChatRequest(
             conversationId: conversationID,
             text: text,
             context: context.map { AssistantContextReference(entityId: $0.entityID, route: nil, positionSeconds: $0.positionSeconds) },
-            showNsfw: showsNsfw
+            showNsfw: showsNsfw, model: model, extended: extended
         )
         return try await stream(try client.assistantChatRequest(body))
     }

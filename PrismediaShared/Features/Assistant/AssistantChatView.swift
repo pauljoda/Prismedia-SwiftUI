@@ -7,6 +7,7 @@ public struct AssistantChatView: View {
     let service: any AssistantServicing
     let showsNsfw: Bool
     let canRequest: Bool
+    let isAdmin: Bool
     let actions: AssistantChatActions
     @State private var draft = ""
 
@@ -15,11 +16,13 @@ public struct AssistantChatView: View {
         service: any AssistantServicing,
         showsNsfw: Bool,
         canRequest: Bool,
+        isAdmin: Bool = false,
         actions: AssistantChatActions
     ) {
         self.session = session
         self.service = service
         self.showsNsfw = showsNsfw
+        self.isAdmin = isAdmin
         self.canRequest = canRequest
         self.actions = actions
     }
@@ -44,7 +47,11 @@ public struct AssistantChatView: View {
                                     isStreaming: session.phase == .streaming && message.id == session.messages.last?.id,
                                     canRequest: canRequest,
                                     requestWanted: { try await service.requestWanted(entityID: $0) },
-                                    actions: actions
+                                    actions: actions,
+                                    decide: { decision, id in
+                                        let result = try await service.decide(decision, proposalID: id)
+                                        session.record(result)
+                                    }
                                 )
                             }
                         }
@@ -64,22 +71,26 @@ public struct AssistantChatView: View {
                 .onAppear { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
             }
             .safeAreaInset(edge: .bottom) {
-                AssistantComposer(
-                    text: $draft,
-                    includesContext: $session.includesContext,
-                    context: session.context,
-                    isStreaming: session.phase == .streaming,
-                    onSend: {
-                        session.send(draft, using: service, showsNsfw: showsNsfw)
-                        draft = ""
-                    },
-                    onStop: { session.stop(using: service) }
-                )
-                #if os(tvOS)
-                    .background(PrismediaColor.groupedContentBackground)
-                #else
-                    .background(.bar)
-                #endif
+                if session.isPaused {
+                    Button("Manage paused task") { session.controlsPresented = true }.padding()
+                } else {
+                    AssistantComposer(
+                        text: $draft,
+                        includesContext: $session.includesContext,
+                        context: session.context,
+                        isStreaming: session.phase == .streaming,
+                        onSend: {
+                            session.send(draft, using: service, showsNsfw: showsNsfw)
+                            draft = ""
+                        },
+                        onStop: { session.stop(using: service) }
+                    )
+                    #if os(tvOS)
+                        .background(PrismediaColor.groupedContentBackground)
+                    #else
+                        .background(.bar)
+                    #endif
+                }
             }
             .navigationTitle("Assistant")
             #if os(iOS)
@@ -90,6 +101,9 @@ public struct AssistantChatView: View {
                     PrismediaToolbarActionButton("Close", systemImage: "xmark", action: actions.close)
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
+                    PrismediaToolbarActionButton("Models and Tasks", systemImage: "slider.horizontal.3") {
+                        session.controlsPresented = true
+                    }
                     AssistantHistoryMenu(
                         conversations: session.conversations,
                         currentID: session.conversationID,
@@ -103,6 +117,9 @@ public struct AssistantChatView: View {
                 }
             }
             .prismediaScreenBackground()
+        }
+        .sheet(isPresented: $session.controlsPresented) {
+            AssistantControls(session: session, service: service, isAdmin: isAdmin, showsNsfw: showsNsfw)
         }
         .task { await session.refreshConversations(using: service) }
     }

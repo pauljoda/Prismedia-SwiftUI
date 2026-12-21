@@ -8,6 +8,7 @@ struct AssistantReplyView: View {
     let canRequest: Bool
     let requestWanted: (UUID) async throws -> Void
     let actions: AssistantChatActions
+    let decide: (AssistantDecision, UUID) async throws -> Void
 
     var body: some View {
         let evidence = message.evidenceByReference
@@ -31,6 +32,8 @@ struct AssistantReplyView: View {
                     }
                 case .text(_, let text) where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
                     AssistantAnswerText(text: text, numbers: numbers)
+                case .proposal(let proposal):
+                    AssistantApproval(proposal: proposal, decide: decide).disabled(isStreaming)
                 case .notice(_, let notice):
                     Text(notice)
                         .font(PrismediaTypography.caption)
@@ -85,7 +88,7 @@ struct AssistantReplyView: View {
         ScrollView {
             AssistantReplyView(
                 message: AssistantPreviewFixtures.reply, isStreaming: false, canRequest: true,
-                requestWanted: { _ in }, actions: .inert
+                requestWanted: { _ in }, actions: .inert, decide: { _, _ in }
             )
             .padding()
         }

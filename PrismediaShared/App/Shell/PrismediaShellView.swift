@@ -17,6 +17,8 @@ public struct PrismediaShellView: View {
         @State private var scanRetries = AttentionScanSession()
         @State private var pictureEditor: VisualFilterPresentation?
         @State private var photosContinuity = PhotosContinuity()
+    #endif
+    #if os(iOS) || os(macOS)
         @State private var assistant = AssistantSession()
     #endif
 
@@ -50,6 +52,18 @@ public struct PrismediaShellView: View {
             }
         }
         #if os(iOS) || os(macOS)
+            .task(id: ObjectIdentifier(assistant)) {
+                if let client = environment.client {
+                    await assistant.checkAvailability(using: PrismediaAssistantService(client: client))
+                }
+            }
+            .onChange(of: environment.session) { old, new in
+                if old?.user.id != new?.user.id || old?.serverURL != new?.serverURL || old?.accessToken != new?.accessToken
+                    || old?.user.isAdmin != new?.user.isAdmin {
+                    assistant = AssistantSession()
+                }
+            }
+            .onChange(of: environment.allowsNsfwContent) { assistant = AssistantSession() }
             .modifier(MetadataSheetHost())
             .modifier(RequestSheetHost())
             .modifier(AdministrativeFilesHost())
@@ -181,6 +195,17 @@ public struct PrismediaShellView: View {
                     if assistant.isAvailable == true {
                         ToolbarItem(placement: .topBarLeading) {
                             PrismediaToolbarActionButton("Assistant", systemImage: "sparkles") {
+                                openAssistant(videoPlaybackSession: videoPlaybackSession)
+                            }
+                            .accessibilityIdentifier("shell.assistant")
+                        }
+                    }
+                }
+            #elseif os(macOS)
+                .toolbar {
+                    if assistant.isAvailable == true {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Assistant", systemImage: "sparkles") {
                                 openAssistant(videoPlaybackSession: videoPlaybackSession)
                             }
                             .accessibilityIdentifier("shell.assistant")
@@ -590,11 +615,7 @@ public struct PrismediaShellView: View {
             }
             // Both playback hosts are replaced when the size class changes.
             .photosPresentations()
-            .task(id: user.id) {
-                await assistant.checkAvailability(using: PrismediaAssistantService(client: client))
-            }
-            .onChange(of: user.id) { assistant = AssistantSession() }
-            .onChange(of: environment.allowsNsfwContent) { assistant = AssistantSession() }
+
             .sheet(item: $attentionSheet, onDismiss: { environment.entityDidMutate() }) { sheet in
                 if let session = environment.session, session.user.isAdmin {
                     AttentionSheet(presentation: sheet, session: session)
@@ -625,7 +646,7 @@ public struct PrismediaShellView: View {
         #endif
     }
 
-    #if os(iOS)
+    #if os(iOS) || os(macOS)
         /// Opens the assistant with whatever is playing or on screen as its context.
         private func openAssistant(videoPlaybackSession: VideoPlaybackSession) {
             assistant.present(context: assistantContext(videoPlaybackSession: videoPlaybackSession))
@@ -657,6 +678,7 @@ public struct PrismediaShellView: View {
                                 client: client,
                                 videoPlaybackSession: session
                             )
+                            .modifier(AssistantPresentationHost(session: assistant, client: client, user: user))
                         })
                 }
             }
