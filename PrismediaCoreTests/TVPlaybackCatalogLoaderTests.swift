@@ -90,7 +90,7 @@ final class TVPlaybackCatalogLoaderTests: XCTestCase {
     func testTVNavigationAndSearchStayFocusedOnPlayback() throws {
         let search = try XCTUnwrap(TVAppCatalog.tabs.first { $0.id == "search" }?.query)
         XCTAssertEqual(Set(search.kinds), Set([.movie, .video, .videoSeries] + TVPlaybackCatalogPolicy.musicKinds))
-        XCTAssertEqual(TVAppCatalog.tabs.compactMap { $0.query?.kind }, [.movie, .videoSeries, .video])
+        XCTAssertEqual(TVAppCatalog.tabs.compactMap { $0.query?.kind }, [.movie, .videoSeries, .video, .collection])
         XCTAssertEqual(Set(TVPlaybackCatalogPolicy.relatedKinds),
                        TVPlaybackCatalogPolicy.videoKinds.union(TVPlaybackCatalogPolicy.musicKinds))
 

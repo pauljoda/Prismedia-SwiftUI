@@ -44,6 +44,12 @@ public enum TVAppCatalog {
             query: EntityListQuery(kind: .video, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
         ),
         music,
+        TVAppTab(
+            id: "collections",
+            title: "Collections",
+            systemImage: "square.stack.3d.up",
+            query: EntityListQuery(kind: .collection, sort: PrismediaContractCodes.EntityListSort.dateAdded, sortDescending: true)
+        ),
         search,
         TVAppTab(
             id: "account",
