@@ -79,6 +79,7 @@
                 } label: {
                     HStack(spacing: PrismediaSpacing.large) {
                         RemotePosterImage(path: track.artworkPath, fallbackSeed: track.title, systemImage: "music.note")
+                            .environment(\.prismediaPaper, .paper(for: .audioTrack))
                             .frame(width: 72, height: 72)
                             .clipShape(.rect(cornerRadius: PrismediaRadius.control))
                         VStack(alignment: .leading) {

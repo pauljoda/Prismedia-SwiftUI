@@ -71,8 +71,12 @@ struct ArtworkPaletteSurface<Content: View>: View {
 
     @ViewBuilder
     private var backdrop: some View {
-        if !showsArtworkInBackdrop {
+        if artworkURLs.isEmpty {
+            PrismediaBackdrop()
+        } else if !showsArtworkInBackdrop {
+            // The page's paper belongs to missing artwork, so it never flashes while a picture loads.
             ArtworkPaletteBackdrop(palette: palette)
+                .environment(\.prismediaPaper, .neutral)
         } else if let palette {
             ZStack {
                 palette.background.color

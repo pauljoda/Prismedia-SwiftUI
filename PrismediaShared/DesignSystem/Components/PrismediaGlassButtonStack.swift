@@ -35,7 +35,7 @@ struct PrismediaGlassButtonStack<Content: View>: View {
                     systemImage: "magnifyingglass",
                     variant: .prominent,
                     form: .fill,
-                    primaryTint: PrismediaColor.spectrumCyan
+                    primaryTint: PrismediaColor.accent
                 ) {}
                 PrismediaButton(
                     "Stop Monitoring",

@@ -48,9 +48,9 @@ extension EntityThumbnailArtworkFrame where Decoration == EmptyView {
             EntityThumbnailArtworkFrame(aspectRatio: 2.0 / 3.0) {
                 LinearGradient(
                     colors: [
-                        PrismediaColor.spectrumBlue,
-                        PrismediaColor.spectrumViolet,
-                        PrismediaColor.spectrumMagenta,
+                        PrismediaColor.materialSpectrumBlue,
+                        PrismediaColor.materialSpectrumViolet,
+                        PrismediaColor.materialSpectrumMagenta,
                     ],
                     startPoint: .leading,
                     endPoint: .trailing
@@ -62,7 +62,7 @@ extension EntityThumbnailArtworkFrame where Decoration == EmptyView {
 
             EntityThumbnailArtworkFrame(aspectRatio: 16.0 / 9.0) {
                 LinearGradient(
-                    colors: [PrismediaColor.spectrumOrange, PrismediaColor.spectrumYellow],
+                    colors: [PrismediaColor.materialSpectrumOrange, PrismediaColor.materialSpectrumYellow],
                     startPoint: .top,
                     endPoint: .bottom
                 )

@@ -52,6 +52,7 @@
                     path: artworkPath, previewPath: previewPath,
                     fallbackSeed: title, systemImage: portrait ? "music.mic" : "music.note"
                 )
+                .environment(\.prismediaPaper, .paper(for: portrait ? .musicArtist : .audioLibrary))
             }
             .clipShape(.rect(cornerRadius: portrait ? PrismediaRadius.panel : PrismediaRadius.control))
         }

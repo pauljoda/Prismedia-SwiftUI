@@ -49,7 +49,7 @@ import SwiftUI
                 actions: [.research, .cancel, .startOver],
                 primaryAction: .research,
                 activeAction: .research,
-                primaryTint: PrismediaColor.spectrumCyan,
+                primaryTint: PrismediaColor.accent,
                 isDisabled: false,
                 onPerform: { _ in }
             )
@@ -62,7 +62,7 @@ import SwiftUI
                 actions: [.retryImport(allowFormatChange: false), .startOver],
                 primaryAction: .retryImport(allowFormatChange: false),
                 activeAction: nil,
-                primaryTint: PrismediaColor.spectrumYellow,
+                primaryTint: PrismediaColor.accent,
                 isDisabled: false,
                 onPerform: { _ in }
             )

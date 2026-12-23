@@ -138,6 +138,7 @@ import SwiftUI
                     actionPolicy: .library(user: user),
                     mutationService: client,
                     prefersInitialTVFocus: !TVAppCatalog.musicSections.contains(tab),
+                    showsPaper: !TVAppCatalog.musicSections.contains(tab),
                     topContent: { context in
                         if TVAppCatalog.musicSections.contains(tab), context.visibleItemCount > 0 {
                             MusicLibraryPlaybackActions(context: context)

@@ -59,55 +59,23 @@ public struct PrismediaLoadingMark: View {
         }
     }
 
+    @ViewBuilder
     private func canvas(for frame: PrismediaLoadingAnimationFrame) -> some View {
-        ZStack {
-            Canvas(
-                opaque: false,
-                colorMode: .extendedLinear,
-                rendersAsynchronously: true
-            ) { context, size in
-                PrismediaLoadingRenderer.draw(
-                    frame: frame,
-                    context: &context,
-                    size: size,
-                    drawsPrism: launchBrandNamespace == nil
-                )
-            }
-
-            if let launchBrandNamespace {
-                ZStack {
-                    loadingPrismImage(named: "PrismediaPrismNeutral")
-
-                    loadingPrismImage(named: "PrismediaPrismColor")
-                        .opacity(frame.prismColorProgress)
-                }
-                .frame(
-                    width: PrismediaLayout.loadingPrismMark,
-                    height: PrismediaLayout.loadingPrismMark
-                )
-                .matchedGeometryEffect(
-                    id: "prismedia.launch.brand",
-                    in: launchBrandNamespace,
-                    isSource: true
-                )
-                .accessibilityHidden(true)
-            }
+        let mark = PrismediaMark(openness: frame.openness)
+            .frame(width: PrismediaLayout.loadingPrismMark, height: PrismediaLayout.loadingPrismMark)
+        if let launchBrandNamespace {
+            mark.matchedGeometryEffect(id: "prismedia.launch.brand", in: launchBrandNamespace, isSource: true)
+        } else {
+            mark
         }
-    }
-
-    private func loadingPrismImage(named name: String) -> some View {
-        Image(name, bundle: .prismediaResources)
-            .resizable()
-            .renderingMode(.original)
-            .scaledToFit()
     }
 }
 
 #if DEBUG
-    #Preview("Loading Mark · Incoming") {
+    #Preview("Loading Mark · Opening") {
         ZStack {
             PrismediaBackdrop()
-            PrismediaLoadingMark(previewProgress: 0.3)
+            PrismediaLoadingMark(previewProgress: 0.2)
         }
         .frame(
             width: PrismediaLayout.readableContentWidth / 2,
@@ -116,7 +84,7 @@ public struct PrismediaLoadingMark: View {
         .preferredColorScheme(.dark)
     }
 
-    #Preview("Loading Mark · Impact") {
+    #Preview("Loading Mark · Open") {
         ZStack {
             PrismediaBackdrop()
             PrismediaLoadingMark(previewProgress: 0.44)

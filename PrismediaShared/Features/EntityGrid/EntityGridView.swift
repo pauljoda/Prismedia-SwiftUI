@@ -52,6 +52,8 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
     private let actionPolicy: EntityGridActionPolicy
     private let mutationService: (any EntityGridMutationServicing)?
     private let prefersInitialTVFocus: Bool
+    /// Off where the grid sits below another control and cannot reach the top of the screen.
+    private let showsPaper: Bool
     private let topContent: (EntityGridTopContentContext) -> TopContent
     private let itemContent: (EntityThumbnail, EntityThumbnailLayout) -> ItemContent
 
@@ -68,6 +70,7 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
         actionPolicy: EntityGridActionPolicy = .disabled,
         mutationService: (any EntityGridMutationServicing)? = nil,
         prefersInitialTVFocus: Bool = false,
+        showsPaper: Bool = true,
         @ViewBuilder topContent: @escaping (EntityGridTopContentContext) -> TopContent,
         @ViewBuilder itemContent: @escaping (EntityThumbnail, EntityThumbnailLayout) -> ItemContent
     ) {
@@ -85,6 +88,7 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
         self.actionPolicy = actionPolicy
         self.mutationService = mutationService
         self.prefersInitialTVFocus = prefersInitialTVFocus
+        self.showsPaper = showsPaper
         self.topContent = topContent
         self.itemContent = itemContent
         let restoredPreferences = preferencesStore.load(for: configuration.preferencesID)
@@ -254,6 +258,11 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
         }
     }
 
+    /// A library of one kind opens on that kind's paper. Mixed lists stay neutral.
+    private var paper: PrismediaPaper {
+        configuration.query.kind.map(PrismediaPaper.paper(for:)) ?? .neutral
+    }
+
     private var screenContent: some View {
         Group {
             switch snapshot.state {
@@ -266,6 +275,7 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                         #if os(tvOS)
                             TVEntityGridHeader(
                                 title: configuration.title,
+                                systemImage: configuration.query.kind?.thumbnailFallbackSystemImage,
                                 focus: $tvGridFocus,
                                 onMove: moveFromTVGridHeader,
                                 sortMenu: { sortMenu },
@@ -297,8 +307,9 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                 .scrollBounceBehavior(.always, axes: .vertical)
             }
         }
-        .background(compactLibrary ? PrismediaColor.background : Color.clear)
+        .environment(\.prismediaPaper, paper)
         .prismediaScreenBackground()
+        .environment(\.prismediaPaper, showsPaper ? paper : .neutral)
         #if os(tvOS)
             .navigationTitle("")
         #else
@@ -1317,6 +1328,7 @@ extension EntityGridView where TopContent == EmptyView {
         actionPolicy: EntityGridActionPolicy = .disabled,
         mutationService: (any EntityGridMutationServicing)? = nil,
         prefersInitialTVFocus: Bool = false,
+        showsPaper: Bool = true,
         @ViewBuilder itemContent: @escaping (EntityThumbnail, EntityThumbnailLayout) -> ItemContent
     ) {
         self.init(
@@ -1332,6 +1344,7 @@ extension EntityGridView where TopContent == EmptyView {
             actionPolicy: actionPolicy,
             mutationService: mutationService,
             prefersInitialTVFocus: prefersInitialTVFocus,
+            showsPaper: showsPaper,
             topContent: { _ in EmptyView() },
             itemContent: itemContent
         )

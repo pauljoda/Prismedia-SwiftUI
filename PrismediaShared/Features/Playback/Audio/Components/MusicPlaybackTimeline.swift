@@ -103,7 +103,7 @@
                 duration: 240,
                 onEditingChanged: { _ in }
             )
-            .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumMagenta)
+            .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
             .padding()
             .background(PrismediaColor.background)
         }

@@ -6,6 +6,7 @@ import SwiftUI
         private let id: String
         private let title: String
         private let systemImage: String
+        private let paper: PrismediaPaper
         private let items: [EntityThumbnail]
         private let retry: (() -> Void)?
         private let seeAll: (() -> Void)?
@@ -20,6 +21,7 @@ import SwiftUI
             id = shelf.id
             title = shelf.title
             systemImage = shelf.systemImage
+            paper = shelf.query.kind.map(PrismediaPaper.paper(for:)) ?? .neutral
             self.items = items
             retry = failed ? onReload : nil
             seeAll = shelf.destinationTabID.map { tabID in { onSelectTab(tabID) } }
@@ -29,6 +31,7 @@ import SwiftUI
             id = "pin.\(pin.id.uuidString)"
             title = pin.title
             systemImage = "pin.fill"
+            paper = .neutral
             items = pin.items
             retry = nil
             seeAll = nil
@@ -50,8 +53,12 @@ import SwiftUI
 
         private var header: some View {
             HStack {
-                Label(title, systemImage: systemImage)
-                    .font(.title2.bold())
+                Label {
+                    Text(title)
+                } icon: {
+                    Image(systemName: systemImage).foregroundStyle(paper.bright)
+                }
+                .font(.title2.bold())
                 Spacer()
                 if let seeAll {
                     PrismediaButton("See All", action: seeAll)

@@ -50,10 +50,9 @@ struct VideoSubtitleOverlay: View {
                 .background(Color(hex: 0x08090C, opacity: 0.78), in: .rect(cornerRadius: PrismediaRadius.badge))
                 .overlay {
                     RoundedRectangle(cornerRadius: PrismediaRadius.badge)
-                        .stroke(PrismediaColor.spectrumCyan.opacity(0.25), lineWidth: PrismediaLayout.hairline)
+                        .stroke(PrismediaColor.onMedia.opacity(0.14), lineWidth: PrismediaLayout.hairline)
                 }
                 .shadow(color: .black.opacity(0.5), radius: 8)
-                .shadow(color: PrismediaColor.spectrumCyan.opacity(0.08), radius: 12)
         case .classic:
             label
                 .foregroundStyle(Color(white: 0.95))

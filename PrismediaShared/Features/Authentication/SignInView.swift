@@ -141,9 +141,8 @@ public struct SignInView: View {
     private var brandPane: some View {
         VStack(spacing: PrismediaSpacing.large) {
             PrismediaBrandView(markSize: PrismediaLayout.paneBrandMark)
-            Text("PRISMEDIA")
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .tracking(3)
+            Text(verbatim: "Prismedia")
+                .font(.title.bold())
                 .foregroundStyle(PrismediaColor.textPrimary)
                 .accessibilityHidden(true)
         }

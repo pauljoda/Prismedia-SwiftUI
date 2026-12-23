@@ -26,12 +26,12 @@ import SwiftUI
                 .overlay {
                     ZStack {
                         LinearGradient(
-                            colors: [.black.opacity(0.12), .black.opacity(0.48), .black.opacity(0.96)],
+                            colors: [PrismediaColor.room.opacity(0.12), PrismediaColor.room.opacity(0.48), PrismediaColor.room],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                         LinearGradient(
-                            colors: [.black.opacity(0.82), .black.opacity(0.28), .black.opacity(0.72)],
+                            colors: [PrismediaColor.room.opacity(0.82), PrismediaColor.room.opacity(0.28), PrismediaColor.room.opacity(0.72)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )

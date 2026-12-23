@@ -41,7 +41,7 @@ struct PrismediaGlassButtonGroup<Content: View>: View {
                         "Continue",
                         systemImage: "arrow.right",
                         variant: .prominent,
-                        primaryTint: PrismediaColor.spectrumCyan
+                        primaryTint: PrismediaColor.accent
                     ) {}
                     PrismediaButton("More", systemImage: "ellipsis") {}
                 }

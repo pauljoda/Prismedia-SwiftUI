@@ -101,7 +101,7 @@ public dependencies; they do not require owner sign-in or repository access.
 - One system `TabView` adapts into sidebar presentation where the platform and width support it while preserving router state.
 - System bars, sheets, menus, buttons, and search own Liquid Glass. Content cards use semantic fills or standard materials instead of glass.
 - Custom glass remains limited to important controls floating over rich media.
-- Feature code uses semantic roles instead of literal colors. The generic content layer is black with a muted spectral haze derived from the app icon, while increased-contrast variants remain available for interactive accents.
+- Feature code uses semantic roles instead of literal colors. The generic content layer is one flat dark sheet. `PrismediaPaper` gives each kind of media the same paper it has on the web, and state stays cream or neutral.
 - Video, music Now Playing, tvOS cinema surfaces, and the comic reader intentionally keep receding dark media presentation.
 
 ## Xcode previews

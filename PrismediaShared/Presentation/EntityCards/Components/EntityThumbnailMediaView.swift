@@ -88,6 +88,7 @@ public struct EntityThumbnailMediaView: View {
                 contentMode: contentMode,
                 maxPixelSize: 512
             )
+            .environment(\.prismediaPaper, .paper(for: item.kind))
 
             if let activeSpriteFrame {
                 SpriteFrameView(

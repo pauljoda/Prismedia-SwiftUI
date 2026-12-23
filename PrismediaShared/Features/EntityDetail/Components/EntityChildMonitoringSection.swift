@@ -330,7 +330,7 @@ struct EntityChildMonitoringSection: View {
         EntityChildMonitoringSection(
             title: "Episode Monitoring",
             entities: EntityAcquisitionPanelPreviewFixtures.childGroup.entities,
-            primaryAccent: PrismediaColor.spectrumCyan,
+            primaryAccent: PrismediaColor.accent,
             service: EntityAcquisitionService(
                 port: PreviewEntityAcquisitionService(
                     snapshot: EntityAcquisitionPanelPreviewFixtures.groupingState,

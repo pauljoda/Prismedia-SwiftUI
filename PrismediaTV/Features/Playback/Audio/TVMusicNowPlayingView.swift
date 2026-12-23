@@ -19,6 +19,7 @@
                             RemotePosterImage(
                                 path: track.artworkPath, fallbackSeed: track.title, systemImage: "music.note"
                             )
+                            .environment(\.prismediaPaper, .paper(for: .audioTrack))
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(.rect(cornerRadius: PrismediaRadius.panel))
                             .accessibilityHidden(true)

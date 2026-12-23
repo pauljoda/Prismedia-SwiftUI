@@ -133,7 +133,7 @@ struct SearchHubView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .background(usesCompactBrowse ? PrismediaColor.background : Color.clear)
+            .prismediaScreenBackground()
             .prismediaKeyboardDismissal()
             .refreshable {
                 await PrismediaRefreshAction.perform {
@@ -193,7 +193,6 @@ struct SearchHubView: View {
                 openTopResult()
             }
         }
-        .prismediaScreenBackground()
         #if os(macOS)
             .prismediaMacToolbarSearch(
                 text: $searchText,

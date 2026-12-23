@@ -21,6 +21,7 @@ import SwiftUI
                             systemImage: event.kind.thumbnailFallbackSystemImage,
                             contentMode: .fit, imageCornerRadius: PrismediaRadius.compact, maxPixelSize: 600
                         )
+                        .environment(\.prismediaPaper, .paper(for: event.kind))
                         .frame(width: 56, height: 84)
                         .accessibilityHidden(true)
                         ReleaseCalendarEventSummary(event: event)

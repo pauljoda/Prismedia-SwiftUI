@@ -13,7 +13,7 @@ struct EntityReferenceDraftArtworkView: View {
         let presentation = EntityThumbnailArtworkPresentation(kind: kind)
 
         EntityThumbnailArtworkFrame(aspectRatio: presentation.aspectRatio) {
-            EntityArtworkSurfaceView(surface: presentation.surface) {
+            EntityArtworkSurfaceView(surface: presentation.surface, hasArtwork: artworkPath != nil) {
                 RemotePosterImage(
                     path: artworkPath,
                     fallbackSeed: title,
@@ -21,6 +21,7 @@ struct EntityReferenceDraftArtworkView: View {
                     contentMode: presentation.contentMode,
                     maxPixelSize: 512
                 )
+                .environment(\.prismediaPaper, .paper(for: kind))
             }
         }
         .frame(width: width * widthScale)

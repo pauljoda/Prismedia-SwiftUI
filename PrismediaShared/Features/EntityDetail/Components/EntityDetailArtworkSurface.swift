@@ -102,7 +102,7 @@ struct EntityDetailArtworkSurface<Content: View>: View {
                             systemImage: "play.fill",
                             variant: .prominent,
                             form: .fill,
-                            primaryTint: PrismediaColor.spectrumCyan
+                            primaryTint: PrismediaColor.accent
                         ) {}
                     }
                     .padding(PrismediaSpacing.extraLarge)

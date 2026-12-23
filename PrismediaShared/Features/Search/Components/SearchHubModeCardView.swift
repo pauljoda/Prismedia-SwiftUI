@@ -16,30 +16,22 @@ struct SearchHubModeCardView: View {
                     RemotePosterImage(
                         path: artwork?.bestCoverPath,
                         fallbackSeed: artwork?.title ?? card.title,
-                        fallbackColors: orderedFallbackColors,
                         systemImage: card.systemImage
                     )
+                    .environment(\.prismediaPaper, PrismediaSidebarPalette.paper(for: card.mode))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
                 }
                 .overlay {
-                    ZStack {
-                        LinearGradient(
-                            colors: orderedFallbackColors.map { $0.opacity(0.18) },
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-
-                        LinearGradient(
-                            colors: [
-                                .clear,
-                                PrismediaColor.background.opacity(PrismediaOpacity.statusFill),
-                                PrismediaColor.background.opacity(0.88),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    }
+                    LinearGradient(
+                        colors: [
+                            .clear,
+                            PrismediaColor.background.opacity(PrismediaOpacity.statusFill),
+                            PrismediaColor.background.opacity(0.88),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
@@ -73,11 +65,6 @@ struct SearchHubModeCardView: View {
 
     private var cardShape: PrismediaStableRoundedRectangle {
         PrismediaStableRoundedRectangle(cornerRadius: PrismediaRadius.card)
-    }
-
-    private var orderedFallbackColors: [Color] {
-        let index = ModeCatalog.all.firstIndex { $0.id == card.id } ?? 0
-        return PrismediaColor.materialSpectrumPair(at: index)
     }
 }
 

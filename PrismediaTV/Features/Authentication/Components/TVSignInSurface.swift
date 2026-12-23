@@ -45,25 +45,11 @@
 
         private var identity: some View {
             VStack(alignment: .leading, spacing: PrismediaSpacing.section) {
-                PrismediaBrandView(markSize: PrismediaLayout.televisionBrandMark)
+                PrismediaBrandView(markSize: PrismediaLayout.televisionBrandMark, isDecorative: true)
 
-                VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
-                    Text("PRISMEDIA")
-                        .font(.headline.weight(.bold))
-                        .tracking(4)
-                        .foregroundStyle(PrismediaColor.accent)
-
-                    Text("Your library,\nmade cinematic.")
-                        .font(.system(size: 62, weight: .bold, design: .rounded))
-                        .foregroundStyle(PrismediaColor.textPrimary)
-                        .lineSpacing(-3)
-
-                    Text("Movies, series, and the collections you love—ready for the biggest screen in the house.")
-                        .font(.title3)
-                        .foregroundStyle(PrismediaColor.textSecondary)
-                        .lineSpacing(7)
-                        .frame(maxWidth: 520, alignment: .leading)
-                }
+                Text(verbatim: "Prismedia")
+                    .font(.system(size: 76, weight: .bold))
+                    .foregroundStyle(PrismediaColor.textPrimary)
             }
             .accessibilityElement(children: .combine)
         }
@@ -71,7 +57,7 @@
         private var formPanel: some View {
             VStack(alignment: .leading, spacing: PrismediaSpacing.extraLarge) {
                 Text(title)
-                    .font(.system(size: 48, weight: .bold, design: .rounded))
+                    .font(.system(size: 48, weight: .bold))
                     .foregroundStyle(PrismediaColor.textPrimary)
 
                 Text(subtitle)

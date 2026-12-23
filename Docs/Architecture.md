@@ -82,7 +82,7 @@ The interface separates two planes:
 
 System components come first. Prismedia buttons use native clear, untinted Liquid Glass across floating and embedded placements; semantic color belongs in the label foreground, while prominent actions receive the shared subtle spectrum border beam. Other custom glass is reserved for functional controls over rich media, uses regular glass by default, and avoids glass-on-glass stacking.
 
-`PrismediaColor` exposes semantic roles for Prismedia's intentionally fixed dark chrome. The generic content layer uses `PrismediaBackdrop`: opaque black with a static, muted spectrum derived from the app icon so system Liquid Glass has color to sample without competing with content. Artwork-led music, video, image, television, and reader surfaces retain their purpose-built backgrounds. Reader light and sepia options style document content only; surrounding app chrome remains dark.
+`PrismediaColor` exposes semantic roles for Prismedia's intentionally fixed dark chrome. The generic content layer uses `PrismediaBackdrop`: one flat dark sheet, with a kind's folded paper at the top of its library so system Liquid Glass has color to sample. Set `\.prismediaPaper` to name a page or card; backdrops and missing artwork inherit it. `PrismediaPaper` takes its kind mapping from the generated backend definitions and shares the web palette. Diagonals use the rays in `PrismediaFold`, and `PrismediaMark` draws the Play prism as a vector. Artwork-led music, video, image, television, and reader surfaces retain their purpose-built backgrounds. Reader light and sepia options style document content only; surrounding app chrome remains dark.
 
 ## Platform adapters
 
@@ -98,7 +98,7 @@ SwiftUI has no complete native replacement for a few media capabilities. Those b
 
 Feature and shared UI files do not import UIKit or AppKit. Image loading, reader pages, and trick-play sprites use ImageIO/CGImage rather than platform image wrappers.
 
-`PrismediaColor` is the single non-adapter exception: it bridges `UIColor`/`NSColor` semantic fill, label, and separator values into SwiftUI `Color` and owns the fixed dark background plus spectral brand roles. It creates no platform views or controllers.
+`PrismediaColor` is the single non-adapter exception: it bridges `UIColor`/`NSColor` semantic fill, label, and separator values into SwiftUI `Color` and owns the fixed dark background plus the bright paper roles. It creates no platform views or controllers.
 
 ## Preview contract
 

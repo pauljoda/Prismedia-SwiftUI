@@ -4,11 +4,11 @@ extension DashboardSectionColorRole {
     var colors: [Color] {
         switch self {
         case .continueWatching:
-            [PrismediaColor.spectrumCyan, PrismediaColor.spectrumViolet]
+            [PrismediaPaper.neutral.bright, PrismediaPaper.neutral.mid]
         case .recent:
-            [PrismediaColor.spectrumBlue, PrismediaColor.spectrumMagenta]
+            [PrismediaPaper.neutral.bright, PrismediaPaper.neutral.mid]
         case .entity(let kind):
-            PrismediaColor.entityAccentPair(for: kind)
+            [PrismediaPaper.paper(for: kind).bright, PrismediaPaper.paper(for: kind).mid]
         }
     }
 }

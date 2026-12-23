@@ -408,7 +408,7 @@ import SwiftUI
                 .padding()
             }
             .background(PrismediaBackdrop())
-            .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+            .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
             .preferredColorScheme(.dark)
         }
     #endif

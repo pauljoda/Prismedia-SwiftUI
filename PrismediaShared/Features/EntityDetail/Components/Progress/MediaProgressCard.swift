@@ -263,7 +263,7 @@ struct MediaProgressCard: View {
             )
             .padding(PrismediaSpacing.extraExtraLarge)
         }
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .preferredColorScheme(.dark)
     }
 
@@ -288,7 +288,7 @@ struct MediaProgressCard: View {
             )
             .padding(PrismediaSpacing.extraExtraLarge)
         }
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumOrange)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.dynamicTypeSize, .accessibility3)
         .preferredColorScheme(.dark)
     }

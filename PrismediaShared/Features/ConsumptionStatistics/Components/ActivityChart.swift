@@ -21,7 +21,8 @@ struct ActivityChart: View {
                             VStack(spacing: PrismediaSpacing.small) {
                                 Text("\(bucket.totalCount)").font(.caption.monospacedDigit())
                                 RoundedRectangle(cornerRadius: PrismediaRadius.badge)
-                                    .fill(bucket == current ? PrismediaColor.textPrimary : PrismediaColor.strongControlFill)
+                                    .fill(bucket == current ? PrismediaPaper.neutral.bright : PrismediaColor.strongControlFill)
+                                    .frame(maxWidth: 56)
                                     .frame(height: max(PrismediaLayout.selectionBorder, 78 * CGFloat(bucket.totalCount) / CGFloat(maximum)))
                                     .padding(.horizontal, PrismediaSpacing.extraSmall)
                                 if let day = interval(for: bucket) {

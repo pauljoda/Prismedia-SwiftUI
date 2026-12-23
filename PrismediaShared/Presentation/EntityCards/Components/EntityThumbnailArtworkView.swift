@@ -2,7 +2,6 @@ import SwiftUI
 
 struct EntityThumbnailArtworkView: View {
     @Environment(\.thumbnailHasMenu) private var hasMenu
-    @State private var artworkPalette: ArtworkPalette?
 
     let item: EntityThumbnail
     let layout: EntityThumbnailLayout
@@ -29,7 +28,10 @@ struct EntityThumbnailArtworkView: View {
 
     var body: some View {
         EntityThumbnailArtworkFrame(aspectRatio: aspectRatio) {
-            EntityArtworkSurfaceView(surface: artworkPresentation.surface) {
+            EntityArtworkSurfaceView(
+                surface: artworkPresentation.surface,
+                hasArtwork: (artworkPathOverride ?? EntityThumbnailPreview(thumbnail: item).restingArtworkPath) != nil
+            ) {
                 EntityThumbnailMediaView(
                     item: item,
                     systemImage: item.kind.thumbnailFallbackSystemImage,
@@ -47,11 +49,6 @@ struct EntityThumbnailArtworkView: View {
         )
         .background(PrismediaColor.groupedContentBackground)
         .accessibilityIdentifier("entity.thumbnail.media.\(item.id.uuidString)")
-        .prismediaArtworkPalette(
-            for: artworkPathOverride ?? item.bestCoverPath,
-            isEnabled: hasVisibleProgress,
-            palette: $artworkPalette
-        )
     }
 
     private var artworkPresentation: EntityThumbnailArtworkPresentation {
@@ -62,16 +59,12 @@ struct EntityThumbnailArtworkView: View {
         layout.artworkAspectRatio(for: artworkPresentation)
     }
 
-    private var hasVisibleProgress: Bool {
-        showsProgress && progressMeters.isVisible
-    }
-
     private var progressMeters: EntityThumbnailProgressMeters {
         EntityThumbnailProgressMeters(item: item)
     }
 
     private var progressTint: Color {
-        artworkPalette?.primary.color ?? PrismediaColor.accent
+        PrismediaColor.entityAccent(for: item.kind)
     }
 
     private var overlayPolicy: EntityThumbnailOverlayPolicy {

@@ -38,7 +38,7 @@ import SwiftUI
 
         private func hero(_ item: EntityThumbnail) -> some View {
             ZStack(alignment: .bottomLeading) {
-                Color.black.overlay {
+                PrismediaColor.room.overlay {
                     RemotePosterImage(
                         path: item.bestHeroPath,
                         previewPath: item.bestCoverPath,
@@ -47,17 +47,18 @@ import SwiftUI
                         retainsCurrentImageWhileLoading: true,
                         maxPixelSize: 2_048
                     )
+                    .environment(\.prismediaPaper, .paper(for: item.kind))
                     .id(item.id)
                     .transition(.opacity)
                 }
 
                 LinearGradient(
-                    colors: [.clear, .black.opacity(0.18), .black.opacity(0.96)],
+                    colors: [.clear, PrismediaColor.room.opacity(0.18), PrismediaColor.room],
                     startPoint: .top,
                     endPoint: .bottom
                 )
                 LinearGradient(
-                    colors: [.black.opacity(0.78), .clear],
+                    colors: [PrismediaColor.room.opacity(0.78), .clear],
                     startPoint: .leading,
                     endPoint: .trailing
                 )

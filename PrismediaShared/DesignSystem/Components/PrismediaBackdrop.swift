@@ -1,60 +1,42 @@
 import SwiftUI
 
-/// The black, softly spectral content layer beneath system navigation and Liquid Glass.
+/// The dark room beneath system navigation and Liquid Glass. A page that belongs to one kind of
+/// media opens with that kind's folded paper, which moves away with the content.
 public struct PrismediaBackdrop: View {
-    public init() {}
+    @Environment(\.prismediaPaper) private var paper
+    private let scrolled: CGFloat
+
+    /// - Parameter scrolled: How far the page's content has moved up.
+    public init(scrolled: CGFloat = 0) {
+        self.scrolled = scrolled
+    }
 
     public var body: some View {
-        ZStack {
-            PrismediaColor.background
-
-            MeshGradient(
-                width: 5,
-                height: 4,
-                points: [
-                    .init(0, 0), .init(0.25, 0), .init(0.5, 0), .init(0.75, 0), .init(1, 0),
-                    .init(0, 0.33), .init(0.25, 0.33), .init(0.5, 0.33), .init(0.75, 0.33), .init(1, 0.33),
-                    .init(0, 0.67), .init(0.25, 0.67), .init(0.5, 0.67), .init(0.75, 0.67), .init(1, 0.67),
-                    .init(0, 1), .init(0.25, 1), .init(0.5, 1), .init(0.75, 1), .init(1, 1),
-                ],
-                colors: [
-                    PrismediaColor.materialSpectrumRed,
-                    PrismediaColor.materialSpectrumOrange,
-                    .black,
-                    PrismediaColor.materialSpectrumViolet,
-                    PrismediaColor.materialSpectrumMagenta,
-                    PrismediaColor.materialSpectrumOrange,
-                    PrismediaColor.materialSpectrumYellow,
-                    PrismediaColor.materialSpectrumGreen,
-                    PrismediaColor.materialSpectrumCyan,
-                    PrismediaColor.materialSpectrumMagenta,
-                    .black,
-                    PrismediaColor.materialSpectrumGreen,
-                    PrismediaColor.materialSpectrumCyan,
-                    PrismediaColor.materialSpectrumBlue,
-                    PrismediaColor.materialSpectrumViolet,
-                    PrismediaColor.materialSpectrumRed,
-                    .black,
-                    PrismediaColor.materialSpectrumBlue,
-                    PrismediaColor.materialSpectrumViolet,
-                    PrismediaColor.materialSpectrumMagenta,
-                ],
-                background: .black,
-                smoothsColors: true
-            )
-            .scaleEffect(PrismediaLayout.backdropOverscan)
-            .blur(radius: PrismediaLayout.backdropBlur)
-            .opacity(PrismediaOpacity.backdropSpectrum)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        PrismediaColor.room
+            .overlay(alignment: .top) {
+                if paper.name != nil {
+                    PrismediaPaperFan(paper: paper, pivot: PrismediaLayout.paperHeaderPivot)
+                        .frame(height: PrismediaLayout.paperHeaderHeight)
+                        .compositingGroup()
+                        .shadow(color: .black.opacity(0.5), radius: 10, y: 4)
+                        .offset(y: min(0, -scrolled))
+                }
+            }
+            .clipped()
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
 #if DEBUG
-    #Preview("Backdrop · Spectral Dark") {
+    #Preview("Backdrop") {
+        PrismediaBackdrop().preferredColorScheme(.dark)
+    }
+
+    #Preview("Backdrop · Movies") {
         PrismediaBackdrop()
+            .environment(\.prismediaPaper, .coral)
             .preferredColorScheme(.dark)
     }
 #endif

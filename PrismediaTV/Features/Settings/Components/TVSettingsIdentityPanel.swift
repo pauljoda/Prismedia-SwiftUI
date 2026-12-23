@@ -7,14 +7,15 @@ import SwiftUI
 
         var body: some View {
             VStack(spacing: PrismediaSpacing.extraExtraLarge) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: PrismediaRadius.panel, style: .continuous)
-                        .fill(PrismediaColor.elevatedContentBackground)
-
-                    PrismediaBrandView(markSize: 180)
-                }
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 360)
+                PrismediaPaperFan(paper: .neutral, pivot: 0.46)
+                    .overlay(alignment: .leading) {
+                        PrismediaBrandView(markSize: 170)
+                            .padding(.leading, PrismediaSpacing.screen)
+                    }
+                    .aspectRatio(1.6, contentMode: .fit)
+                    .frame(maxWidth: 560)
+                    .clipShape(.rect(cornerRadius: PrismediaRadius.panel))
+                    .shadow(color: .black.opacity(0.5), radius: 18, y: 8)
 
                 VStack(spacing: PrismediaSpacing.medium) {
                     Text(title)

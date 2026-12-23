@@ -13,6 +13,7 @@ import SwiftUI
                 retainsCurrentImageWhileLoading: true,
                 maxPixelSize: 2_048
             )
+            .environment(\.prismediaPaper, .paper(for: .videoSeries))
             .accessibilityHidden(true)
             .allowsHitTesting(false)
         }

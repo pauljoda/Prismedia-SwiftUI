@@ -100,7 +100,7 @@ import SwiftUI
                 )
                 .ignoresSafeArea()
             }
-            .background(.black)
+            .background(PrismediaColor.room)
             .environment(\.artworkPalette, artworkPalette)
             .environment(
                 \.artworkPrimaryAccent,

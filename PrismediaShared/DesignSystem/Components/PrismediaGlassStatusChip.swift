@@ -117,7 +117,7 @@ struct PrismediaGlassStatusChip: View {
                 PrismediaGlassStatusChip(
                     "8.7",
                     systemImage: "star.fill",
-                    tint: PrismediaColor.spectrumYellow,
+                    tint: PrismediaColor.materialSpectrumYellow,
                     size: .thumbnail,
                     iconAfterTitle: true
                 )

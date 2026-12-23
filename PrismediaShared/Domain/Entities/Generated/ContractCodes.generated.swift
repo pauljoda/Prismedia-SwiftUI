@@ -142,6 +142,15 @@ public enum PrismediaContractCodes {
         public static let `importAttachment` = "import-attachment"
     }
 
+    public enum AssistantActivitySource {
+        public static let `chat` = "chat"
+        public static let `metadata` = "metadata"
+        public static let `upgrades` = "upgrades"
+        public static let `monitoring` = "monitoring"
+        public static let `searches` = "searches"
+        public static let `findings` = "findings"
+    }
+
     public enum AssistantAppParameterLocation {
         public static let `route` = "route"
         public static let `query` = "query"
@@ -263,6 +272,8 @@ public enum PrismediaContractCodes {
         public static let `listChildren` = "list_children"
         public static let `readTranscript` = "read_transcript"
         public static let `searchProviderEpisodes` = "search_provider_episodes"
+        public static let `findProviderTitles` = "find_provider_titles"
+        public static let `requestProviderTitle` = "request_provider_title"
         public static let `investigateSeries` = "investigate_series"
         public static let `requestMissingEpisodes` = "request_missing_episodes"
         public static let `probeFile` = "probe_file"
@@ -287,6 +298,7 @@ public enum PrismediaContractCodes {
         public static let `findSettings` = "find_settings"
         public static let `proposeSetting` = "propose_setting"
         public static let `importAttachment` = "propose_import_attachment"
+        public static let `readActivity` = "read_activity"
     }
 
     public enum AssistantToolRisk {
@@ -299,6 +311,22 @@ public enum PrismediaContractCodes {
         public static let `personal` = "personal"
         public static let `requestContent` = "request-content"
         public static let `command` = "command"
+    }
+
+    public enum AssistantUsagePeriod {
+        public static let `today` = "today"
+        public static let `week` = "week"
+        public static let `month` = "month"
+    }
+
+    public enum AssistantWork {
+        public static let `conversation` = "conversation"
+        public static let `contentFinding` = "content-finding"
+        public static let `metadataCleanup` = "metadata-cleanup"
+        public static let `seriesUpgrade` = "series-upgrade"
+        public static let `artworkReview` = "artwork-review"
+        public static let `frameIdentification` = "frame-identification"
+        public static let `sceneCheck` = "scene-check"
     }
 
     public enum AudioPlaybackDiagnosticEvent {
@@ -542,17 +570,6 @@ public enum PrismediaContractCodes {
         public static let `soulseek` = "soulseek"
     }
 
-    public enum EntityAccentHue {
-        public static let `red` = "red"
-        public static let `orange` = "orange"
-        public static let `yellow` = "yellow"
-        public static let `green` = "green"
-        public static let `cyan` = "cyan"
-        public static let `blue` = "blue"
-        public static let `violet` = "violet"
-        public static let `magenta` = "magenta"
-    }
-
     public enum EntityArtworkFit {
         public static let `cover` = "cover"
         public static let `contain` = "contain"
@@ -677,6 +694,22 @@ public enum PrismediaContractCodes {
         public static let `none` = "none"
         public static let `video` = "video"
         public static let `audio` = "audio"
+    }
+
+    public enum EntityPaper {
+        public static let `coral` = "coral"
+        public static let `amber` = "amber"
+        public static let `butter` = "butter"
+        public static let `moss` = "moss"
+        public static let `green` = "green"
+        public static let `teal` = "teal"
+        public static let `sky` = "sky"
+        public static let `blue` = "blue"
+        public static let `periwinkle` = "periwinkle"
+        public static let `violet` = "violet"
+        public static let `pink` = "pink"
+        public static let `rose` = "rose"
+        public static let `peach` = "peach"
     }
 
     public enum EntitySequenceRole {

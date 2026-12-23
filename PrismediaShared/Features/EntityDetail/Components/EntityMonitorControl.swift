@@ -126,7 +126,7 @@ struct EntityMonitorControl: View {
                 pendingValue: nil
             ),
             showsMutationProgress: false,
-            primaryAccent: PrismediaColor.spectrumCyan,
+            primaryAccent: PrismediaColor.accent,
             onChange: { _ in }
         )
         .padding()

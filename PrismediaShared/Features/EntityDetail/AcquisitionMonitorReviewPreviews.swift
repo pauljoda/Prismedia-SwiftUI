@@ -286,7 +286,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .environment(\.prismediaPageIsActive, false)
         .preferredColorScheme(.dark)
@@ -303,7 +303,7 @@
             EntityChildMonitoringSection(
                 title: "Episode Monitoring",
                 previewItems: items,
-                primaryAccent: PrismediaColor.spectrumCyan,
+                primaryAccent: PrismediaColor.accent,
                 service: EntityAcquisitionService(
                     port: PreviewEntityAcquisitionService(
                         snapshot: EntityAcquisitionPanelPreviewFixtures.groupingState,
@@ -320,7 +320,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .environment(\.prismediaPageIsActive, false)
         .preferredColorScheme(.dark)
@@ -334,7 +334,7 @@
         EntityChildMonitoringRow(
             item: EntityAcquisitionPanelPreviewFixtures.childReviewItems[index],
             isBusy: isBusy,
-            primaryAccent: PrismediaColor.spectrumCyan,
+            primaryAccent: PrismediaColor.accent,
             onToggle: { _ in },
             onRetryCleanup: {}
         )
@@ -343,7 +343,7 @@
         .frame(maxWidth: 720)
         .padding()
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .preferredColorScheme(.dark)
     }
@@ -356,7 +356,7 @@
             .frame(maxWidth: 720)
             .padding()
             .background(PrismediaBackdrop())
-            .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+            .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
             .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
             .preferredColorScheme(.dark)
     }

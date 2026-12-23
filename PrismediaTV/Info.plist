@@ -35,6 +35,9 @@
 		<string>Top Shelf Image Wide</string>
 	</dict>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>PrismediaRoom</string>
+	</dict>
 </dict>
 </plist>

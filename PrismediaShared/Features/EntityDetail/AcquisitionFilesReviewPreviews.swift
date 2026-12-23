@@ -115,7 +115,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.prismediaPageIsActive, false)
         .preferredColorScheme(.dark)
     }

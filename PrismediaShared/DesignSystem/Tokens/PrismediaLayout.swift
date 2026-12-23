@@ -17,29 +17,21 @@ public enum PrismediaLayout {
         public static let minimumHitTarget: CGFloat = 66
         public static let loadingAnimationHeight: CGFloat = 220
         public static let loadingPrismMark: CGFloat = 148
-        public static let loadingLightLineWidth: CGFloat = 3
-        public static let loadingSpectrumBandWidth: CGFloat = 12
-        public static let loadingBeamGlowRadius: CGFloat = 10
-        public static let loadingSpectrumGlowRadius: CGFloat = 14
-        public static let loadingImpactGlowRadius: CGFloat = 52
+        /// The folded paper that opens a page of one kind.
+        public static let paperHeaderHeight: CGFloat = 330
+        public static let paperHeaderPivot: CGFloat = 0.62
     #elseif os(macOS)
         public static let minimumHitTarget: CGFloat = 28
         public static let loadingAnimationHeight: CGFloat = 128
         public static let loadingPrismMark: CGFloat = 72
-        public static let loadingLightLineWidth: CGFloat = 1.5
-        public static let loadingSpectrumBandWidth: CGFloat = 7
-        public static let loadingBeamGlowRadius: CGFloat = 6
-        public static let loadingSpectrumGlowRadius: CGFloat = 8
-        public static let loadingImpactGlowRadius: CGFloat = 32
+        public static let paperHeaderHeight: CGFloat = 150
+        public static let paperHeaderPivot: CGFloat = 0.62
     #else
         public static let minimumHitTarget: CGFloat = 44
         public static let loadingAnimationHeight: CGFloat = 168
         public static let loadingPrismMark: CGFloat = 104
-        public static let loadingLightLineWidth: CGFloat = 2
-        public static let loadingSpectrumBandWidth: CGFloat = 9
-        public static let loadingBeamGlowRadius: CGFloat = 8
-        public static let loadingSpectrumGlowRadius: CGFloat = 11
-        public static let loadingImpactGlowRadius: CGFloat = 42
+        public static let paperHeaderHeight: CGFloat = 168
+        public static let paperHeaderPivot: CGFloat = 0.52
     #endif
     /// Minimum width for each column in a library list.
     public static let listColumnMinimumWidth: CGFloat = 280
@@ -51,13 +43,11 @@ public enum PrismediaLayout {
     /// Minimum artwork-choice width before Dynamic Type scaling; captions remain below the image.
     public static let artworkChoiceMinimumWidth: CGFloat = 112
     public static let mediaContentWidth: CGFloat = 1_280
-    public static let backdropBlur: CGFloat = 92
-    public static let backdropOverscan: CGFloat = 1.24
     public static let brandMark: CGFloat = 104
     public static let compactBrandMark: CGFloat = 72
     /// The mark alone in its own pane, beside sign-in on a wide display.
     public static let paneBrandMark: CGFloat = 160
-    public static let televisionBrandMark: CGFloat = 148
+    public static let televisionBrandMark: CGFloat = 300
     public static let televisionContentInset: CGFloat = 72
     public static let televisionGridMinimumWidth: CGFloat = 270
     /// Reserves an aligned summary band above a television detail page's browsing rail.

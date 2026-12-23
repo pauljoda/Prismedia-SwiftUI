@@ -23,6 +23,7 @@
                     .id(section.id)
                     .environment(sectionFocus)
             }
+            .background { PrismediaBackdrop() }
             .onChange(of: sectionFocus.requestGeneration) { _, _ in pickerFocused = true }
         }
     }

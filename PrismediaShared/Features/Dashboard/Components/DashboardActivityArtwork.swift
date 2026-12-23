@@ -15,6 +15,7 @@ struct DashboardActivityArtwork: View {
             imageCornerRadius: PrismediaRadius.badge,
             maxPixelSize: 600
         )
+        .environment(\.prismediaPaper, .paper(for: item.kind))
         .frame(width: height * min(item.kind.thumbnailAspectRatio, 1), height: height)
         .accessibilityHidden(true)
     }

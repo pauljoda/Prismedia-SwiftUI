@@ -143,7 +143,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .preferredColorScheme(.dark)
     }
@@ -163,7 +163,7 @@
         .frame(width: 390)
         .padding()
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .preferredColorScheme(.dark)
     }
@@ -194,7 +194,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .environment(\.prismediaPageIsActive, false)
         .preferredColorScheme(.dark)

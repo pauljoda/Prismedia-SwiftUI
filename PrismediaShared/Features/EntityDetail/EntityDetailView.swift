@@ -120,6 +120,7 @@ public struct EntityDetailView: View {
                 failureView(message)
             }
         }
+        .environment(\.prismediaPaper, .paper(for: link.kind))
         .prismediaScreenBackground()
         .modifier(
             EntityDetailPlatformPresentationModifier(

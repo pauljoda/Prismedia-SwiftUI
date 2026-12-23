@@ -49,7 +49,7 @@ struct EntityAcquisitionActions: View {
             showsSearchAgain: false,
             isSearchingForRelease: false,
             isSearchingAgain: false,
-            primaryTint: PrismediaColor.spectrumCyan,
+            primaryTint: PrismediaColor.accent,
             isDisabled: false,
             onSearchForRelease: {},
             onSearchAgain: {}
@@ -64,7 +64,7 @@ struct EntityAcquisitionActions: View {
             showsSearchAgain: true,
             isSearchingForRelease: false,
             isSearchingAgain: true,
-            primaryTint: PrismediaColor.spectrumCyan,
+            primaryTint: PrismediaColor.accent,
             isDisabled: true,
             onSearchForRelease: {},
             onSearchAgain: {}

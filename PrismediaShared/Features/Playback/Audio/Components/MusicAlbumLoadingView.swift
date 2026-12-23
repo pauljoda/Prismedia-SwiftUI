@@ -33,6 +33,7 @@
                     fallbackSeed: preview.title,
                     systemImage: "music.note"
                 )
+                .environment(\.prismediaPaper, .paper(for: .audioLibrary))
             }
             .clipShape(.rect(cornerRadius: PrismediaRadius.control))
             .shadow(color: .black.opacity(0.4), radius: 24, y: 14)

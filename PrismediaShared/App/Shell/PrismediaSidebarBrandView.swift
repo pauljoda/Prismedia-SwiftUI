@@ -16,9 +16,8 @@ struct PrismediaSidebarBrandView: View {
             .contentTransition(.opacity)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("PRISMEDIA")
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                    .tracking(1.5)
+                Text(verbatim: "Prismedia")
+                    .font(.headline.bold())
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 

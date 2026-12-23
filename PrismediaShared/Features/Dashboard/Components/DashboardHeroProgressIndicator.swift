@@ -53,7 +53,7 @@ struct DashboardHeroProgressIndicator: View {
         DashboardHeroProgressIndicator(
             presentations: PrismediaPreviewData.videos.map(DashboardHeroPresentation.init),
             selectedIndex: 0,
-            accent: PrismediaColor.spectrumCyan,
+            accent: PrismediaColor.accent,
             onSelect: { _ in }
         )
         .padding()

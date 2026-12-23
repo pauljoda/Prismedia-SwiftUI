@@ -2,12 +2,12 @@ import SwiftUI
 
 public struct RemotePosterImage: View {
     @Environment(PrismediaAppEnvironment.self) private var environment
+    @Environment(\.prismediaPaper) private var paper
     @State private var artworkImage: Image?
     @State private var displayedURL: URL?
     let path: String?
     let previewPath: String?
     let fallbackSeed: String
-    let fallbackColorOverride: [Color]?
     let systemImage: String
     let contentMode: ContentMode
     let imageCornerRadius: CGFloat
@@ -18,7 +18,6 @@ public struct RemotePosterImage: View {
         path: String?,
         previewPath: String? = nil,
         fallbackSeed: String = "Prismedia",
-        fallbackColors: [Color]? = nil,
         systemImage: String = "photo",
         contentMode: ContentMode = .fill,
         imageCornerRadius: CGFloat = 0,
@@ -28,7 +27,6 @@ public struct RemotePosterImage: View {
         self.path = path
         self.previewPath = previewPath
         self.fallbackSeed = fallbackSeed
-        fallbackColorOverride = fallbackColors
         self.systemImage = systemImage
         self.contentMode = contentMode
         self.imageCornerRadius = imageCornerRadius
@@ -129,20 +127,10 @@ public struct RemotePosterImage: View {
     private var placeholder: some View {
         GeometryReader { geometry in
             ZStack {
-                LinearGradient(
-                    colors: fallbackColors,
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-
-                LinearGradient(
-                    colors: [
-                        PrismediaColor.onMedia.opacity(0.11),
-                        .clear,
-                        PrismediaColor.background.opacity(PrismediaOpacity.statusFill),
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
+                PrismediaPaperFan(
+                    paper: paper,
+                    pivot: fallbackPivot,
+                    ground: paper.name == nil ? PrismediaPaper.neutral.deep : nil
                 )
 
                 Image(systemName: systemImage)
@@ -152,8 +140,9 @@ public struct RemotePosterImage: View {
                         width: fallbackSymbolWidth(in: geometry.size),
                         height: fallbackSymbolHeight(in: geometry.size)
                     )
-                    .foregroundStyle(PrismediaColor.onMedia.opacity(0.7))
+                    .foregroundStyle(PrismediaColor.onMedia.opacity(0.85))
                     .symbolRenderingMode(.hierarchical)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -169,8 +158,9 @@ public struct RemotePosterImage: View {
         min(48, max(1, size.height * 0.62))
     }
 
-    private var fallbackColors: [Color] {
-        fallbackColorOverride ?? ArtworkFallbackPalette.colors(for: fallbackSeed)
+    /// Moves the fold a little from title to title so a page of missing artwork is not one repeated picture.
+    private var fallbackPivot: CGFloat {
+        0.06 + CGFloat(StableStringHash.paletteIndex(for: fallbackSeed, paletteCount: 5)) * 0.07
     }
 }
 

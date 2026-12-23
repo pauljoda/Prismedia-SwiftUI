@@ -168,7 +168,6 @@ struct DashboardView: View {
                                 }
                             }
                             .padding(.bottom, PrismediaSpacing.section)
-                            .background(usesCompactHome ? PrismediaColor.background : Color.clear)
                             .frame(width: viewport.size.width, alignment: .leading)
                         }
                         .ignoresSafeArea(
@@ -298,9 +297,8 @@ struct DashboardView: View {
         HStack(spacing: PrismediaSpacing.small) {
             dashboardBrandMark
 
-            Text(usesCompactHome ? "PRISMEDIA" : "Prismedia")
+            Text(verbatim: "Prismedia")
                 .font(.headline)
-                .tracking(usesCompactHome ? 2.5 : 0)
                 .lineLimit(1)
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .fixedSize()

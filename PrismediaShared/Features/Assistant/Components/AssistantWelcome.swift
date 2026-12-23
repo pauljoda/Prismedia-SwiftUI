@@ -6,7 +6,6 @@ import SwiftUI
 struct AssistantWelcome: View {
     @Bindable var session: AssistantSession
     let openSettings: (() -> Void)?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var status: AssistantServerStatus? { session.serverStatus }
     private var dialogueOnly: Bool { status?.modelConfigured == false }
@@ -15,12 +14,6 @@ struct AssistantWelcome: View {
         VStack(alignment: .leading, spacing: PrismediaSpacing.extraLarge) {
             VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
                 PrismediaBrandView(markSize: 44, isDecorative: true)
-                    .background { AssistantSpectrumGlow() }
-                    .phaseAnimator(reduceMotion ? [0.0] : [0.0, 1.0]) { mark, phase in
-                        mark
-                            .scaleEffect(1 + phase * 0.05)
-                            .rotationEffect(.degrees(phase * 4 - 2))
-                    } animation: { _ in .easeInOut(duration: 2.4) }
                 VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
                     if dialogueOnly {
                         Text("Dialogue search")

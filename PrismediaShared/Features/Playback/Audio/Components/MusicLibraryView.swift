@@ -62,6 +62,7 @@
                 }
             }
             .prismediaScreenBackground()
+            .environment(\.prismediaPaper, configuration.query.kind.map(PrismediaPaper.paper(for:)) ?? .neutral)
             .navigationTitle(configuration.title)
             .prismediaInlineNavigationTitle()
             .toolbar { libraryToolbar }

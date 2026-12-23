@@ -10,6 +10,7 @@ struct DashboardHeroArtworkView: View {
             systemImage: "play.rectangle",
             maxPixelSize: 1_536
         )
+        .environment(\.prismediaPaper, .paper(for: presentation.item.kind))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .accessibilityHidden(true)

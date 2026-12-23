@@ -213,6 +213,7 @@
                 else { Task { await play(.ordered) } }
             }
             .accessibilityIdentifier("tv.music.detail")
+            .environment(\.prismediaPaper, .paper(for: detail.kind))
         }
 
         private func play(_ mode: MusicQueueStartMode) async {

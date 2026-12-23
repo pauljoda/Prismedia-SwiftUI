@@ -13,6 +13,7 @@
                 Button(action: play) {
                     HStack(spacing: PrismediaSpacing.large) {
                         RemotePosterImage(path: track.artworkPath, fallbackSeed: track.title, systemImage: "music.note")
+                            .environment(\.prismediaPaper, .paper(for: .audioTrack))
                             .frame(width: 80, height: 80)
                             .clipShape(.rect(cornerRadius: PrismediaRadius.control))
                         VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {

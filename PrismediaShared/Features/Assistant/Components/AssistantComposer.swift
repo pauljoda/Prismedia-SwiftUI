@@ -128,9 +128,9 @@ struct AssistantComposer: View {
     /// Add, the field's single line, and Send's touch area share this height.
     private static let height = PrismediaLayout.minimumHitTarget
     private static let spectrum = AngularGradient(colors: [
-        PrismediaColor.spectrumMagenta, PrismediaColor.spectrumViolet, PrismediaColor.spectrumBlue,
-        PrismediaColor.spectrumCyan, PrismediaColor.spectrumGreen, PrismediaColor.spectrumYellow,
-        PrismediaColor.spectrumOrange, PrismediaColor.spectrumRed, PrismediaColor.spectrumMagenta,
+        PrismediaColor.materialSpectrumMagenta, PrismediaColor.materialSpectrumViolet, PrismediaColor.materialSpectrumBlue,
+        PrismediaColor.materialSpectrumCyan, PrismediaColor.materialSpectrumGreen, PrismediaColor.materialSpectrumYellow,
+        PrismediaColor.materialSpectrumOrange, PrismediaColor.materialSpectrumRed, PrismediaColor.materialSpectrumMagenta,
     ], center: .center)
     private static let sendInset: CGFloat = 5
     private static let sendSide = height - sendInset * 2

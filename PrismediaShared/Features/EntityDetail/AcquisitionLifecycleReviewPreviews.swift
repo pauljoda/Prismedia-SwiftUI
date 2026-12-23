@@ -309,7 +309,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .environment(\.prismediaPageIsActive, false)
         .preferredColorScheme(.dark)
@@ -351,7 +351,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .environment(\.prismediaPageIsActive, false)
         .preferredColorScheme(.dark)
@@ -365,7 +365,7 @@
             .frame(maxWidth: 720)
             .padding()
             .background(PrismediaBackdrop())
-            .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+            .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
             .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
             .preferredColorScheme(.dark)
     }
@@ -380,7 +380,7 @@
                         systemImage: "magnifyingglass",
                         variant: .prominent,
                         form: .fill,
-                        primaryTint: PrismediaColor.spectrumCyan,
+                        primaryTint: PrismediaColor.accent,
                         isLoading: true,
                         loadingTitle: "Searching…"
                     ) {}
@@ -389,7 +389,7 @@
                         systemImage: "arrow.clockwise",
                         variant: .prominent,
                         form: .fill,
-                        primaryTint: PrismediaColor.spectrumCyan,
+                        primaryTint: PrismediaColor.accent,
                         isLoading: true,
                         loadingTitle: "Searching…"
                     ) {}
@@ -406,7 +406,7 @@
                         systemImage: "arrow.down.doc",
                         variant: .prominent,
                         form: .fill,
-                        primaryTint: PrismediaColor.spectrumCyan,
+                        primaryTint: PrismediaColor.accent,
                         isLoading: true,
                         loadingTitle: "Importing…"
                     ) {}
@@ -415,7 +415,7 @@
                         systemImage: "arrow.down.doc",
                         variant: .prominent,
                         form: .fill,
-                        primaryTint: PrismediaColor.spectrumCyan,
+                        primaryTint: PrismediaColor.accent,
                         isLoading: true,
                         loadingTitle: "Importing…"
                     ) {}
@@ -438,7 +438,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .preferredColorScheme(.dark)
     }

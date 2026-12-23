@@ -43,7 +43,7 @@ struct BookChapterRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             if chapter.isCurrentProgress {
-                artworkPrimaryAccent.opacity(PrismediaOpacity.backdropSpectrum)
+                artworkPrimaryAccent.opacity(PrismediaOpacity.selectedRow)
             }
         }
         .accessibilityElement(children: .contain)

@@ -216,7 +216,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .environment(\.prismediaPageIsActive, false)
         .preferredColorScheme(.dark)
@@ -249,7 +249,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .environment(\.prismediaPageIsActive, false)
         .preferredColorScheme(.dark)
@@ -261,7 +261,7 @@
             EntityChildMonitoringSection(
                 title: "Episode Monitoring",
                 previewItems: EntityAcquisitionPanelPreviewFixtures.childReviewItems,
-                primaryAccent: PrismediaColor.spectrumCyan,
+                primaryAccent: PrismediaColor.accent,
                 service: EntityAcquisitionService(
                     port: PreviewEntityAcquisitionService(
                         snapshot: EntityAcquisitionPanelPreviewFixtures.groupingState,
@@ -278,7 +278,7 @@
             .padding()
         }
         .background(PrismediaBackdrop())
-        .environment(\.artworkPrimaryAccent, PrismediaColor.spectrumCyan)
+        .environment(\.artworkPrimaryAccent, PrismediaColor.accent)
         .environment(\.artworkSecondaryText, PrismediaColor.textSecondary)
         .environment(\.prismediaPageIsActive, false)
         .preferredColorScheme(.dark)

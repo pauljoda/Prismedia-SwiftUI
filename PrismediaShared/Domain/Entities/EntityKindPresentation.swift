@@ -6,10 +6,7 @@ public struct EntityKindPresentation: Hashable, Sendable {
     public let referenceIcon: EntityKindIcon
     public let thumbnailWidth: Int
     public let thumbnailHeight: Int
-    public let primaryAccent: EntityAccentHue
-    public let secondaryAccent: EntityAccentHue
-    public let primaryAccentIndex: Int
-    public let secondaryAccentIndex: Int
+    public let paper: EntityPaper
     public let artworkFit: EntityArtworkFit
     public let artworkSurface: EntityArtworkSurface
 
@@ -18,10 +15,7 @@ public struct EntityKindPresentation: Hashable, Sendable {
         referenceIcon: EntityKindIcon,
         thumbnailWidth: Int,
         thumbnailHeight: Int,
-        primaryAccent: EntityAccentHue,
-        secondaryAccent: EntityAccentHue,
-        primaryAccentIndex: Int,
-        secondaryAccentIndex: Int,
+        paper: EntityPaper,
         artworkFit: EntityArtworkFit,
         artworkSurface: EntityArtworkSurface
     ) {
@@ -29,10 +23,7 @@ public struct EntityKindPresentation: Hashable, Sendable {
         self.referenceIcon = referenceIcon
         self.thumbnailWidth = thumbnailWidth
         self.thumbnailHeight = thumbnailHeight
-        self.primaryAccent = primaryAccent
-        self.secondaryAccent = secondaryAccent
-        self.primaryAccentIndex = primaryAccentIndex
-        self.secondaryAccentIndex = secondaryAccentIndex
+        self.paper = paper
         self.artworkFit = artworkFit
         self.artworkSurface = artworkSurface
     }

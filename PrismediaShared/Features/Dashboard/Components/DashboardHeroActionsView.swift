@@ -44,7 +44,7 @@ struct DashboardHeroActionsView: View {
     #Preview("Dashboard Hero Actions") {
         DashboardHeroActionsView(
             presentation: DashboardHeroPresentation(item: PrismediaPreviewData.videos[0]),
-            primaryTint: PrismediaColor.spectrumCyan,
+            primaryTint: PrismediaColor.accent,
             onNavigate: { _ in }
         )
         .padding()

@@ -22,7 +22,7 @@ struct EntityThumbnailBadgeRow: View {
     private func tint(for tone: EntityThumbnailBadgeTone) -> Color? {
         switch tone {
         case .accent: PrismediaColor.mediaOverlayGlassTint
-        case .downloading: PrismediaColor.spectrumBlue
+        case .downloading: PrismediaColor.info
         case .attention: PrismediaColor.warning
         case .searching, .cleanup: PrismediaColor.warning
         case .queued, .muted: PrismediaColor.mediaOverlayGlassTint

@@ -81,7 +81,7 @@ struct EntityChildMonitoringRow: View {
                 state: EntityAcquisitionPanelPreviewFixtures.childStates[entity.id]!
             ),
             isBusy: false,
-            primaryAccent: PrismediaColor.spectrumCyan,
+            primaryAccent: PrismediaColor.accent,
             onToggle: { _ in },
             onRetryCleanup: {}
         )

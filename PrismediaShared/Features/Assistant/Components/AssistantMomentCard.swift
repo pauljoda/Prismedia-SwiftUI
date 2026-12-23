@@ -93,7 +93,7 @@ struct AssistantMomentCard: View {
         switch candidate.confidence {
         case PrismediaContractCodes.AssistantEvidenceConfidence.strong: PrismediaColor.success
         case PrismediaContractCodes.AssistantEvidenceConfidence.likely: PrismediaColor.info
-        default: PrismediaColor.spectrumYellow
+        default: PrismediaColor.materialSpectrumYellow
         }
     }
 

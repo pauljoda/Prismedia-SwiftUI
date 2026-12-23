@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Prismedia's in-app prism mark, presented as content rather than interface
-/// chrome. Screens decide its size; the asset keeps its artwork.
+/// chrome. Screens decide its size.
 public struct PrismediaBrandView: View {
     private let markSize: CGFloat
     private let isDecorative: Bool
@@ -17,27 +17,13 @@ public struct PrismediaBrandView: View {
         self.usesNsfwMark = usesNsfwMark
     }
 
-    @ViewBuilder
     public var body: some View {
-        if usesNsfwMark {
-            Image("PrismediaPrismNsfw", bundle: .prismediaResources)
-                .resizable()
-                .renderingMode(.original)
-                .scaledToFit()
-                .frame(width: markSize, height: markSize)
-                .accessibilityLabel("Prismedia, NSFW content visible")
-                .accessibilityHidden(isDecorative)
-                .accessibilityIdentifier("auth.brand.logo.nsfw")
-        } else {
-            Image("PrismediaPrismColor", bundle: .prismediaResources)
-                .resizable()
-                .renderingMode(.original)
-                .scaledToFit()
-                .frame(width: markSize, height: markSize)
-                .accessibilityLabel("Prismedia")
-                .accessibilityHidden(isDecorative)
-                .accessibilityIdentifier("auth.brand.logo")
-        }
+        PrismediaMark(papers: usesNsfwMark ? PrismediaPaper.prismWithNsfw : PrismediaPaper.prism)
+            .frame(width: markSize, height: markSize)
+            .accessibilityElement()
+            .accessibilityLabel(usesNsfwMark ? "Prismedia, NSFW content visible" : "Prismedia")
+            .accessibilityHidden(isDecorative)
+            .accessibilityIdentifier(usesNsfwMark ? "auth.brand.logo.nsfw" : "auth.brand.logo")
     }
 }
 

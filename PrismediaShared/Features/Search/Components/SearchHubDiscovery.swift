@@ -100,7 +100,7 @@ struct SearchHubDiscovery: View {
                             .clipShape(.rect(cornerRadius: PrismediaRadius.badge))
                             .overlay {
                                 RoundedRectangle(cornerRadius: PrismediaRadius.badge)
-                                    .strokeBorder(compact ? PrismediaColor.background : PrismediaColor.groupedContentBackground, lineWidth: 1)
+                                    .strokeBorder(compact ? PrismediaColor.room : PrismediaColor.groupedContentBackground, lineWidth: 1)
                             }
                             .zIndex(-Double(index))
                     }

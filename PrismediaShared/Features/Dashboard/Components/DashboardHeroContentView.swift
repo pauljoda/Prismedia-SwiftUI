@@ -84,7 +84,7 @@ struct DashboardHeroContentView: View {
         DashboardHeroContentView(
             presentation: presentation,
             viewportWidth: 720,
-            accent: PrismediaColor.spectrumCyan,
+            accent: PrismediaColor.accent,
             reservesProgressIndicatorSpace: false,
             onNavigate: { _ in }
         )
@@ -106,7 +106,7 @@ struct DashboardHeroContentView: View {
         DashboardHeroContentView(
             presentation: presentation,
             viewportWidth: 320,
-            accent: PrismediaColor.spectrumCyan,
+            accent: PrismediaColor.accent,
             reservesProgressIndicatorSpace: false,
             onNavigate: { _ in }
         )

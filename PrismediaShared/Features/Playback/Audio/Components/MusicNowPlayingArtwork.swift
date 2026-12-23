@@ -31,6 +31,7 @@
                 imageCornerRadius: cornerRadius
             )
             .aspectRatio(aspectRatio, contentMode: .fit)
+            .environment(\.prismediaPaper, .paper(for: .audioTrack))
         }
     }
 

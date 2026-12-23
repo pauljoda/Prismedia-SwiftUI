@@ -36,7 +36,7 @@ struct VideoStatusChips: View {
             overlaysVideo
                 ? PrismediaColor.mediaOverlayGlassTint
                 : artworkPrimaryAccent
-        case .premium: PrismediaColor.spectrumViolet
+        case .premium: PrismediaColor.materialSpectrumViolet
         }
     }
 }

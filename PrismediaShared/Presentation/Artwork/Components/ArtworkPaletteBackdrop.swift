@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// An artwork-derived page atmosphere that falls back to Prismedia's spectrum.
+/// An artwork-derived page atmosphere that falls back to Prismedia's dark room.
 public struct ArtworkPaletteBackdrop: View {
     let palette: ArtworkPalette?
 

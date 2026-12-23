@@ -58,19 +58,14 @@ struct PrismediaSidebarView: View {
     }
 
     private var sidebarSections: some View {
-        ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-            let accent = PrismediaSidebarPalette.accent(
-                for: section.id,
-                fallbackIndex: index
-            )
-
+        ForEach(sections) { section in
             Section {
                 ForEach(section.items) { item in
                     #if os(iOS)
                         sidebarButton(isSelected: selection == item.selection) {
                             selection = item.selection
                         } label: {
-                            sidebarLabel(item, accent: accent)
+                            sidebarLabel(item)
                         }
                         .accessibilityIdentifier("sidebar.\(item.id)")
                         if item.selection == .search, let onOpenAssistant {
@@ -78,21 +73,21 @@ struct PrismediaSidebarView: View {
                                 Label {
                                     Text("Assistant").foregroundStyle(PrismediaColor.textPrimary)
                                 } icon: {
-                                    Image(systemName: "sparkles").foregroundStyle(accent)
+                                    Image(systemName: "sparkles").foregroundStyle(PrismediaPaper.neutral.bright)
                                 }
                             }
                             .accessibilityIdentifier("sidebar.assistant")
                         }
                     #else
                         NavigationLink(value: item.selection) {
-                            sidebarLabel(item, accent: accent)
+                            sidebarLabel(item)
                         }
                         .accessibilityIdentifier("sidebar.\(item.id)")
                     #endif
                 }
             } header: {
                 Text(section.title)
-                    .foregroundStyle(accent)
+                    .foregroundStyle(PrismediaColor.textSecondary)
             }
         }
     }
@@ -141,16 +136,13 @@ struct PrismediaSidebarView: View {
         }
     #endif
 
-    private func sidebarLabel(
-        _ item: AppSidebarItem,
-        accent: Color
-    ) -> some View {
+    private func sidebarLabel(_ item: AppSidebarItem) -> some View {
         Label {
             Text(item.title)
                 .foregroundStyle(PrismediaColor.textPrimary)
         } icon: {
             Image(systemName: item.systemImage)
-                .foregroundStyle(accent)
+                .foregroundStyle(PrismediaSidebarPalette.accent(for: item))
         }
     }
 }

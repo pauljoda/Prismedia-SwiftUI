@@ -1,23 +1,43 @@
 import SwiftUI
 
-/// Reveals the shared spectral content layer behind a full-page generic surface.
+/// Lays a full-page generic surface on the shared room.
 public struct PrismediaScreenBackgroundModifier: ViewModifier {
+    @Environment(\.prismediaPaper) private var paper
+    @State private var scrolled: CGFloat = 0
+
     public init() {}
 
     public func body(content: Content) -> some View {
         #if os(iOS)
-            content
+            following(content)
                 .scrollContentBackground(.hidden)
-                .containerBackground(for: .navigation) { PrismediaBackdrop() }
-                .background { PrismediaBackdrop() }
+                .containerBackground(for: .navigation) { backdrop }
+                .background { backdrop }
         #elseif os(tvOS)
-            content
-                .background { PrismediaBackdrop() }
+            following(content)
+                .background { backdrop }
         #else
-            content
+            following(content)
                 .scrollContentBackground(.hidden)
-                .background { PrismediaBackdrop() }
+                .background { backdrop }
         #endif
+    }
+
+    private var backdrop: some View {
+        PrismediaBackdrop(scrolled: scrolled)
+            .environment(\.prismediaPaper, paper)
+    }
+
+    /// Only a page with folded paper needs to know where its content is, and only until the paper
+    /// has left the screen.
+    private func following(_ content: Content) -> some View {
+        content.onScrollGeometryChange(for: CGFloat.self) { geometry in
+            guard paper.name != nil else { return 0 }
+            let offset = geometry.contentOffset.y + geometry.contentInsets.top
+            return min(max(offset, 0), PrismediaLayout.paperHeaderHeight * 1.2)
+        } action: { _, offset in
+            scrolled = offset
+        }
     }
 }
 
@@ -31,12 +51,13 @@ extension View {
     #Preview("Screen Background") {
         NavigationStack {
             List {
-                Label("Spectral content layer", systemImage: "sparkles")
-                Text("System navigation and controls remain above the content background.")
+                Label("Movies", systemImage: "movieclapper")
+                Text("The paper leaves with the content.")
             }
-            .navigationTitle("Prismedia")
+            .navigationTitle("Movies")
+            .prismediaScreenBackground()
         }
-        .modifier(PrismediaScreenBackgroundModifier())
+        .environment(\.prismediaPaper, .coral)
         .preferredColorScheme(.dark)
     }
 #endif

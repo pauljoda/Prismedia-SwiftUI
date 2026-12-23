@@ -2,7 +2,9 @@
     import SwiftUI
 
     struct TVEntityGridHeader<SortMenu: View, FilterButton: View, DisplayMenu: View>: View {
+        @Environment(\.prismediaPaper) private var paper
         let title: String
+        let systemImage: String?
         @FocusState.Binding var focus: TVGridFocus?
         let onMove: (MoveCommandDirection) -> Void
         @ViewBuilder let sortMenu: () -> SortMenu
@@ -11,9 +13,16 @@
 
         var body: some View {
             HStack(alignment: .center, spacing: PrismediaSpacing.extraExtraLarge) {
-                Text(title)
-                    .font(.largeTitle.bold())
-                    .foregroundStyle(PrismediaColor.textPrimary)
+                HStack(spacing: PrismediaSpacing.large) {
+                    if let systemImage {
+                        Image(systemName: systemImage)
+                            .foregroundStyle(paper.bright)
+                            .accessibilityHidden(true)
+                    }
+                    Text(title)
+                        .foregroundStyle(PrismediaColor.textPrimary)
+                }
+                .font(.largeTitle.bold())
 
                 sortMenu()
                     .buttonStyle(.glass)
@@ -37,6 +46,7 @@
         @Previewable @FocusState var focus: TVGridFocus?
         TVEntityGridHeader(
             title: "Movies",
+            systemImage: "movieclapper",
             focus: $focus,
             onMove: { _ in },
             sortMenu: { Button("Sort") {} },

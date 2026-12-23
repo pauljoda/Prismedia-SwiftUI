@@ -45,10 +45,6 @@ def render_manifest(manifest: dict) -> str:
         entry["code"]: swift_member(entry["name"])
         for entry in enums["EntityKind"]
     }
-    accent_indexes = {
-        entry["code"]: index
-        for index, entry in enumerate(enums["EntityAccentHue"])
-    }
 
     sections = [
         "// AUTO-GENERATED from Prismedia's backend EntityKind definitions.",
@@ -60,7 +56,7 @@ def render_manifest(manifest: dict) -> str:
         "",
         render_extension("EntityKindIcon", enums["EntityKindIcon"]),
         "",
-        render_extension("EntityAccentHue", enums["EntityAccentHue"]),
+        render_extension("EntityPaper", enums["EntityPaper"]),
         "",
         render_extension("EntityArtworkFit", enums["EntityArtworkFit"]),
         "",
@@ -109,15 +105,10 @@ def render_manifest(manifest: dict) -> str:
             for entry in enums["EntityArtworkSurface"]
             if entry["code"] == kind["artworkSurface"]
         ))
-        primary_hue_member = swift_member(next(
+        paper_member = swift_member(next(
             entry["name"]
-            for entry in enums["EntityAccentHue"]
-            if entry["code"] == kind["primaryAccent"]
-        ))
-        secondary_hue_member = swift_member(next(
-            entry["name"]
-            for entry in enums["EntityAccentHue"]
-            if entry["code"] == kind["secondaryAccent"]
+            for entry in enums["EntityPaper"]
+            if entry["code"] == kind["paper"]
         ))
 
         navigation = kind["navigation"]
@@ -209,10 +200,7 @@ def render_manifest(manifest: dict) -> str:
             f"            referenceIcon: .{reference_icon_member},",
             f"            thumbnailWidth: {kind['thumbnailWidth']},",
             f"            thumbnailHeight: {kind['thumbnailHeight']},",
-            f"            primaryAccent: .{primary_hue_member},",
-            f"            secondaryAccent: .{secondary_hue_member},",
-            f"            primaryAccentIndex: {accent_indexes[kind['primaryAccent']]},",
-            f"            secondaryAccentIndex: {accent_indexes[kind['secondaryAccent']]},",
+            f"            paper: .{paper_member},",
             f"            artworkFit: .{fit_member},",
             f"            artworkSurface: .{surface_member}",
             "        ),",

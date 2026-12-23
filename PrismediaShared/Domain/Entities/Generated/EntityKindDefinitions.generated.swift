@@ -50,15 +50,20 @@ public extension EntityKindIcon {
     static let volume = Self(rawValue: "volume")
 }
 
-public extension EntityAccentHue {
-    static let red = Self(rawValue: "red")
-    static let orange = Self(rawValue: "orange")
-    static let yellow = Self(rawValue: "yellow")
+public extension EntityPaper {
+    static let coral = Self(rawValue: "coral")
+    static let amber = Self(rawValue: "amber")
+    static let butter = Self(rawValue: "butter")
+    static let moss = Self(rawValue: "moss")
     static let green = Self(rawValue: "green")
-    static let cyan = Self(rawValue: "cyan")
+    static let teal = Self(rawValue: "teal")
+    static let sky = Self(rawValue: "sky")
     static let blue = Self(rawValue: "blue")
+    static let periwinkle = Self(rawValue: "periwinkle")
     static let violet = Self(rawValue: "violet")
-    static let magenta = Self(rawValue: "magenta")
+    static let pink = Self(rawValue: "pink")
+    static let rose = Self(rawValue: "rose")
+    static let peach = Self(rawValue: "peach")
 }
 
 public extension EntityArtworkFit {
@@ -98,10 +103,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .audio,
             thumbnailWidth: 1,
             thumbnailHeight: 1,
-            primaryAccent: .violet,
-            secondaryAccent: .magenta,
-            primaryAccentIndex: 6,
-            secondaryAccentIndex: 7,
+            paper: .blue,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -135,10 +137,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .audio,
             thumbnailWidth: 1,
             thumbnailHeight: 1,
-            primaryAccent: .violet,
-            secondaryAccent: .magenta,
-            primaryAccentIndex: 6,
-            secondaryAccentIndex: 7,
+            paper: .blue,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -187,10 +186,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .audio,
             thumbnailWidth: 1,
             thumbnailHeight: 1,
-            primaryAccent: .violet,
-            secondaryAccent: .magenta,
-            primaryAccentIndex: 6,
-            secondaryAccentIndex: 7,
+            paper: .blue,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -231,10 +227,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .book,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .cyan,
-            secondaryAccent: .blue,
-            primaryAccentIndex: 4,
-            secondaryAccentIndex: 5,
+            paper: .teal,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -283,10 +276,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .book,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .cyan,
-            secondaryAccent: .blue,
-            primaryAccentIndex: 4,
-            secondaryAccentIndex: 5,
+            paper: .teal,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -327,10 +317,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .book,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .cyan,
-            secondaryAccent: .blue,
-            primaryAccentIndex: 4,
-            secondaryAccentIndex: 5,
+            paper: .teal,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -371,10 +358,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .book,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .cyan,
-            secondaryAccent: .blue,
-            primaryAccentIndex: 4,
-            secondaryAccentIndex: 5,
+            paper: .sky,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -415,10 +399,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .book,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .cyan,
-            secondaryAccent: .blue,
-            primaryAccentIndex: 4,
-            secondaryAccentIndex: 5,
+            paper: .sky,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -467,10 +448,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .book,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .cyan,
-            secondaryAccent: .blue,
-            primaryAccentIndex: 4,
-            secondaryAccentIndex: 5,
+            paper: .sky,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -511,10 +489,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .collection,
             thumbnailWidth: 1,
             thumbnailHeight: 1,
-            primaryAccent: .magenta,
-            secondaryAccent: .red,
-            primaryAccentIndex: 7,
-            secondaryAccentIndex: 0,
+            paper: .violet,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -555,10 +530,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .gallery,
             thumbnailWidth: 1,
             thumbnailHeight: 1,
-            primaryAccent: .green,
-            secondaryAccent: .cyan,
-            primaryAccentIndex: 3,
-            secondaryAccentIndex: 4,
+            paper: .moss,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -599,10 +571,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .image,
             thumbnailWidth: 1,
             thumbnailHeight: 1,
-            primaryAccent: .blue,
-            secondaryAccent: .violet,
-            primaryAccentIndex: 5,
-            secondaryAccentIndex: 6,
+            paper: .green,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -643,10 +612,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .audio,
             thumbnailWidth: 1,
             thumbnailHeight: 1,
-            primaryAccent: .violet,
-            secondaryAccent: .magenta,
-            primaryAccentIndex: 6,
-            secondaryAccentIndex: 7,
+            paper: .periwinkle,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -687,10 +653,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .book,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .cyan,
-            secondaryAccent: .blue,
-            primaryAccentIndex: 4,
-            secondaryAccentIndex: 5,
+            paper: .teal,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -731,10 +694,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .person,
             thumbnailWidth: 4,
             thumbnailHeight: 5,
-            primaryAccent: .red,
-            secondaryAccent: .violet,
-            primaryAccentIndex: 0,
-            secondaryAccentIndex: 6,
+            paper: .pink,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -775,10 +735,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .video,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .orange,
-            secondaryAccent: .yellow,
-            primaryAccentIndex: 1,
-            secondaryAccentIndex: 2,
+            paper: .coral,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -827,10 +784,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .studio,
             thumbnailWidth: 16,
             thumbnailHeight: 9,
-            primaryAccent: .orange,
-            secondaryAccent: .magenta,
-            primaryAccentIndex: 1,
-            secondaryAccentIndex: 7,
+            paper: .rose,
             artworkFit: .contain,
             artworkSurface: .brandPlate
         ),
@@ -871,10 +825,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .tag,
             thumbnailWidth: 1,
             thumbnailHeight: 1,
-            primaryAccent: .green,
-            secondaryAccent: .yellow,
-            primaryAccentIndex: 3,
-            secondaryAccentIndex: 2,
+            paper: .peach,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -915,10 +866,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .video,
             thumbnailWidth: 16,
             thumbnailHeight: 9,
-            primaryAccent: .red,
-            secondaryAccent: .orange,
-            primaryAccentIndex: 0,
-            secondaryAccentIndex: 1,
+            paper: .butter,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -959,10 +907,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .video,
             thumbnailWidth: 16,
             thumbnailHeight: 9,
-            primaryAccent: .red,
-            secondaryAccent: .orange,
-            primaryAccentIndex: 0,
-            secondaryAccentIndex: 1,
+            paper: .amber,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -1003,10 +948,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .video,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .yellow,
-            secondaryAccent: .green,
-            primaryAccentIndex: 2,
-            secondaryAccentIndex: 3,
+            paper: .amber,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
@@ -1055,10 +997,7 @@ let generatedEntityKindDefinitions: [EntityKind: EntityKindDefinition] = [
             referenceIcon: .video,
             thumbnailWidth: 2,
             thumbnailHeight: 3,
-            primaryAccent: .yellow,
-            secondaryAccent: .green,
-            primaryAccentIndex: 2,
-            secondaryAccentIndex: 3,
+            paper: .amber,
             artworkFit: .cover,
             artworkSurface: .plain
         ),
