@@ -6,10 +6,12 @@ import AVFoundation
 ///
 /// All mutable state is confined to `queue`.
 final class AdjustedVideoFramePump: @unchecked Sendable {
-    /// Long enough to absorb a slow frame, short enough that slider changes feel immediate.
-    private static let lookahead = 0.15
+    /// The system takes each frame two or three refreshes before showing it, and discards one that
+    /// arrives later. That is up to 125 ms when an Apple TV runs at a film's 24 Hz, on top of the
+    /// time to draw it. Still short enough that slider changes feel immediate.
+    private static let lookahead = 0.3
     /// Bounds how many decoded 4K frames are held at high frame rates.
-    private static let maximumQueuedFrames = 4
+    private static let maximumQueuedFrames = 9
     /// Finer than any supported frame duration, so scanning ahead cannot step over a frame.
     private static let scanStep = 1.0 / 130
     private static let interval = DispatchTimeInterval.milliseconds(12)
