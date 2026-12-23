@@ -129,6 +129,12 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   column, which is why regular-width Search once carried a second, hand-made
   field. iOS Search now uses the system field above the Browse grid at every
   width; only the Mac keeps a search landing.
+- **Browse is an ordinary tab, not `role: .search`.** Its search field is on the
+  page. With the role, the side bar could turn the tab into a field of its own,
+  and opening a group from Browse left that field stuck over the page.
+- **Dock the regular-width player on the page, not around the split view.**
+  `musicMiniPlayerDock()` sits on the detail column, so the bar stays beside
+  the sidebar and pages gain its height as bottom safe area.
 - **Let chip rows use their whole column.** Size utility buttons such as Pin
   to their content and align them at the top of a wrapping group. Use
   `EntityTagsFlowLayout` to fit the actual labels and icons, including at

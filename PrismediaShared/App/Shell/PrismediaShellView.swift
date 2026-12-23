@@ -145,11 +145,12 @@ public struct PrismediaShellView: View {
                 }
             #endif
 
+            // Browse searches from the field on its own page. The search role would also let the
+            // bar turn this tab into a field, which stuck half open when Browse switched groups.
             Tab(
                 "Browse",
                 systemImage: "square.grid.2x2",
-                value: PrismediaTabSelection.search,
-                role: .search
+                value: PrismediaTabSelection.search
             ) {
                 searchContent(
                     client: client,
@@ -215,6 +216,7 @@ public struct PrismediaShellView: View {
             .id(router.selectedTab)
             .id(router.rootNavigationRevision)
             #if os(iOS)
+                .musicMiniPlayerDock()
                 // The detail column's items join the side bar on iPhone Duo, so the
                 // sidebar toggle lives here instead of beside the sidebar's brand.
                 .toolbar {
@@ -638,6 +640,7 @@ public struct PrismediaShellView: View {
                                 videoPlaybackSession: session
                             )
                             .tabBarMinimizeBehavior(.onScrollDown)
+                            .musicMiniPlayerDock(isEnabled: horizontalSizeClass == .regular)
                             .gesture(BrowseTabHold(enabled: user.allowNsfw) {
                                 guard environment.session?.user.allowNsfw == true else { return }
                                 environment.setAllowsNsfwContent(!environment.allowsNsfwContent)
