@@ -106,6 +106,56 @@ public enum PrismediaContractCodes {
         public static let `reacquire` = "reacquire"
     }
 
+    public enum ActivityReviewArchetype {
+        public static let `nightOwl` = "night-owl"
+        public static let `earlyBird` = "early-bird"
+        public static let `weekender` = "weekender"
+        public static let `devotee` = "devotee"
+        public static let `explorer` = "explorer"
+        public static let `finisher` = "finisher"
+        public static let `regular` = "regular"
+        public static let `allRounder` = "all-rounder"
+        public static let `watcher` = "watcher"
+        public static let `listener` = "listener"
+        public static let `reader` = "reader"
+    }
+
+    public enum ActivityReviewCardKind {
+        public static let `opening` = "opening"
+        public static let `first` = "first"
+        public static let `total` = "total"
+        public static let `timeline` = "timeline"
+        public static let `favorite` = "favorite"
+        public static let `ranking` = "ranking"
+        public static let `marathon` = "marathon"
+        public static let `onRepeat` = "on-repeat"
+        public static let `people` = "people"
+        public static let `tags` = "tags"
+        public static let `finished` = "finished"
+        public static let `revisited` = "revisited"
+        public static let `streak` = "streak"
+        public static let `busiestDay` = "busiest-day"
+        public static let `rhythm` = "rhythm"
+        public static let `discoveries` = "discoveries"
+        public static let `comparison` = "comparison"
+        public static let `archetype` = "archetype"
+        public static let `summary` = "summary"
+    }
+
+    public enum ActivityReviewMeasure {
+        public static let `time` = "time"
+        public static let `opened` = "opened"
+        public static let `completed` = "completed"
+        public static let `skipped` = "skipped"
+    }
+
+    public enum ActivityReviewSpan {
+        public static let `day` = "day"
+        public static let `week` = "week"
+        public static let `month` = "month"
+        public static let `year` = "year"
+    }
+
     public enum AlignmentBasis {
         public static let `exact` = "exact"
         public static let `chapterStart` = "chapter_start"
