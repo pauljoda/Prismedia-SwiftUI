@@ -14,6 +14,8 @@ public final class AssistantSession {
     public private(set) var isAvailable: Bool?
     public private(set) var serverStatus: AssistantServerStatus?
     public private(set) var messages: [AssistantMessage] = []
+    /// Titles earlier replies in this chat looked up, so a follow-up can link them without another lookup.
+    private(set) var earlierTitles: [UUID: AssistantTitleReference] = [:]
     public private(set) var conversationID: UUID?
     public private(set) var conversations: [AssistantConversationSummary] = []
     public private(set) var phase = AssistantChatPhase.idle
@@ -185,6 +187,7 @@ public final class AssistantSession {
         choice = nil
         extended = false
         messages = []
+        earlierTitles = [:]
         conversationID = nil
     }
 
@@ -205,6 +208,7 @@ public final class AssistantSession {
             choice = detail.model
             extended = false
             messages = AssistantHistoryDecoder.messages(from: detail)
+            rememberTitles()
             conversationID = id
             phase = .idle
             if let last = messages.last, last.role == .assistant, last.runInfo?.isActive == true, let runID = last.runID {
@@ -233,6 +237,7 @@ public final class AssistantSession {
         _ open: @escaping @MainActor () async throws -> AsyncThrowingStream<AssistantStreamChunk, Error>
     ) {
         phase = .streaming
+        rememberTitles()
         let replyID = UUID().uuidString
         messages.append(AssistantMessage(id: replyID, role: .assistant))
         let index = messages.count - 1
@@ -264,6 +269,11 @@ public final class AssistantSession {
             }
             await self.refreshConversations(using: service)
         }
+    }
+
+    /// Collected once per reply rather than on every streamed word.
+    private func rememberTitles() {
+        earlierTitles = messages.reduce(into: [:]) { $0.merge($1.namedTitles) { $1 } }
     }
 
     private static func message(for error: Error) -> String {

@@ -2,13 +2,12 @@ import SwiftUI
 
 /// Vertically wrapping Markdown with local navigation only for verified catalog references.
 struct AssistantAnswerText: View {
-    let text: String
+    let blocks: [AssistantMarkdownBlock]
     let numbers: [String: Int]
     var titles: [UUID: AssistantTitleReference] = [:]
     var actions: AssistantChatActions = .inert
 
     var body: some View {
-        let blocks = AssistantMarkdownBlock.parse(text, titles: titles)
         VStack(alignment: .leading, spacing: PrismediaSpacing.extraSmall) {
             ForEach(blocks.indices, id: \.self) { index in
                 let block = blocks[index]
@@ -82,7 +81,7 @@ struct AssistantAnswerText: View {
 
 #if DEBUG
     #Preview("Answer") {
-        AssistantAnswerText(text: "### Soundtracks\n- **Harbor Lights** [e1, e2]\n- Orbit Kitchen", numbers: ["e1": 1, "e2": 2])
+        AssistantAnswerText(blocks: AssistantMarkdownBlock.parse("### Soundtracks\n- **Harbor Lights** [e1, e2]\n- Orbit Kitchen"), numbers: ["e1": 1, "e2": 2])
             .padding()
             .preferredColorScheme(.dark)
     }

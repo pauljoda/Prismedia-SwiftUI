@@ -1,6 +1,6 @@
 import Foundation
 
-/// A title can only be opened if a catalog tool in this reply supplied its identity.
+/// A title can only be opened if a step or card in this chat supplied its identity.
 struct AssistantTitleReference: Decodable, Identifiable, Hashable {
     let id: UUID
     let title: String
@@ -8,10 +8,10 @@ struct AssistantTitleReference: Decodable, Identifiable, Hashable {
 
     var entityKind: EntityKind { EntityKind(rawValue: kind) }
 
+    /// Some models put the kind of item before the id instead of "entity", so any plain word is accepted.
     static func id(for url: URL) -> UUID? {
-        let prefix = "entity:"
-        guard url.absoluteString.lowercased().hasPrefix(prefix) else { return nil }
-        return UUID(uuidString: String(url.absoluteString.dropFirst(prefix.count)))
+        let link = url.absoluteString.wholeMatch(of: #/[A-Za-z-]+:([0-9A-Fa-f-]{36})/#)
+        return link.flatMap { UUID(uuidString: String($0.1)) }
     }
 
     static func catalog(in step: AssistantToolStep) -> [Self] {
@@ -20,7 +20,9 @@ struct AssistantTitleReference: Decodable, Identifiable, Hashable {
         switch step.tool {
         case Tool.getEntity:
             return output.decoded(as: Self.self).map { [$0] } ?? []
-        case Tool.findTitles, Tool.listChildren, Tool.continueWatching, Tool.recentlyWatched, Tool.recentlyAdded:
+        // Servers no longer offer the last three; saved chats still hold their results.
+        case Tool.findTitles, Tool.browseLibrary, Tool.listChildren,
+            Tool.continueWatching, Tool.recentlyWatched, Tool.recentlyAdded:
             return output.decoded(as: [Self].self) ?? []
         default:
             return []

@@ -140,6 +140,8 @@ public enum PrismediaContractCodes {
         public static let `appCommand` = "app-command"
         public static let `setSetting` = "set-setting"
         public static let `importAttachment` = "import-attachment"
+        public static let `removeFromCollection` = "remove-from-collection"
+        public static let `editDetails` = "edit-details"
     }
 
     public enum AssistantActivitySource {
@@ -264,6 +266,12 @@ public enum PrismediaContractCodes {
         public static let `paused` = "paused"
     }
 
+    public enum AssistantStatsGroup {
+        public static let `title` = "title"
+        public static let `item` = "item"
+        public static let `genre` = "genre"
+    }
+
     public enum AssistantToolKind {
         public static let `searchMoments` = "search_moments"
         public static let `findTitles` = "find_titles"
@@ -299,6 +307,10 @@ public enum PrismediaContractCodes {
         public static let `proposeSetting` = "propose_setting"
         public static let `importAttachment` = "propose_import_attachment"
         public static let `readActivity` = "read_activity"
+        public static let `browseLibrary` = "browse_library"
+        public static let `readStats` = "read_stats"
+        public static let `removeFromCollection` = "remove_from_collection"
+        public static let `editDetails` = "edit_details"
     }
 
     public enum AssistantToolRisk {

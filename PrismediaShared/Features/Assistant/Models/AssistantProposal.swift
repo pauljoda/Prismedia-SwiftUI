@@ -10,6 +10,9 @@ public struct AssistantProposal: Decodable, Identifiable, Hashable, Sendable {
     public let result: String?
     public let canUndo: Bool?
 
+    /// What a correction changes, or nil for any other change.
+    var correction: AssistantDetailsEdit? { values["details"]?.decoded(as: AssistantDetailsEdit.self) }
+
     var details: String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

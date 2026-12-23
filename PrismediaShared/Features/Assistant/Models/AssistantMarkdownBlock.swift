@@ -13,6 +13,11 @@ struct AssistantMarkdownBlock {
     var column: String?
     var compact = false
 
+    /// Titles this block links to.
+    var linkedTitles: [UUID] {
+        content.runs.compactMap { $0.link.flatMap(AssistantTitleReference.id(for:)) }
+    }
+
     static func parse(_ source: String, titles: [UUID: AssistantTitleReference] = [:]) -> [Self] {
         guard let document = try? AttributedString(markdown: source, options: .init(
             interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible

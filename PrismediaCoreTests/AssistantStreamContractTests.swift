@@ -57,11 +57,37 @@ final class AssistantStreamContractTests: XCTestCase {
         step = AssistantToolStep(id: step.id, tool: PrismediaContractCodes.AssistantToolKind.findTitles,
                                  state: .done, output: output)
         let item = try XCTUnwrap(AssistantTitleReference.catalog(in: step).first)
-        let text = "[wrong](entity:\(episodeID)) [unknown](entity:\(runID)) [outside](https://example.org)"
+        let text = "[wrong](entity:\(episodeID)) [unknown](entity:\(runID)) [by kind](comic-series:\(episodeID)) "
+            + "[unknown kind](movie:\(runID)) [outside](https://example.org/\(episodeID))"
         let block = try XCTUnwrap(AssistantMarkdownBlock.parse(text, titles: [item.id: item]).first)
-        XCTAssertEqual(String(block.content.characters), "First Light unknown outside")
-        XCTAssertEqual(block.content.runs.compactMap(\.link).compactMap(AssistantTitleReference.id(for:)), [episodeID])
-        XCTAssertEqual(block.content.runs.compactMap(\.link).count, 1)
+        XCTAssertEqual(String(block.content.characters), "First Light unknown First Light unknown kind outside")
+        XCTAssertEqual(block.content.runs.compactMap(\.link).compactMap(AssistantTitleReference.id(for:)), [episodeID, episodeID])
+        XCTAssertEqual(block.content.runs.compactMap(\.link).count, 2)
+    }
+
+    func testLibraryToolResultsNameTitlesAndDecodeTotalsAndCorrections() throws {
+        let json = #"""
+        [{"type":"tool-browse_library","toolCallId":"b","state":"output-available",
+          "output":[{"id":"\#(episodeID)","kind":"movie","title":"First Light","owned":true,"childCount":0,"details":{"year":2002}}]},
+         {"type":"tool-read_stats","toolCallId":"s","state":"output-available","output":{"from":"2026-11-24","to":"2026-12-23",
+          "current":{"viewingSeconds":7200.5,"listeningSeconds":0,"readingSeconds":0,"finished":2,"activeDays":1,"totalSeconds":7200.5,
+            "top":[{"id":"\#(runID)","kind":"video-series","title":"Night Watch","seconds":7200,"finished":2}]}}},
+         {"type":"data-proposal","data":{"id":"\#(runID)","status":"pending","summary":"Correct","targets":[
+            {"entityId":"44444444-4444-4444-4444-444444444444","kind":"book","title":"Harbor","detail":null}],
+          "values":{"details":{"title":"New","description":null,"releaseDate":null,"addTags":["Cozy"],"removeTags":["Drama"],
+            "changes":[{"field":"title","before":null,"after":"New"}]}}}}]
+        """#
+        let stored = try JSONDecoder().decode([JSONValue].self, from: Data(json.utf8))
+        let parts = stored.enumerated().compactMap { AssistantHistoryDecoder.part($1, index: $0) }
+        let message = AssistantMessage(id: "reply", role: .assistant, parts: parts)
+        XCTAssertEqual(Set(message.namedTitles.values.map(\.title)), ["First Light", "Night Watch", "Harbor"])
+        guard case .tool(let statistics) = parts[1], case .proposal(let proposal) = parts[2] else { return XCTFail("Unexpected parts.") }
+        let stats = try XCTUnwrap(AssistantToolOutputs.stats(in: statistics))
+        XCTAssertEqual(stats.current.viewingSeconds, 7200.5)
+        XCTAssertNil(stats.before)
+        let correction = try XCTUnwrap(proposal.correction)
+        XCTAssertEqual(correction.changes, [AssistantDetailChange(field: PrismediaContractCodes.MetadataPatchField.title, before: nil, after: "New")])
+        XCTAssertEqual(correction.addTags + correction.removeTags, ["Cozy", "Drama"])
     }
 
     func testStreamedChunksBuildTheReply() throws {

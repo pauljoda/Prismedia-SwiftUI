@@ -54,6 +54,7 @@ public struct AssistantChatView: View {
                                     requestWanted: { try await service.requestWanted(entityID: $0) },
                                     actions: actions,
                                     service: service,
+                                    earlier: session.earlierTitles,
                                     decide: { decision, id in
                                         let result = try await service.decide(decision, proposalID: id)
                                         session.record(result)

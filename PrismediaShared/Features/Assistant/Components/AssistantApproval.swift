@@ -24,20 +24,26 @@ struct AssistantApproval: View {
             if let command = proposal.values["command"], let path = command["path"]?.stringValue {
                 Text(path).font(.caption.monospaced())
             }
-            Button(expanded ? "Hide details" : "Review details") { expanded.toggle() }
-            if expanded { Text(proposal.details).font(.caption.monospaced()) }
+            if let correction = proposal.correction {
+                AssistantDetailsComparison(edit: correction)
+            } else {
+                Button(expanded ? "Hide details" : "Review details") { expanded.toggle() }
+                if expanded { Text(proposal.details).font(.caption.monospaced()) }
+            }
             if let result = proposal.result { Text(result) }
             if failed { Text("Couldn’t update this change. Reopen the conversation to check its status.").foregroundStyle(PrismediaColor.destructive) }
             if working {
                 ProgressView()
             } else if proposal.status == PrismediaContractCodes.AssistantProposalStatus.pending {
-                HStack {
-                    Button("Decline") { submit(.decline) }
-                    Button("Approve") { submit(.approve) }
+                HStack(spacing: PrismediaSpacing.small) {
+                    PrismediaButton(String(localized: "Approve"), systemImage: "checkmark", form: .inlineAction) { submit(.approve) }
+                    PrismediaButton(String(localized: "Decline"), systemImage: "xmark", form: .inlineAction) { submit(.decline) }
                 }
             } else {
                 Text(proposal.status.capitalized).font(.caption)
-                if proposal.canUndo == true { Button("Undo") { submit(.undo) } }
+                if proposal.canUndo == true {
+                    PrismediaButton(String(localized: "Undo"), systemImage: "arrow.uturn.backward", form: .inlineAction) { submit(.undo) }
+                }
             }
         }
         .padding()
@@ -60,5 +66,11 @@ struct AssistantApproval: View {
         AssistantApproval(proposal: AssistantProposal(id: UUID(), summary: "Add to favorites", status: PrismediaContractCodes.AssistantProposalStatus.pending,
             targets: [.object(["title": .string("First Light")])], values: .object(["favorite": .bool(true)]), result: nil, canUndo: false),
             decide: { _, _ in }).preferredColorScheme(.dark)
+    }
+
+    #Preview("Correction") {
+        AssistantApproval(proposal: AssistantPreviewFixtures.correctionProposal, decide: { _, _ in })
+            .padding()
+            .preferredColorScheme(.dark)
     }
 #endif

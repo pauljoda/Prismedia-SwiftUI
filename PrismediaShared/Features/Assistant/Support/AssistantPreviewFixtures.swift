@@ -33,6 +33,69 @@
             ])
         }
 
+        static let correction = AssistantDetailsEdit(
+            addTags: ["Cozy"], removeTags: ["Drama"],
+            changes: [
+                AssistantDetailChange(field: PrismediaContractCodes.MetadataPatchField.title, before: "First Lihgt", after: "First Light"),
+                AssistantDetailChange(field: PrismediaContractCodes.MetadataPatchField.dates, before: "2001-09-09", after: "2002-04"),
+            ]
+        )
+
+        static let correctionProposal = AssistantProposal(
+            id: UUID(uuidString: "00000000-0000-0000-0000-0000000000B1")!, summary: "Correct the details of “First Lihgt”",
+            status: PrismediaContractCodes.AssistantProposalStatus.pending,
+            targets: [.object(["title": .string("First Lihgt"), "detail": .string("Film")])],
+            values: .object(["details": .object([
+                "addTags": .array(correction.addTags.map(JSONValue.string)), "removeTags": .array(correction.removeTags.map(JSONValue.string)),
+                "changes": .array(correction.changes.map {
+                    .object(["field": .string($0.field), "before": $0.before.map(JSONValue.string) ?? .null, "after": .string($0.after)])
+                }),
+            ])]), result: nil, canUndo: false
+        )
+
+        static let stats = AssistantStats(
+            from: "2026-11-24", to: "2026-12-23",
+            current: AssistantStatsPeriod(viewingSeconds: 59_800, listeningSeconds: 3_840, readingSeconds: 10_800,
+                top: PrismediaPreviewData.allEntities.prefix(4).enumerated().map { index, item in
+                    AssistantStatsEntry(id: item.id, kind: item.kind.rawValue, title: item.title, seconds: 28_000 / Double(index + 1))
+                }),
+            before: AssistantStatsPeriod(viewingSeconds: 19_400, listeningSeconds: 3_840, readingSeconds: 0, top: [])
+        )
+
+        /// A recommendation, activity totals and a correction, as a current server returns them.
+        static var libraryReplies: [AssistantMessage] {
+            typealias Tool = PrismediaContractCodes.AssistantToolKind
+            let titles = PrismediaPreviewData.videos
+            let period: (AssistantStatsPeriod) -> JSONValue = { period in
+                .object([
+                    "viewingSeconds": .number(period.viewingSeconds), "listeningSeconds": .number(period.listeningSeconds),
+                    "readingSeconds": .number(period.readingSeconds),
+                    "top": .array(period.top.map {
+                        .object(["id": .string($0.id.uuidString), "kind": .string($0.kind), "title": .string($0.title), "seconds": .number($0.seconds)])
+                    }),
+                ])
+            }
+            return [
+                AssistantMessage(id: "browse", role: .assistant, parts: [
+                    .tool(AssistantToolStep(id: "b1", tool: Tool.browseLibrary, state: .done, output: .array(titles.map {
+                        .object(["id": .string($0.id.uuidString), "kind": .string($0.kind.rawValue), "title": .string($0.title)])
+                    }))),
+                    .text(id: "b", text: "Try [\(titles[0].title)](entity:\(titles[0].id)) tonight."),
+                ]),
+                AssistantMessage(id: "stats", role: .assistant, parts: [
+                    .tool(AssistantToolStep(id: "s1", tool: Tool.readStats, state: .done, output: .object([
+                        "from": .string(stats.from), "to": .string(stats.to), "current": period(stats.current),
+                        "before": stats.before.map(period) ?? .null,
+                    ]))),
+                    .text(id: "s", text: "You watched for 16 h 37 min, about three times as much as the month before."),
+                ]),
+                AssistantMessage(id: "edit", role: .assistant, parts: [
+                    .tool(AssistantToolStep(id: "e1", tool: Tool.editDetails, state: .done)),
+                    .proposal(correctionProposal),
+                ]),
+            ]
+        }
+
         static func session() -> AssistantSession {
             let session = AssistantSession()
             session.present(context: AssistantContext(entityID: episodeID, title: "Pocket Critters", positionSeconds: nil))

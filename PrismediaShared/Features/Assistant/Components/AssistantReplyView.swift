@@ -9,19 +9,27 @@ struct AssistantReplyView: View {
     let requestWanted: (UUID) async throws -> Void
     let actions: AssistantChatActions
     var service: (any AssistantServicing)? = nil
+    /// Titles earlier replies looked up, which this one may also link.
+    var earlier: [UUID: AssistantTitleReference] = [:]
     let decide: (AssistantDecision, UUID) async throws -> Void
 
     var body: some View {
-        let results = catalogResults
-        let titles = references(in: results)
+        let titles = earlier.merging(message.namedTitles) { $1 }
+        let answers = answers(titles: titles)
         let evidence = message.evidenceByReference
         let cited = AssistantCitationText.citedReferences(in: message.texts, known: Set(evidence.keys))
+        let relevant = Set(answers.values.joined().flatMap(\.linkedTitles) + cited.compactMap { evidence[$0]?.entityId })
+        let results = catalogResults(relevant: relevant)
+        let statsStep = statsStep(relevant: relevant)
         let numbers = Dictionary(uniqueKeysWithValues: cited.enumerated().map { ($1, $0 + 1) })
         VStack(alignment: .leading, spacing: PrismediaSpacing.medium) {
-            ForEach(Array(message.parts.enumerated()), id: \.offset) { _, part in
+            ForEach(Array(message.parts.enumerated()), id: \.offset) { index, part in
                 switch part {
                 case .tool(let step):
                     AssistantToolStepRow(step: step)
+                    if step.id == statsStep, let stats = AssistantToolOutputs.stats(in: step) {
+                        AssistantStatsCard(stats: stats, service: service, actions: actions)
+                    }
                     let moments = AssistantToolOutputs.moments(in: step)
                     ForEach(Array(moments.enumerated()), id: \.element.id) { index, candidate in
                         AssistantMomentCard(candidate: candidate, rank: index + 1, actions: actions)
@@ -33,8 +41,10 @@ struct AssistantReplyView: View {
                             requestWanted: requestWanted, actions: actions
                         )
                     }
-                case .text(_, let text) where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
-                    AssistantAnswerText(text: text, numbers: numbers, titles: titles, actions: actions)
+                case .text:
+                    if let blocks = answers[index] {
+                        AssistantAnswerText(blocks: blocks, numbers: numbers, titles: titles, actions: actions)
+                    }
                 case .proposal(let proposal):
                     AssistantApproval(proposal: proposal, decide: decide).disabled(isStreaming)
                 case .notice(_, let notice):
@@ -73,26 +83,41 @@ struct AssistantReplyView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var catalogResults: [AssistantTitleReference] {
+    /// Each visible text part's blocks, by position.
+    private func answers(titles: [UUID: AssistantTitleReference]) -> [Int: [AssistantMarkdownBlock]] {
+        var answers: [Int: [AssistantMarkdownBlock]] = [:]
+        for case (let index, .text(_, let text)) in message.parts.enumerated()
+            where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            answers[index] = AssistantMarkdownBlock.parse(text, titles: titles)
+        }
+        return answers
+    }
+
+    /// The titles to show as posters. A browse step can return far more than the reply recommends, so
+    /// once the reply names titles only those appear, and nothing appears early while it is written.
+    private func catalogResults(relevant: Set<UUID>) -> [AssistantTitleReference] {
+        guard !relevant.isEmpty || !isStreaming else { return [] }
         var seen = Set<UUID>()
         var results: [AssistantTitleReference] = []
         for case .tool(let step) in message.parts {
             for item in AssistantTitleReference.catalog(in: step)
-                where generatedEntityKindDefinitions[item.entityKind] != nil && seen.insert(item.id).inserted {
+                where generatedEntityKindDefinitions[item.entityKind] != nil
+                    && (relevant.isEmpty || relevant.contains(item.id)) && seen.insert(item.id).inserted {
                 results.append(item)
             }
         }
         return results
     }
 
-    private func references(in results: [AssistantTitleReference]) -> [UUID: AssistantTitleReference] {
-        var titles = Dictionary(uniqueKeysWithValues: results.map { ($0.id, $0) })
-        for case .tool(let step) in message.parts {
-            for item in AssistantToolOutputs.moments(in: step) {
-                titles[item.id] = AssistantTitleReference(id: item.id, title: item.title, kind: item.kind)
-            }
+    /// The totals to draw: the last ones, when the reply is about them rather than using them to choose titles.
+    private func statsStep(relevant: Set<UUID>) -> String? {
+        guard message.hasText else { return nil }
+        for case .tool(let step) in message.parts.reversed() {
+            guard let stats = AssistantToolOutputs.stats(in: step) else { continue }
+            let about = relevant.isEmpty || stats.current.top.contains { relevant.contains($0.id) }
+            return about && stats.current.hasTime ? step.id : nil
         }
-        return titles
+        return nil
     }
 
     /// Owned search results whose dialogue can be played, by Entity.
@@ -117,5 +142,21 @@ struct AssistantReplyView: View {
             .padding()
         }
         .preferredColorScheme(.dark)
+    }
+
+    #Preview("Library tools") {
+        PreviewShell(signedIn: true) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: PrismediaSpacing.large) {
+                    ForEach(AssistantPreviewFixtures.libraryReplies) { reply in
+                        AssistantReplyView(
+                            message: reply, isStreaming: false, canRequest: true, requestWanted: { _ in },
+                            actions: .inert, service: AssistantPreviewFixtures.Service(), decide: { _, _ in }
+                        )
+                    }
+                }
+                .padding()
+            }
+        }
     }
 #endif
