@@ -1,17 +1,31 @@
 import SwiftUI
 
-/// The rays every diagonal in Prismedia follows, measured from the prism mark.
-enum PrismediaFold {
-    /// Horizontal travel for each point of height, from the steepest ray to the flattest.
-    static let slopes: [CGFloat] = [0.3268, 0.5008, 0.7002, 0.9424, 1.26, 1.72]
+/// One sheet's edge in a stack of paper that opens across a whole surface.
+struct PrismediaFold: Hashable {
+    /// Where the edge meets the bottom: 0 at the first edge, 1 at the last.
+    let turn: CGFloat
+    /// Horizontal travel for each point of height.
+    let slope: CGFloat
 
-    /// Everything to the left of one ray leaving `pivot`, inside `rect`.
-    static func sheet(leftOf slope: CGFloat, from pivot: CGPoint, in rect: CGRect) -> Path {
+    /// Edges for `count` sheets, turning in equal steps from the mark's steepest ray while their feet
+    /// spread along the bottom. They share no single point, so the stack never pinches into a beam.
+    static func stack(of count: Int) -> [PrismediaFold] {
+        let first = Angle.degrees(18.1)
+        let last = Angle.degrees(52)
+        return (0..<count).map { index in
+            let turn = count > 1 ? CGFloat(index) / CGFloat(count - 1) : 0
+            return PrismediaFold(turn: turn, slope: tan(first.radians + (last.radians - first.radians) * turn))
+        }
+    }
+
+    /// Everything to the left of this edge when it stands on the bottom of `rect` at `foot`.
+    func sheet(at foot: CGFloat, in rect: CGRect) -> Path {
         Path { path in
-            path.move(to: CGPoint(x: rect.minX - rect.width, y: rect.minY - 1))
-            path.addLine(to: CGPoint(x: pivot.x + slope * (pivot.y - rect.minY + 1), y: rect.minY - 1))
-            path.addLine(to: pivot)
-            path.addLine(to: CGPoint(x: rect.minX - rect.width, y: pivot.y))
+            let overhang = rect.width
+            path.move(to: CGPoint(x: rect.minX - overhang, y: rect.minY - 1))
+            path.addLine(to: CGPoint(x: max(foot + slope * (rect.height + 1), rect.minX - overhang), y: rect.minY - 1))
+            path.addLine(to: CGPoint(x: foot, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX - overhang, y: rect.maxY))
             path.closeSubpath()
         }
     }

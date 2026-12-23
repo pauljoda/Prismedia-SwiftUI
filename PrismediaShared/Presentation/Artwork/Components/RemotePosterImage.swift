@@ -9,6 +9,7 @@ public struct RemotePosterImage: View {
     let previewPath: String?
     let fallbackSeed: String
     let systemImage: String
+    let fallbackSymbolAlignment: Alignment
     let contentMode: ContentMode
     let imageCornerRadius: CGFloat
     let retainsCurrentImageWhileLoading: Bool
@@ -19,6 +20,7 @@ public struct RemotePosterImage: View {
         previewPath: String? = nil,
         fallbackSeed: String = "Prismedia",
         systemImage: String = "photo",
+        fallbackSymbolAlignment: Alignment = .center,
         contentMode: ContentMode = .fill,
         imageCornerRadius: CGFloat = 0,
         retainsCurrentImageWhileLoading: Bool = false,
@@ -28,6 +30,7 @@ public struct RemotePosterImage: View {
         self.previewPath = previewPath
         self.fallbackSeed = fallbackSeed
         self.systemImage = systemImage
+        self.fallbackSymbolAlignment = fallbackSymbolAlignment
         self.contentMode = contentMode
         self.imageCornerRadius = imageCornerRadius
         self.retainsCurrentImageWhileLoading = retainsCurrentImageWhileLoading
@@ -126,10 +129,10 @@ public struct RemotePosterImage: View {
 
     private var placeholder: some View {
         GeometryReader { geometry in
-            ZStack {
+            ZStack(alignment: fallbackSymbolAlignment) {
                 PrismediaPaperFan(
                     paper: paper,
-                    pivot: fallbackPivot,
+                    start: fallbackStart,
                     ground: paper.name == nil ? PrismediaPaper.neutral.deep : nil
                 )
 
@@ -143,6 +146,7 @@ public struct RemotePosterImage: View {
                     .foregroundStyle(PrismediaColor.onMedia.opacity(0.85))
                     .symbolRenderingMode(.hierarchical)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    .padding(fallbackSymbolAlignment == .center ? 0 : PrismediaSpacing.medium)
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -159,8 +163,9 @@ public struct RemotePosterImage: View {
     }
 
     /// Moves the fold a little from title to title so a page of missing artwork is not one repeated picture.
-    private var fallbackPivot: CGFloat {
-        0.06 + CGFloat(StableStringHash.paletteIndex(for: fallbackSeed, paletteCount: 5)) * 0.07
+    /// The whole prism opens further in, from a neutral sheet that keeps a title over it readable.
+    private var fallbackStart: CGFloat {
+        (paper.name == nil ? 0.16 : -0.24) + CGFloat(StableStringHash.paletteIndex(for: fallbackSeed, paletteCount: 4)) * 0.06
     }
 }
 

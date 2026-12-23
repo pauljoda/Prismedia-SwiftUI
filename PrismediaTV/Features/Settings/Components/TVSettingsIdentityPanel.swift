@@ -7,7 +7,7 @@ import SwiftUI
 
         var body: some View {
             VStack(spacing: PrismediaSpacing.extraExtraLarge) {
-                PrismediaPaperFan(paper: .neutral, pivot: 0.46)
+                PrismediaPaperFan(paper: .neutral, start: 0.42)
                     .overlay(alignment: .leading) {
                         PrismediaBrandView(markSize: 170)
                             .padding(.leading, PrismediaSpacing.screen)

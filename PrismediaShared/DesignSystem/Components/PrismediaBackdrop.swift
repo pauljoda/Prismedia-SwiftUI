@@ -21,7 +21,7 @@ public struct PrismediaBackdrop: View {
             #if os(tvOS)
                 .overlay(alignment: .top) {
                     if paper.name != nil {
-                        PrismediaPaperFan(paper: paper, pivot: PrismediaLayout.paperHeaderPivot)
+                        PrismediaPaperFan(paper: paper, start: PrismediaLayout.paperHeaderStart)
                             .frame(height: PrismediaLayout.paperHeaderHeight)
                             .compositingGroup()
                             .shadow(color: .black.opacity(0.5), radius: 10, y: 4)

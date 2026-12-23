@@ -19,7 +19,7 @@ public enum PrismediaLayout {
         public static let loadingPrismMark: CGFloat = 148
         /// The folded paper that opens a page of one kind.
         public static let paperHeaderHeight: CGFloat = 330
-        public static let paperHeaderPivot: CGFloat = 0.62
+        public static let paperHeaderStart: CGFloat = 0.4
     #elseif os(macOS)
         public static let minimumHitTarget: CGFloat = 28
         public static let loadingAnimationHeight: CGFloat = 128

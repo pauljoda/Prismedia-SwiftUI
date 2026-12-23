@@ -16,7 +16,8 @@ struct SearchHubModeCardView: View {
                     RemotePosterImage(
                         path: artwork?.bestCoverPath,
                         fallbackSeed: artwork?.title ?? card.title,
-                        systemImage: card.systemImage
+                        systemImage: card.systemImage,
+                        fallbackSymbolAlignment: .topTrailing
                     )
                     .environment(\.prismediaPaper, PrismediaSidebarPalette.paper(for: card.mode))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -26,7 +27,7 @@ struct SearchHubModeCardView: View {
                     LinearGradient(
                         colors: [
                             .clear,
-                            PrismediaColor.background.opacity(PrismediaOpacity.statusFill),
+                            PrismediaColor.background.opacity(0.5),
                             PrismediaColor.background.opacity(0.88),
                         ],
                         startPoint: .top,
