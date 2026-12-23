@@ -295,7 +295,13 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                                 .padding(.horizontal, horizontalContentPadding)
                         }
 
-                        stateContent
+                        #if os(tvOS)
+                            if snapshot.state == .content {
+                                contentGrid
+                            }
+                        #else
+                            stateContent
+                        #endif
                     }
                     .padding(.top, compactLibrary ? PrismediaSpacing.extraSmall : PrismediaSpacing.extraLarge)
                     .padding(.bottom, PrismediaSpacing.extraLarge)
@@ -305,6 +311,17 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
                     await refresh()
                 }
                 .scrollBounceBehavior(.always, axes: .vertical)
+                #if os(tvOS)
+                    // A message sits in the middle of the room below the paper, not up against it.
+                    .overlay {
+                        if snapshot.state != .content {
+                            stateContent
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .padding(.top, PrismediaLayout.paperHeaderHeight)
+                                .ignoresSafeArea()
+                        }
+                    }
+                #endif
             }
         }
         .environment(\.prismediaPaper, paper)
