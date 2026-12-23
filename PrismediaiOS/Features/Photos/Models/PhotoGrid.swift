@@ -8,6 +8,8 @@ final class PhotoGrid {
     /// Width from which photos get more space around them and months stand side by side.
     nonisolated static let wideWidth: CGFloat = 600
 
+    private static let step: CGFloat = 200
+
     private(set) var arrangement = PhotoArrangement.days
     private(set) var days = PhotoDaysLayout(
         [], options: .init(width: 0, rowHeight: 1, gap: 0, headingHeight: 0, sectionGap: 0))
@@ -18,12 +20,40 @@ final class PhotoGrid {
     private(set) var densities: [Double] = []
     /// Distance of the top edge of the screen from the start of the timeline. Changes with every frame while
     /// scrolling, so only small views may read it.
-    var offset: CGFloat = 0
+    private(set) var offset: CGFloat = 0
     /// Height of the screen.
-    var viewport: CGFloat = 0
+    private(set) var viewport: CGFloat = 0
+    /// Whether the page moves.
+    var isScrolling = false
+    /// The part of the page that is on screen, in steps of ``step``, so that scrolling rarely changes it.
+    private var steps = 0...6
 
     var height: CGFloat { arrangement == .days ? days.height : months.height }
     var track: PhotoTrack { PhotoTrack(marks: marks, height: height, viewport: viewport) }
+
+    /// The part of the page to draw. It has a screen more on each side, so that photos are there before they scroll
+    /// into view.
+    var drawnPart: ClosedRange<CGFloat> { part(margin: max(Self.step * 2, viewport)) }
+
+    /// Positions of the photos to load now.
+    var neededPhotos: Range<Int> {
+        guard arrangement == .days else { return 0..<0 }
+        let part = part(margin: Self.step * 2)
+        return days.photos(from: part.lowerBound, to: part.upperBound)
+    }
+
+    /// Follows the page as it scrolls.
+    func scroll(to offset: CGFloat, viewport: CGFloat) {
+        self.offset = offset
+        if self.viewport != viewport { self.viewport = viewport }
+        let first = Int((offset / Self.step).rounded(.down))
+        let last = Int(((offset + viewport) / Self.step).rounded(.up))
+        if steps != first...max(first, last) { steps = first...max(first, last) }
+    }
+
+    private func part(margin: CGFloat) -> ClosedRange<CGFloat> {
+        CGFloat(steps.lowerBound) * Self.step - margin...CGFloat(steps.upperBound) * Self.step + margin
+    }
 
     /// Lays the timeline out again.
     /// - Parameter isWide: Whether the screen leaves room around the photos.

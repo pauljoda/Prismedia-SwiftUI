@@ -25,9 +25,6 @@
         @State private var scroll = ScrollPosition()
         @State private var width: CGFloat = 0
         @State private var headerHeight: CGFloat = 0
-        @State private var isScrolling = false
-        /// The part of the page that is drawn, in steps of ``step``, so that scrolling rarely changes it.
-        @State private var drawn = 0...6
         /// Where the page was before the screen was folded. It stays there until somebody scrolls.
         @State private var restored: PhotoAnchor?
         /// Distance from the top of the screen of the spot that a pinch keeps in place.
@@ -42,8 +39,6 @@
         /// Takes photos out of the album that is shown, if they can be.
         let remove: (([UUID]) async throws -> Void)?
         let header: Header
-
-        private static var step: CGFloat { 200 }
 
         init(
             photos: PhotosDependencies, scope: PhotoFilters = PhotoFilters(), showsAnniversaries: Bool = false,
@@ -152,7 +147,7 @@
                         if let error = store.photoError {
                             PrismediaRetryView(
                                 title: String(localized: "Some Photos Couldn’t Be Loaded"), message: error
-                            ) { Task { await store.loadPhotos(at: visiblePositions) } }
+                            ) { Task { await store.loadPhotos(at: grid.neededPhotos) } }
                             .padding(PrismediaSpacing.large)
                         }
                     }
@@ -177,14 +172,10 @@
                     x: 0, y: geometry.contentOffset.y + geometry.contentInsets.top, width: 0,
                     height: geometry.containerSize.height)
             } action: { _, visible in
-                grid.offset = visible.minY - headerHeight
-                grid.viewport = visible.height
-                let first = Int((grid.offset / Self.step).rounded(.down))
-                let last = Int(((grid.offset + visible.height) / Self.step).rounded(.up))
-                if drawn != first...max(first, last) { drawn = first...max(first, last) }
+                grid.scroll(to: visible.minY - headerHeight, viewport: visible.height)
             }
             .onScrollPhaseChange { _, phase in
-                isScrolling = phase.isScrolling
+                grid.isScrolling = phase.isScrolling
                 if phase == .interacting { restored = nil }
             }
             .onChange(of: headerHeight) { showRestored() }
@@ -197,28 +188,19 @@
 
         @ViewBuilder
         private var grids: some View {
-            // A screen more on each side is drawn, so that photos are there before they scroll into view.
-            let margin = max(Self.step * 2, grid.viewport)
-            let visible =
-                CGFloat(drawn.lowerBound) * Self.step - margin...CGFloat(drawn.upperBound) * Self.step + margin
             switch grid.arrangement {
             case .days:
                 PhotoDaysGrid(
-                    layout: grid.days, visible: visible, store: store, selection: selection,
-                    headingInset: isWide ? 0 : PrismediaSpacing.large, open: open,
+                    grid: grid, store: store, selection: selection,
+                    headingInset: isWide ? 0 : PrismediaSpacing.large, canRemove: remove != nil, open: open,
                     toggle: toggle, toggleDay: toggle
                 ) { photo, position, day in
                     menu(photo, at: position, in: day)
                 }
                 .gesture(SlideGesture(isEnabled: selection.isActive, onChange: slide))
-                .task(id: store.need(visiblePositions)) {
-                    try? await Task.sleep(for: .milliseconds(60))
-                    guard !Task.isCancelled else { return }
-                    await store.loadPhotos(at: visiblePositions)
-                }
                 .id(PhotoArrangement.days)
             case .months:
-                PhotoMonthsGrid(layout: grid.months, visible: visible, store: store, open: show)
+                PhotoMonthsGrid(grid: grid, store: store, open: show)
                     .id(PhotoArrangement.months)
             }
         }
@@ -240,21 +222,13 @@
             }
         }
 
-        private var visiblePositions: Range<Int> {
-            guard grid.arrangement == .days else { return 0..<0 }
-            let margin = Self.step * 2
-            return grid.days.photos(
-                from: CGFloat(drawn.lowerBound) * Self.step - margin,
-                to: CGFloat(drawn.upperBound) * Self.step + margin)
-        }
-
         private var anniversaries: [LocalDay] {
             showsAnniversaries && visit.filters == PhotoFilters()
                 ? PhotoDateText.anniversaries(in: store.timeline.days) : []
         }
 
         private var scrubber: some View {
-            PhotoScrubber(grid: grid, isScrolling: isScrolling, isWide: isWide, scroll: jump)
+            PhotoScrubber(grid: grid, isWide: isWide, scroll: jump)
                 .frame(width: 200)
                 .padding(.vertical, PrismediaSpacing.small)
         }

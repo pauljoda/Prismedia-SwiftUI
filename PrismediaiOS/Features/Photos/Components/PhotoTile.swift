@@ -19,17 +19,21 @@ struct PhotoTile: View {
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
+    @ViewBuilder
     private var marks: some View {
-        HStack(spacing: PrismediaSpacing.extraSmall) {
-            if photo?.isFavorite == true { Image(systemName: "heart.fill") }
-            if let duration = PhotoDateText.duration(photo?.durationSeconds) {
-                Text(duration).monospacedDigit()
+        let isFavorite = photo?.isFavorite == true
+        let duration = PhotoDateText.duration(photo?.durationSeconds)
+        // Most photos have no marks, and an empty shadow still costs time while scrolling.
+        if isFavorite || duration != nil {
+            HStack(spacing: PrismediaSpacing.extraSmall) {
+                if isFavorite { Image(systemName: "heart.fill") }
+                if let duration { Text(duration).monospacedDigit() }
             }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(PrismediaColor.onMedia)
+            .shadow(color: .black.opacity(0.7), radius: 2)
+            .padding(PrismediaSpacing.small)
         }
-        .font(.caption2.weight(.semibold))
-        .foregroundStyle(PrismediaColor.onMedia)
-        .shadow(color: .black.opacity(0.7), radius: 2)
-        .padding(PrismediaSpacing.small)
     }
 
     private var selection: some View {

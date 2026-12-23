@@ -152,18 +152,22 @@ struct PhotoDaysLayout: Hashable, Sendable {
 
     /// Left edge, from the one of the day, and width of each photo in a row, in whole points.
     func frames(of row: PhotoRow, in section: PhotoSection) -> [PhotoTileFrame] {
+        Self.frames(of: row, in: section, gap: options.gap)
+    }
+
+    static func frames(of row: PhotoRow, in section: PhotoSection, gap: CGFloat) -> [PhotoTileFrame] {
         let day = section.day
         let shapes = day.shapes[row.positions.lowerBound - day.start..<row.positions.upperBound - day.start]
             .map { CGFloat($0) }
         let total = shapes.reduce(0, +)
         let available =
-            row.isFull ? section.width - options.gap * CGFloat(shapes.count - 1) : total / 100 * row.height
+            row.isFull ? section.width - gap * CGFloat(shapes.count - 1) : total / 100 * row.height
         var passed: CGFloat = 0
         return shapes.enumerated().map { index, shape in
             let left = passed / total * available
             passed += shape
             return PhotoTileFrame(
-                left: left.rounded() + options.gap * CGFloat(index),
+                left: left.rounded() + gap * CGFloat(index),
                 width: (passed / total * available).rounded() - left.rounded())
         }
     }

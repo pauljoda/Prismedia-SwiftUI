@@ -2,13 +2,24 @@ import CoreGraphics
 import Foundation
 
 final class RemoteArtworkCache: @unchecked Sendable {
+    private struct DecodedKey: Hashable {
+        let url: URL
+        let maxPixelSize: Int
+    }
+
+    private struct DecodedImage {
+        let image: CGImage
+        let byteCost: Int
+        var lastUse: Int
+    }
+
     private let dataStorage = NSCache<NSURL, NSData>()
     private let decodedLock = NSLock()
     private let compressedByteCostLimit: Int
     private let decodedByteCostLimit: Int
-    private var decodedImages: [String: CGImage] = [:]
-    private var decodedCosts: [String: Int] = [:]
-    private var decodedRecency: [String] = []
+    private var decodedImages: [DecodedKey: DecodedImage] = [:]
+    /// Counts uses, so that the image used longest ago has the lowest number.
+    private var decodedUses = 0
     private var decodedByteCost = 0
 
     init(countLimit: Int, compressedByteCostLimit: Int, decodedByteCostLimit: Int) {
@@ -28,24 +39,24 @@ final class RemoteArtworkCache: @unchecked Sendable {
     }
 
     func image(for url: URL, maxPixelSize: Int) -> CGImage? {
-        let key = decodedKey(for: url, maxPixelSize: maxPixelSize)
+        let key = DecodedKey(url: url, maxPixelSize: maxPixelSize)
         return decodedLock.withLock {
-            guard let image = decodedImages[key] else { return nil }
-            recordAccess(to: key)
-            return image
+            guard let index = decodedImages.index(forKey: key) else { return nil }
+            decodedUses += 1
+            decodedImages.values[index].lastUse = decodedUses
+            return decodedImages.values[index].image
         }
     }
 
     func store(_ image: CGImage, for url: URL, maxPixelSize: Int) {
-        let key = decodedKey(for: url, maxPixelSize: maxPixelSize)
+        let key = DecodedKey(url: url, maxPixelSize: maxPixelSize)
         let byteCost = image.bytesPerRow.multipliedReportingOverflow(by: image.height)
         guard !byteCost.overflow else { return }
         decodedLock.withLock {
             removeDecodedImage(for: key)
             guard byteCost.partialValue <= decodedByteCostLimit else { return }
-            decodedImages[key] = image
-            decodedCosts[key] = byteCost.partialValue
-            decodedRecency.append(key)
+            decodedUses += 1
+            decodedImages[key] = DecodedImage(image: image, byteCost: byteCost.partialValue, lastUse: decodedUses)
             decodedByteCost += byteCost.partialValue
             evictDecodedImagesToBudget()
         }
@@ -55,32 +66,19 @@ final class RemoteArtworkCache: @unchecked Sendable {
         dataStorage.removeAllObjects()
         decodedLock.withLock {
             decodedImages.removeAll()
-            decodedCosts.removeAll()
-            decodedRecency.removeAll()
             decodedByteCost = 0
         }
     }
 
-    private func decodedKey(for url: URL, maxPixelSize: Int) -> String {
-        "\(maxPixelSize)|\(url.absoluteString)"
-    }
-
-    private func recordAccess(to key: String) {
-        decodedRecency.removeAll { $0 == key }
-        decodedRecency.append(key)
-    }
-
     private func evictDecodedImagesToBudget() {
-        while decodedByteCost > decodedByteCostLimit,
-            let leastRecentKey = decodedRecency.first
-        {
-            removeDecodedImage(for: leastRecentKey)
+        guard decodedByteCost > decodedByteCostLimit else { return }
+        for (key, _) in decodedImages.sorted(by: { $0.value.lastUse < $1.value.lastUse }) {
+            removeDecodedImage(for: key)
+            if decodedByteCost <= decodedByteCostLimit { return }
         }
     }
 
-    private func removeDecodedImage(for key: String) {
-        decodedImages[key] = nil
-        decodedByteCost -= decodedCosts.removeValue(forKey: key) ?? 0
-        decodedRecency.removeAll { $0 == key }
+    private func removeDecodedImage(for key: DecodedKey) {
+        decodedByteCost -= decodedImages.removeValue(forKey: key)?.byteCost ?? 0
     }
 }

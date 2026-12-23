@@ -21,7 +21,6 @@ struct PhotoScrubber: View {
     /// Height of the track while it is dragged, whatever the bars around it do meanwhile.
     @State private var heldHeight: CGFloat?
     let grid: PhotoGrid
-    let isScrolling: Bool
     /// Whether there is room beside the photos, where the track is always shown.
     let isWide: Bool
     let scroll: (CGFloat) -> Void
@@ -43,8 +42,8 @@ struct PhotoScrubber: View {
         .coordinateSpace(.named(Self.space))
         .onChange(of: isDragging) { if !isDragging { heldHeight = nil } }
         .sensoryFeedback(.selection, trigger: isDragging ? month : nil)
-        .task(id: isScrolling || isDragging) {
-            if isScrolling || isDragging {
+        .task(id: grid.isScrolling || isDragging) {
+            if grid.isScrolling || isDragging {
                 withAnimation(.easeOut(duration: 0.15)) { isShown = true }
             } else {
                 try? await Task.sleep(for: .seconds(2))

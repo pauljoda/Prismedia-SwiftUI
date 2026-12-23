@@ -2,16 +2,14 @@ import SwiftUI
 
 /// Months as calendars, each day with photos shown by one of them.
 struct PhotoMonthsGrid: View {
-    let layout: PhotoMonthsLayout
-    let visible: ClosedRange<CGFloat>
+    let grid: PhotoGrid
     let store: PhotoTimelineStore
     let open: (LocalDay) -> Void
 
-    private var blocks: ArraySlice<PhotoMonthBlock> {
-        layout.blocks.overlapping(from: visible.lowerBound, to: visible.upperBound)
-    }
-
     var body: some View {
+        let layout = grid.months
+        let visible = grid.drawnPart
+        let blocks = layout.blocks.overlapping(from: visible.lowerBound, to: visible.upperBound)
         ZStack(alignment: .topLeading) {
             ForEach(blocks, id: \.month.month) { block in
                 PhotoMonthCalendar(block: block, options: layout.options, store: store, open: open)
