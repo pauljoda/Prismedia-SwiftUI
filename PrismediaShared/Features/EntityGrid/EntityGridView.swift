@@ -258,7 +258,7 @@ public struct EntityGridView<TopContent: View, ItemContent: View>: View {
         }
     }
 
-    /// A library of one kind opens on that kind's paper. Mixed lists stay neutral.
+    /// A library of one kind wears that kind's paper. Mixed lists stay neutral.
     private var paper: PrismediaPaper {
         configuration.query.kind.map(PrismediaPaper.paper(for:)) ?? .neutral
     }

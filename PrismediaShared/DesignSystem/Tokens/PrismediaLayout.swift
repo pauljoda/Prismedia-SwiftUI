@@ -24,14 +24,10 @@ public enum PrismediaLayout {
         public static let minimumHitTarget: CGFloat = 28
         public static let loadingAnimationHeight: CGFloat = 128
         public static let loadingPrismMark: CGFloat = 72
-        public static let paperHeaderHeight: CGFloat = 150
-        public static let paperHeaderPivot: CGFloat = 0.62
     #else
         public static let minimumHitTarget: CGFloat = 44
         public static let loadingAnimationHeight: CGFloat = 168
         public static let loadingPrismMark: CGFloat = 104
-        public static let paperHeaderHeight: CGFloat = 168
-        public static let paperHeaderPivot: CGFloat = 0.52
     #endif
     /// Minimum width for each column in a library list.
     public static let listColumnMinimumWidth: CGFloat = 280
