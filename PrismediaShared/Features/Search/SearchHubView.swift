@@ -183,6 +183,7 @@ struct SearchHubView: View {
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: usesCompactBrowse ? "Search your library" : "Search"
                 )
+                .laysOutTopSearchField()
             #elseif os(tvOS)
                 .searchable(
                     text: $searchText,

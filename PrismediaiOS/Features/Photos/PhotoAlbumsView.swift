@@ -38,6 +38,7 @@
                     text: $search.query, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Find albums, trips or phones"
                 )
+                .laysOutTopSearchField()
                 .navigationTitle("Albums")
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {

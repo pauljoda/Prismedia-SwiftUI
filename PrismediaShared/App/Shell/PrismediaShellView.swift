@@ -10,6 +10,9 @@ public struct PrismediaShellView: View {
     @State private var sidebarVisibility = PrismediaShellView.initialSidebarVisibility
     /// The fold while iPhone Duo is folded like a book; the sidebar keeps to its side.
     @State private var bookFold: CGRect?
+    /// False for the first moment of the split view. The system restores the sidebar's width from the
+    /// last launch into that one and gets it wrong, which leaves the sidebar floating over a dimmed page.
+    @State private var hasSettledColumns = false
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -207,12 +210,18 @@ public struct PrismediaShellView: View {
                 onOpenAssistant: sidebarAssistantAction(videoPlaybackSession: videoPlaybackSession)
             )
         } detail: {
-            wideDetail(
-                user: user,
-                client: client,
-                detailDependencies: detailDependencies,
-                videoPlaybackSession: videoPlaybackSession
-            )
+            Group {
+                if hasSettledColumns {
+                    wideDetail(
+                        user: user,
+                        client: client,
+                        detailDependencies: detailDependencies,
+                        videoPlaybackSession: videoPlaybackSession
+                    )
+                } else {
+                    Color.clear.prismediaScreenBackground()
+                }
+            }
             .id(router.selectedTab)
             .id(router.rootNavigationRevision)
             #if os(iOS)
@@ -251,6 +260,11 @@ public struct PrismediaShellView: View {
             #endif
         }
         .navigationSplitViewStyle(.balanced)
+        .id(hasSettledColumns)
+        .task {
+            try? await Task.sleep(for: .milliseconds(10))
+            hasSettledColumns = true
+        }
         .onBookFoldChange { fold in
             withAnimation { bookFold = fold }
         }

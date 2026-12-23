@@ -24,6 +24,7 @@
                 .searchable(
                     text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find a Tag"
                 )
+                .laysOutTopSearchField()
                 .task(
                     id: Request(
                         contentRevision: environment.contentRevision, allowsNsfwContent: environment.allowsNsfwContent)

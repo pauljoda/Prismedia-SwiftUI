@@ -25,6 +25,7 @@ struct EntityGridSearchModifier: ViewModifier {
                 content
                     .suppressesMusicMiniPlayerWhileSearching()
                     .searchable(text: $text, placement: placement, prompt: Text(prompt))
+                    .laysOutTopSearchField()
                     .onSubmit(of: .search, onSubmit)
             #endif
         } else {
