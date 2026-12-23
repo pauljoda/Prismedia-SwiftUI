@@ -1,4 +1,5 @@
 import AVFoundation
+import QuartzCore
 
 #if canImport(UIKit)
     import UIKit
@@ -7,6 +8,10 @@ import AVFoundation
     final class AdjustedVideoLayerView: UIView {
         override static var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
         var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
+
+        func makeRefreshLink(target: Any, selector: Selector) -> CADisplayLink {
+            CADisplayLink(target: target, selector: selector)
+        }
     }
 #elseif canImport(AppKit)
     import AppKit
@@ -19,6 +24,10 @@ import AVFoundation
             super.init(frame: frame)
             layer = displayLayer
             wantsLayer = true
+        }
+
+        func makeRefreshLink(target: Any, selector: Selector) -> CADisplayLink {
+            displayLink(target: target, selector: selector)
         }
 
         @available(*, unavailable)

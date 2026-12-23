@@ -6,6 +6,7 @@ import CoreImage
 ///
 /// Converting every pixel of a 4K HDR frame into a working space and back is too slow for an
 /// Apple TV, so the whole correction is baked into a colour lookup table when it changes.
+/// `ColorTableRenderer` applies it. Core Image covers rotated, stretched and unusual sources.
 /// Confined to the frame pump's queue.
 final class AdjustedVideoFrameRenderer {
     private let colorKeys = [
@@ -19,6 +20,7 @@ final class AdjustedVideoFrameRenderer {
     ]
 
     private static let tableSize = 64
+    private let direct = ColorTableRenderer()
 
     /// No colour management: frames are looked up and written back in their own encoding.
     private let context = CIContext(options: [
@@ -33,17 +35,19 @@ final class AdjustedVideoFrameRenderer {
     private var pool: CVPixelBufferPool?
     private var poolSize = CGSize.zero
 
-    func sampleBuffer(
-        from source: CVPixelBuffer,
+    /// Hands back the finished frame once the GPU has drawn it.
+    func draw(
+        _ source: CVPixelBuffer,
         at time: CMTime,
         values: VisualAdjustments,
         orientation: CGAffineTransform,
-        presentationSize: CGSize
-    ) -> CMSampleBuffer? {
+        presentationSize: CGSize,
+        completed: @escaping @Sendable (CMSampleBuffer?) -> Void
+    ) {
         let upright = CIImage(cvPixelBuffer: source, options: [.colorSpace: NSNull()])
             .transformed(by: orientation)
         let size = Self.outputSize(for: upright.extent.size, presentationSize: presentationSize)
-        guard let target = makeBuffer(size: size) else { return nil }
+        guard let target = makeBuffer(size: size) else { return completed(nil) }
 
         let colors = colorAttachments(of: source)
         for key in colorKeys {
@@ -55,7 +59,14 @@ final class AdjustedVideoFrameRenderer {
         }
         guard let colorSpace = CVImageBufferCreateColorSpaceFromAttachments(colors as CFDictionary)?
             .takeRetainedValue()
-        else { return nil }
+        else { return completed(nil) }
+        updateTable(values: values, colorSpace: colorSpace, transfer: colors[kCVImageBufferTransferFunctionKey])
+        guard let wrapped = Self.wrap(target, at: time) else { return completed(nil) }
+        nonisolated(unsafe) let sample = wrapped
+
+        let isPlain = orientation == .identity && size.width == upright.extent.width
+            && size.height == upright.extent.height
+        if isPlain, direct?.draw(source, into: target, completed: { completed(sample) }) == true { return }
 
         let placed = upright
             .transformed(by: CGAffineTransform(
@@ -64,14 +75,13 @@ final class AdjustedVideoFrameRenderer {
             .transformed(by: CGAffineTransform(
                 scaleX: size.width / upright.extent.width, y: size.height / upright.extent.height
             ))
-        updateTable(values: values, colorSpace: colorSpace, transfer: colors[kCVImageBufferTransferFunctionKey])
         let picture = placed.applyingFilter("CIColorCube", parameters: [
             "inputCubeDimension": Self.tableSize, "inputCubeData": table
         ])
         context.render(
             picture, to: target, bounds: CGRect(origin: .zero, size: size), colorSpace: nil
         )
-        return Self.wrap(target, at: time)
+        completed(sample)
     }
 
     /// Keep the decoded resolution, but resolve non-square pixels to the shape AVPlayer presents.
@@ -117,6 +127,9 @@ final class AdjustedVideoFrameRenderer {
                 format: .RGBAf,
                 colorSpace: colorSpace
             )
+        }
+        table.withUnsafeBytes { bytes in
+            direct?.setTable(bytes.bindMemory(to: Float.self).map(Float16.init), size: count)
         }
         tableValues = values
         tableColorSpace = colorSpace

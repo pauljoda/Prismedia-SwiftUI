@@ -24,7 +24,7 @@ enum VideoSubtitleLanguageMatcher {
     ) -> String? {
         let preferences = terms.compactMap { preference -> SubtitlePreferenceTerm? in
             let term = normalize(preference.term)
-            guard !term.isEmpty, preference.weight > 0 else { return nil }
+            guard !term.isEmpty, preference.weight != 0 else { return nil }
             return SubtitlePreferenceTerm(term: term, weight: preference.weight)
         }
         guard !preferences.isEmpty else { return candidates.first?.id }
@@ -58,9 +58,8 @@ enum VideoSubtitleLanguageMatcher {
     private static func tokens(for value: String) -> [String] {
         let normalized = normalize(value)
         guard !normalized.isEmpty else { return [] }
-        let words = normalized.split { character in
-            character.isWhitespace || "-_/,".contains(character)
-        }
+        // Bracketed words count too, since releases mark tracks "English (Forced)" or "English [Full]".
+        let words = value.lowercased().split { !$0.isLetter && !$0.isNumber }
         let values = [normalized] + words.map(String.init)
         return values.flatMap { token in
             if let languageCode = languageNames[token] {

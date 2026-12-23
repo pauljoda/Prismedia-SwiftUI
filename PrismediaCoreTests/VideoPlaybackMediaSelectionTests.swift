@@ -216,6 +216,26 @@ final class VideoPlaybackMediaSelectionTests: XCTestCase {
         )
     }
 
+    func testNegativeWeightsDemoteForcedAndSignsTracks() {
+        let terms = [
+            SubtitlePreferenceTerm(term: "English", weight: 100),
+            SubtitlePreferenceTerm(term: "Forced", weight: -100),
+            SubtitlePreferenceTerm(term: "Signs & Songs", weight: -100),
+            SubtitlePreferenceTerm(term: "Full", weight: 35),
+        ]
+        func pick(_ labels: String...) -> String? {
+            VideoSubtitleLanguageMatcher.preferredIdentifier(
+                in: labels.map { VideoSubtitleSelectionCandidate(id: $0, language: "eng", label: $0) },
+                terms: terms
+            )
+        }
+
+        XCTAssertEqual(pick("English forced SRT", "English SRT", "English SDH SRT"), "English SRT")
+        XCTAssertEqual(pick("English (Forced)", "English"), "English")
+        XCTAssertEqual(pick("English (Signs & Songs)", "English [Full]"), "English [Full]")
+        XCTAssertNil(pick("Forced"))
+    }
+
     private func subtitleTrack(
         id: String,
         language: String,

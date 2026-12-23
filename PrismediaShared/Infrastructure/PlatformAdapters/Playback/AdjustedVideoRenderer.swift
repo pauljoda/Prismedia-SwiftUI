@@ -26,6 +26,8 @@ final class AdjustedVideoRenderer {
     private var metricsTask: Task<Void, Never>?
     private var presentationSizeObservation: AnyCancellable?
     private var observations: Set<AnyCancellable> = []
+    private var refreshLink: CADisplayLink?
+    private var reportedRefresh = (time: 0.0, interval: 0.0)
 
     init(player: AVPlayer) {
         self.player = player
@@ -53,6 +55,9 @@ final class AdjustedVideoRenderer {
             observe(UIApplication.willEnterForegroundNotification, suspends: false)
         #endif
         metricsTask = Task { [weak self] in await self?.logDroppedFrames() }
+        let target = VideoRefreshTarget { [weak self] link in self?.report(link) }
+        refreshLink = view.makeRefreshLink(target: target, selector: #selector(VideoRefreshTarget.refreshed))
+        refreshLink?.add(to: .main, forMode: .common)
     }
 
     func update(values: VisualAdjustments, scaling: VideoScalingMode) {
@@ -67,7 +72,17 @@ final class AdjustedVideoRenderer {
     func disconnect() {
         observations.removeAll()
         metricsTask?.cancel()
+        refreshLink?.invalidate()
         attach(nil)
+    }
+
+    /// The refresh rate changes when the TV switches to match the video, and its phase drifts slowly.
+    private func report(_ link: CADisplayLink) {
+        guard values != .neutral,
+            abs(link.duration - reportedRefresh.interval) > 0.00001 || link.timestamp - reportedRefresh.time > 0.5
+        else { return }
+        reportedRefresh = (link.timestamp, link.duration)
+        pump.setRefresh(time: link.timestamp, interval: link.duration)
     }
 
     private func attach(_ current: AVPlayerItem?) {

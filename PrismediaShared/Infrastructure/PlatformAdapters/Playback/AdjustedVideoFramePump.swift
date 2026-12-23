@@ -1,7 +1,7 @@
 import AVFoundation
 
 /// Pulls decoded frames from AVPlayer slightly before they are due, corrects them, and queues
-/// them with their own timestamps. The system then presents each frame on the player's clock,
+/// them for a specific screen refresh. The system then presents each frame on the player's clock,
 /// so neither a busy main thread nor display-refresh jitter can repeat or skip one.
 ///
 /// All mutable state is confined to `queue`.
@@ -31,6 +31,9 @@ final class AdjustedVideoFramePump: @unchecked Sendable {
     private var frames: [(source: CVPixelBuffer, time: CMTime)] = []
     private var previousTime = 0.0
     private var needsRedraw = false
+    /// Changes whenever queued frames are discarded, so a frame still being drawn is dropped too.
+    private var generation = 0
+    private var schedule = VideoRefreshSchedule()
     private var isSuspended = false
 
     init(
@@ -61,6 +64,7 @@ final class AdjustedVideoFramePump: @unchecked Sendable {
             self.values = values
             needsRedraw = true
             if values == nil {
+                generation += 1
                 // Keep the source frames so a paused comparison with the original can switch back.
                 destination.flush(removingDisplayedImage: true, completionHandler: nil)
             } else if !wasActive, let clock, clock.rate != 0 {
@@ -76,6 +80,11 @@ final class AdjustedVideoFramePump: @unchecked Sendable {
             if let presentationSize { self.presentationSize = presentationSize }
             needsRedraw = true
         }
+    }
+
+    /// `time` is any past refresh of the screen showing the picture, in host seconds.
+    func setRefresh(time: Double, interval: Double) {
+        queue.async { [self] in schedule.setRefresh(time: time, interval: interval) }
     }
 
     /// GPU work is not permitted while the app is in the background.
@@ -102,6 +111,8 @@ final class AdjustedVideoFramePump: @unchecked Sendable {
     }
 
     private func restart(removingImage: Bool) {
+        generation += 1
+        schedule.restart()
         frames.removeAll()
         needsRedraw = true
         if removingImage {
@@ -130,6 +141,7 @@ final class AdjustedVideoFramePump: @unchecked Sendable {
 
         // Paused, so no new frame will pick up a slider change.
         if needsRedraw, clock.rate == 0, !frames.isEmpty {
+            generation += 1
             destination.flush()
             for frame in frames { enqueue(frame.source, at: frame.time, values: values) }
             needsRedraw = false
@@ -152,21 +164,38 @@ final class AdjustedVideoFramePump: @unchecked Sendable {
             }
             if !shown.isNumeric { shown = time }
             frames.append((source, shown))
-            enqueue(source, at: shown, values: values)
+            enqueue(source, at: alignedTime(for: shown), values: values)
             probe = max(probe, shown.seconds) + Self.scanStep / 2
         }
     }
 
+    /// Moves a frame's timestamp, by less than one refresh, to where it cannot miss its refresh.
+    private func alignedTime(for time: CMTime) -> CMTime {
+        guard let clock, clock.rate != 0 else { return time }
+        let host = CMClockGetHostTimeClock()
+        let due = CMSyncConvertTime(time, from: clock, to: host)
+        guard due.isNumeric else { return time }
+        let aligned = CMTime(seconds: schedule.time(for: due.seconds), preferredTimescale: 1_000_000)
+        let result = CMSyncConvertTime(aligned, from: host, to: clock)
+        return result.isNumeric ? result : time
+    }
+
     private func enqueue(_ source: CVPixelBuffer, at time: CMTime, values: VisualAdjustments) {
+        let drawn = generation
         autoreleasepool {
-            guard let sample = renderer.sampleBuffer(
-                from: source,
+            renderer.draw(
+                source,
                 at: time,
                 values: values,
                 orientation: orientation,
                 presentationSize: presentationSize
-            ) else { return }
-            destination.enqueue(sample)
+            ) { [weak self] sample in
+                guard let self, let sample else { return }
+                nonisolated(unsafe) let finished = sample
+                self.queue.async {
+                    if drawn == self.generation { self.destination.enqueue(finished) }
+                }
+            }
         }
     }
 
