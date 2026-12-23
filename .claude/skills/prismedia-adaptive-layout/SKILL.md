@@ -54,6 +54,10 @@ work in Crest and Kairos. `AGENTS.md` › iPhone Duo has the short version.
   right-edge bar, not beside the brand.
 - **Floating chrome never covers active input.** The mini player hides while
   a search field shares its spot.
+- **Only what reaches the camera clears it.** On the closed Duo the camera,
+  clock and status take the top of the trailing edge. In Now Playing the
+  artwork and queue keep clear of them; the title row and controls sit lower
+  and run the full width (`.ignoresSafeArea(.container, edges: .horizontal)`).
 - **Tabletop playback like Netflix.** Half closed on a table, the video takes
   the raised half and the overlay chrome becomes a persistent panel of large
   tiles on the flat half.

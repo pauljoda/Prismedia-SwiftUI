@@ -174,7 +174,10 @@
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .layoutPriority(1)
 
+                // Only the artwork and queue have to clear a side bar, such as the camera
+                // and status on a closed iPhone Duo. The controls sit below it.
                 playbackControls(track, showsQueueButton: true)
+                    .ignoresSafeArea(.container, edges: .horizontal)
             }
         }
 

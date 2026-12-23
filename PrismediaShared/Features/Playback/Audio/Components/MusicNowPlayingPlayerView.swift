@@ -5,6 +5,7 @@
         #if os(iOS)
             @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         #endif
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         let track: MusicTrack
         /// Title of the entry playing: its chapter, else the file.
         let title: String
@@ -71,6 +72,7 @@
                     .accessibilityHidden(true)
 
                 metadata
+                    .ignoresSafeArea(.container, edges: metadataBleed)
                     .layoutPriority(1)
                     .opacity(isActive ? 1 : 0)
                     .padding(.bottom, PrismediaSpacing.small)
@@ -99,6 +101,16 @@
             }
             .font(.body.weight(.semibold))
             .padding(.horizontal, PrismediaSpacing.section)
+        }
+
+        /// Lines the title up with the controls below, past a side bar that only the artwork has to clear.
+        /// A title in the largest text sizes, or in a pane of its own, reaches up beside that bar.
+        private var metadataBleed: Edge.Set {
+            #if os(iOS)
+                horizontalSizeClass == .regular || dynamicTypeSize.isAccessibilitySize ? [] : .horizontal
+            #else
+                []
+            #endif
         }
 
         // With a dedicated pane, center the cover and its title as one group.
