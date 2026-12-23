@@ -36,10 +36,23 @@ struct VisualFrameTransform {
         ]
     }
 
+    /// Correct a frame in the context's gamma-encoded working space. Corrections stop at
+    /// reference white, as they do on the web. HDR highlights already above it keep their
+    /// mastered level instead of being clipped or pushed brighter.
     func apply(to frame: CIImage) -> CIImage {
         let picture = power == 1
             ? frame
             : frame.applyingFilter("CIGammaAdjust", parameters: ["inputPower": power])
-        return picture.applyingFilter("CIColorMatrix", parameters: matrix)
+        let adjusted = picture.applyingFilter("CIColorMatrix", parameters: matrix)
+        let ceiling = frame.applyingFilter(
+            "CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: CIImage(color: .white)]
+        )
+        let floor = frame.applyingFilter(
+            "CIMinimumCompositing", parameters: [kCIInputBackgroundImageKey: CIImage(color: .black)]
+        )
+        return adjusted
+            .applyingFilter("CIMinimumCompositing", parameters: [kCIInputBackgroundImageKey: ceiling])
+            .applyingFilter("CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: floor])
+            .cropped(to: frame.extent)
     }
 }

@@ -78,6 +78,7 @@ public final class VideoPlaybackController {
     private let displayCriteria: VideoDisplayCriteriaIntegration
     private let sidecarSubtitles: [EntitySubtitle]
     private let playbackReporter: VideoPlaybackReporter
+    private let healthLog = VideoPlaybackHealthLog()
     private var displayMetadata: VideoPlaybackDisplayMetadata?
     private var pictureSize: CGSize = .zero
     @ObservationIgnored private var pictureSizeObservation: AnyCancellable?
@@ -1110,6 +1111,7 @@ public final class VideoPlaybackController {
         guard seconds.isFinite else { return }
         currentTime = max(0, seconds)
         playbackReporter.observePlayback(positionSeconds: currentTime, isPlaying: isPlaying)
+        healthLog.observe(player.currentItem)
         activeSubtitleContent = WebVTTSubtitleParser.activeContent(
             at: currentTime,
             cues: activeSubtitleCues

@@ -4,7 +4,16 @@
     "" : {
 
     },
-    "@%@" : {
+    " [unverified]" : {
+
+    },
+    "·" : {
+
+    },
+    "“%@”" : {
+
+    },
+    "“%@” will stay in your library." : {
 
     },
     "@%@ · %@" : {
@@ -17,8 +26,38 @@
         }
       }
     },
+    "@%@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "@%1$@%2$@"
+          }
+        }
+      }
+    },
     "%.0f%%" : {
 
+    },
+    "%@\n%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@\n%2$@"
+          }
+        }
+      }
+    },
+    "%@  %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@  %2$@"
+          }
+        }
+      }
     },
     "%@ · %@" : {
       "localizations" : {
@@ -26,6 +65,79 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %@ match" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ match"
+          }
+        }
+      }
+    },
+    "%@ · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld"
+          }
+        }
+      }
+    },
+    "%@ · %lld of %lld steps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld of %3$lld steps"
+          }
+        }
+      }
+    },
+    "%@ · %lld unassigned" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld unassigned"
+          }
+        }
+      }
+    },
+    "%@ · %lld/%lld calls · %lld/%lld steps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld/%3$lld calls · %4$lld/%5$lld steps"
+          }
+        }
+      }
+    },
+    "%@ · Protected" : {
+
+    },
+    "%@ · S%@E%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · S%2$@E%3$@"
+          }
+        }
+      }
+    },
+    "%@ (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$lld)"
           }
         }
       }
@@ -50,11 +162,27 @@
         }
       }
     },
+    "%@ files indexed" : {
+
+    },
     "%@ has no matching audiobook chapter." : {
 
     },
     "%@ has no matching ebook chapter." : {
 
+    },
+    "%@ If the worker is offline, queued jobs will wait until it reconnects." : {
+
+    },
+    "%@ in · %@ out per 1M tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ in · %2$@ out per 1M tokens"
+          }
+        }
+      }
     },
     "%@ mm (%@ mm equivalent)" : {
       "localizations" : {
@@ -79,10 +207,19 @@
         }
       }
     },
+    "%@ Only mapped files will be imported. Continue only after verifying the selected media." : {
+
+    },
+    "%@ photos" : {
+
+    },
     "%@ spent with this book" : {
 
     },
     "%@ times" : {
+
+    },
+    "%@ will need the account password to sign in again." : {
 
     },
     "%@ will not be downloaded now or offered by future searches. You can allow it again from Blocklist settings." : {
@@ -187,13 +324,16 @@
     "%lld active" : {
 
     },
-    "%lld barren" : {
+    "%lld awaiting approval" : {
 
     },
     "%lld Copies" : {
 
     },
     "%lld couldn't be backed up" : {
+
+    },
+    "%lld days" : {
 
     },
     "%lld eligible · %lld total" : {
@@ -253,7 +393,7 @@
     "%lld loaded results" : {
 
     },
-    "%lld min apart" : {
+    "%lld missing" : {
 
     },
     "%lld more files selected" : {
@@ -292,12 +432,42 @@
         }
       }
     },
+    "%lld of %lld mapped" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld mapped"
+          }
+        }
+      }
+    },
     "%lld of %lld selected" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld of %2$lld selected"
+          }
+        }
+      }
+    },
+    "%lld of %lld steps finished" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld steps finished"
+          }
+        }
+      }
+    },
+    "%lld of %lld users" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld users"
           }
         }
       }
@@ -312,12 +482,12 @@
         }
       }
     },
-    "%lld opened · %lld completed · %lld skips · %@ spent" : {
+    "%lld opened · %lld completed · %lld skips" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$lld opened · %2$lld completed · %3$lld skips · %4$@ spent"
+            "value" : "%1$lld opened · %2$lld completed · %3$lld skips"
           }
         }
       }
@@ -332,6 +502,9 @@
 
     },
     "%lld queued" : {
+
+    },
+    "%lld remaining" : {
 
     },
     "%lld seeders" : {
@@ -372,6 +545,9 @@
     "%lld Skipped" : {
 
     },
+    "%lld songs" : {
+
+    },
     "%lld star%@" : {
       "localizations" : {
         "en" : {
@@ -385,13 +561,28 @@
     "%lld stars" : {
 
     },
+    "%lld stars and up" : {
+
+    },
     "%lld stars or less" : {
 
     },
     "%lld stars or more" : {
 
     },
+    "%lld unpriced calls excluded" : {
+
+    },
+    "%lld upcoming" : {
+
+    },
+    "%lld warnings" : {
+
+    },
     "%lld without" : {
+
+    },
+    "%lld without a match" : {
 
     },
     "%lld Without Place" : {
@@ -400,16 +591,43 @@
     "%lld%%" : {
 
     },
+    "%lld°" : {
+
+    },
+    "^[%lld editable item](inflect: true) loaded" : {
+
+    },
     "−%@" : {
 
     },
     "0" : {
 
     },
+    "1 day" : {
+
+    },
+    "1 file indexed" : {
+
+    },
+    "1 item" : {
+
+    },
+    "1 photo" : {
+
+    },
+    "1 song" : {
+
+    },
     "2×" : {
 
     },
+    "5 stars" : {
+
+    },
     "100%" : {
+
+    },
+    "A full rescan removes missing items from %@. If the folder appears empty, the entire library could disappear from the catalog. Check the drive or network share first." : {
 
     },
     "Accept" : {
@@ -418,7 +636,13 @@
     "Accept & Next" : {
 
     },
+    "Accept and Import" : {
+
+    },
     "Accept Selected" : {
+
+    },
+    "Access" : {
 
     },
     "Account" : {
@@ -439,10 +663,13 @@
     "Account, %@" : {
 
     },
+    "Acquire" : {
+
+    },
     "Acquisition" : {
 
     },
-    "Acquisition Actions" : {
+    "Acquisition progress" : {
 
     },
     "Acquisition Settings" : {
@@ -451,10 +678,10 @@
     "Acquisition Settings Unavailable" : {
 
     },
-    "Action" : {
+    "Actions" : {
 
     },
-    "Actions" : {
+    "Actions for %@" : {
 
     },
     "Active" : {
@@ -499,6 +726,9 @@
     "Add Code" : {
 
     },
+    "Add context" : {
+
+    },
     "Add Current Location" : {
 
     },
@@ -526,6 +756,9 @@
     "Add Tag" : {
 
     },
+    "Add Tags" : {
+
+    },
     "Add Term" : {
 
     },
@@ -538,13 +771,13 @@
     "Add to Favorites" : {
 
     },
+    "Add to Queue" : {
+
+    },
     "Add User" : {
 
     },
     "Add Value" : {
-
-    },
-    "Admin" : {
 
     },
     "Administrator" : {
@@ -553,10 +786,16 @@
     "Administrator Access Required" : {
 
     },
-    "Administrators have access to every library." : {
+    "Administrators can manage every library. The NSFW permission still applies." : {
 
     },
     "After" : {
+
+    },
+    "AI Upgrade" : {
+
+    },
+    "AI Upgrade and usage" : {
 
     },
     "Album" : {
@@ -574,10 +813,22 @@
     "All" : {
 
     },
+    "All (%lld)" : {
+
+    },
+    "All Availability" : {
+
+    },
+    "All caught up" : {
+
+    },
     "All Content Types" : {
 
     },
     "All Details" : {
+
+    },
+    "All items have a file. Turn off the filter to review them." : {
 
     },
     "All Kinds" : {
@@ -586,16 +837,22 @@
     "All libraries" : {
 
     },
-    "All media" : {
+    "All Libraries" : {
 
     },
     "All Media" : {
 
     },
-    "All milestones" : {
+    "All Milestones" : {
+
+    },
+    "All other devices will be signed out." : {
 
     },
     "All Time" : {
+
+    },
+    "All Types" : {
 
     },
     "Allow all blocked releases for this item again?" : {
@@ -610,19 +867,31 @@
     "Already added" : {
 
     },
+    "Already saved changes will stay in your library. You will lose retry and undo for this batch." : {
+
+    },
+    "Also enables Photo Backup on iPhone and iPad." : {
+
+    },
     "Any" : {
 
     },
     "Any Of" : {
 
     },
-    "Any rating" : {
+    "Any Rating" : {
 
     },
     "API" : {
 
     },
+    "API or local · Price unavailable" : {
+
+    },
     "App Settings" : {
+
+    },
+    "Appears empty" : {
 
     },
     "Apply" : {
@@ -634,7 +903,25 @@
     "Apply Filters" : {
 
     },
+    "Apply Limit" : {
+
+    },
+    "Apply Picture Settings" : {
+
+    },
     "Apply release dates" : {
+
+    },
+    "Apply the inactivity limit?" : {
+
+    },
+    "Applying changes…" : {
+
+    },
+    "Applying these changes replaces Undo for your previous edit." : {
+
+    },
+    "Approve" : {
 
     },
     "Arrangement" : {
@@ -655,13 +942,22 @@
     "Ascending" : {
 
     },
+    "Ask about your library" : {
+
+    },
+    "Assistant" : {
+
+    },
     "At Least" : {
 
     },
-    "At least one kind must remain included" : {
+    "At Most" : {
 
     },
-    "At Most" : {
+    "Attach files" : {
+
+    },
+    "Attach up to six files per message." : {
 
     },
     "Attempt to Find This Passage" : {
@@ -698,6 +994,9 @@
     "Audiobook Now Playing" : {
 
     },
+    "Auto clear stale devices" : {
+
+    },
     "Auto ID" : {
 
     },
@@ -719,6 +1018,9 @@
     "Automatic uses the first compatible enabled provider. Unavailable preferences are kept until you replace them." : {
 
     },
+    "Automation" : {
+
+    },
     "Availability" : {
 
     },
@@ -734,6 +1036,9 @@
     "Back" : {
 
     },
+    "Back 10 Seconds" : {
+
+    },
     "Back 15 Seconds" : {
 
     },
@@ -746,11 +1051,24 @@
     "Back up database now" : {
 
     },
+    "Back up this device" : {
+
+    },
     "Backed Up" : {
 
     },
     "Backing Up" : {
 
+    },
+    "Backing up · %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Backing up · %1$lld of %2$lld"
+          }
+        }
+      }
     },
     "Backup Details" : {
 
@@ -764,7 +1082,19 @@
     "Backup Folder" : {
 
     },
+    "Backup Options" : {
+
+    },
+    "Backup records" : {
+
+    },
+    "Backup Unavailable" : {
+
+    },
     "Backup Unavailable for Restore" : {
+
+    },
+    "Backup waits for Wi-Fi when only cellular data is available." : {
 
     },
     "Backups" : {
@@ -818,9 +1148,6 @@
     "Browse" : {
 
     },
-    "Browse %@ items" : {
-
-    },
     "Browse Community" : {
 
     },
@@ -828,6 +1155,15 @@
 
     },
     "Buffering" : {
+
+    },
+    "Bulk Edit" : {
+
+    },
+    "Busiest Hours" : {
+
+    },
+    "Calendar view" : {
 
     },
     "Camera" : {
@@ -842,7 +1178,13 @@
     "Cancel" : {
 
     },
+    "Cancel Acquisition" : {
+
+    },
     "Cancel Download" : {
+
+    },
+    "Cancel this acquisition?" : {
 
     },
     "Cancel Transfer" : {
@@ -854,13 +1196,40 @@
     "Capabilities" : {
 
     },
+    "Caught up" : {
+
+    },
     "Change Password" : {
+
+    },
+    "Change password?" : {
+
+    },
+    "Change scan settings?" : {
 
     },
     "Change Server" : {
 
     },
+    "Change the types included in results" : {
+
+    },
+    "Change your filters or start a job in Tools." : {
+
+    },
+    "Changed" : {
+
+    },
+    "Changes" : {
+
+    },
+    "Changes are saved to this playlist. Your current queue stays the same." : {
+
+    },
     "Changing your password keeps this device signed in and signs out every other session." : {
+
+    },
+    "Changing…" : {
 
     },
     "Chapter %lld" : {
@@ -888,16 +1257,49 @@
     "Character or contribution" : {
 
     },
+    "ChatGPT plan" : {
+
+    },
     "Check Again" : {
 
     },
-    "Check your connection and try again." : {
+    "Check the available files and explain any quality issues." : {
+
+    },
+    "Check the folder and its connection before scanning again." : {
+
+    },
+    "Check what went wrong" : {
+
+    },
+    "Check your connection or open the title to review its progress." : {
+
+    },
+    "Checked %@" : {
+
+    },
+    "Checked the provider for missing episodes" : {
+
+    },
+    "Checking" : {
+
+    },
+    "Checking downloaded files…" : {
 
     },
     "Checking monitoring status…" : {
 
     },
+    "Checking photos" : {
+
+    },
     "Checking Photos" : {
+
+    },
+    "Checking the library…" : {
+
+    },
+    "Checking…" : {
 
     },
     "Checks daily for new content via %@." : {
@@ -915,9 +1317,6 @@
     "Choose a different server" : {
 
     },
-    "Choose a folder. The name stays the same." : {
-
-    },
     "Choose a Media Type" : {
 
     },
@@ -925,6 +1324,9 @@
 
     },
     "Choose an Item" : {
+
+    },
+    "Choose at least one file to import." : {
 
     },
     "Choose at least one media type to save the library." : {
@@ -936,10 +1338,19 @@
     "Choose Chapter" : {
 
     },
+    "Choose File" : {
+
+    },
+    "Choose Find Items to match unorganized media." : {
+
+    },
     "Choose Folder" : {
 
     },
     "Choose local content to use for this item. Prismedia will validate it, upload it securely, then continue through the normal import lifecycle." : {
+
+    },
+    "Choose media, progress, runtime and library filters" : {
 
     },
     "Choose or enter a folder" : {
@@ -948,10 +1359,13 @@
     "Choose Type" : {
 
     },
-    "Choose what you want to request. Available providers and search fields update for that type." : {
+    "Choose up to %lld tags in total." : {
 
     },
     "Choose when automatic searching begins for each acquisition profile." : {
+
+    },
+    "Choose which files to import" : {
 
     },
     "Choose…" : {
@@ -969,6 +1383,15 @@
     "Clear" : {
 
     },
+    "Clear %@" : {
+
+    },
+    "Clear %@ selection" : {
+
+    },
+    "Clear Alerts" : {
+
+    },
     "Clear All" : {
 
     },
@@ -984,16 +1407,40 @@
     "Clear Blocklist for This Item" : {
 
     },
+    "Clear Cache" : {
+
+    },
     "Clear entries from" : {
 
     },
     "Clear Failures" : {
 
     },
+    "Clear filter" : {
+
+    },
+    "Clear filters" : {
+
+    },
     "Clear Filters" : {
 
     },
+    "Clear History" : {
+
+    },
+    "Clear listening history?" : {
+
+    },
+    "Clear Rating" : {
+
+    },
+    "Clear Search" : {
+
+    },
     "Clear Selection" : {
+
+    },
+    "Clear the transcode cache?" : {
 
     },
     "Clear Toggle bookmark" : {
@@ -1002,13 +1449,22 @@
     "Clear transcode cache" : {
 
     },
+    "Clear Up Next" : {
+
+    },
+    "Clear Up Next?" : {
+
+    },
     "Clearing entries allows matching releases to be considered for download again." : {
 
     },
-    "Clearing prepared streams is safe; Prismedia recreates them when needed." : {
+    "Clears all search criteria except your search text" : {
 
     },
-    "Clears every Search filter" : {
+    "Clears every search filter" : {
+
+    },
+    "Clears media, rating and availability filters" : {
 
     },
     "Close" : {
@@ -1035,16 +1491,19 @@
     "Collection" : {
 
     },
-    "COLLECTION" : {
+    "Color" : {
 
     },
     "Comic page, %@" : {
 
     },
-    "Comparing Photos" : {
+    "Compare the suggested details" : {
 
     },
-    "Confidence" : {
+    "Compare these without spoilers." : {
+
+    },
+    "Comparing Photos" : {
 
     },
     "Confirm new password" : {
@@ -1057,9 +1516,6 @@
 
     },
     "Connected book manager" : {
-
-    },
-    "Consumption Rhythm" : {
 
     },
     "Contains" : {
@@ -1080,25 +1536,13 @@
     "Continue" : {
 
     },
-    "Continue Both" : {
-
-    },
-    "Continue Both ≈" : {
-
-    },
     "Continue Combined" : {
 
     },
     "Continue Listening" : {
 
     },
-    "Continue Listening ≈" : {
-
-    },
     "Continue Reading" : {
-
-    },
-    "Continue Reading ≈" : {
 
     },
     "Copy" : {
@@ -1107,7 +1551,22 @@
     "Copy %@" : {
 
     },
+    "Could not delete the conversation." : {
+
+    },
     "Could not open administration" : {
+
+    },
+    "Could not open the conversation." : {
+
+    },
+    "Could not open the selected files." : {
+
+    },
+    "Could not paste the image." : {
+
+    },
+    "Could not request this episode." : {
 
     },
     "Couldn’t Add to Album" : {
@@ -1116,10 +1575,26 @@
     "Couldn’t Add to Collection" : {
 
     },
+    "Couldn’t back up %lld · %lld remaining" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t back up %1$lld · %2$lld remaining"
+          }
+        }
+      }
+    },
     "Couldn’t Compare Photos" : {
 
     },
     "Couldn't Complete Action" : {
+
+    },
+    "Couldn’t Complete Action" : {
+
+    },
+    "Couldn’t confirm the scan. Check Jobs before retrying." : {
 
     },
     "Couldn't Create Backup" : {
@@ -1138,6 +1613,9 @@
 
     },
     "Couldn’t Load %@" : {
+
+    },
+    "Couldn’t Load Activity" : {
 
     },
     "Couldn’t Load Album" : {
@@ -1161,6 +1639,9 @@
     "Couldn’t Load Map" : {
 
     },
+    "Couldn’t load models. Try again" : {
+
+    },
     "Couldn’t Load Monitoring" : {
 
     },
@@ -1168,6 +1649,9 @@
 
     },
     "Couldn't Load Plugins" : {
+
+    },
+    "Couldn’t load previews" : {
 
     },
     "Couldn’t Load Providers" : {
@@ -1180,6 +1664,9 @@
 
     },
     "Couldn’t Load Stats" : {
+
+    },
+    "Couldn’t Load Suggestions" : {
 
     },
     "Couldn’t Load Tags" : {
@@ -1242,10 +1729,25 @@
     "Couldn’t Start Search" : {
 
     },
+    "Couldn’t Update Continue" : {
+
+    },
     "Couldn’t Update Details" : {
 
     },
+    "Couldn’t Update Favorite" : {
+
+    },
     "Couldn’t Update Monitoring" : {
+
+    },
+    "Couldn’t Update Playlist" : {
+
+    },
+    "Couldn’t update tasks. Refresh to check their status." : {
+
+    },
+    "Couldn’t update this change. Reopen the conversation to check its status." : {
 
     },
     "Create" : {
@@ -1255,6 +1757,12 @@
 
     },
     "Create a collection first, then it will appear here." : {
+
+    },
+    "Create a database backup?" : {
+
+    },
+    "Create Backup" : {
 
     },
     "Create libraries" : {
@@ -1293,6 +1801,9 @@
     "Current data will be replaced with this backup. Prismedia may restart, and you will need to sign in again." : {
 
     },
+    "Current item" : {
+
+    },
     "Current Name" : {
 
     },
@@ -1306,12 +1817,6 @@
 
     },
     "Current usage" : {
-
-    },
-    "Currently Playing" : {
-
-    },
-    "Daily Activity" : {
 
     },
     "Database Backups" : {
@@ -1342,6 +1847,9 @@
 
     },
     "Days" : {
+
+    },
+    "Decline" : {
 
     },
     "Decrease" : {
@@ -1381,6 +1889,9 @@
     "Delete Album" : {
 
     },
+    "Delete Conversation" : {
+
+    },
     "Delete Files" : {
 
     },
@@ -1417,10 +1928,16 @@
     "Description" : {
 
     },
+    "Deselect %@" : {
+
+    },
     "Deselect All" : {
 
     },
     "Deselect all %@" : {
+
+    },
+    "Deselect this item" : {
 
     },
     "Deselects this artwork" : {
@@ -1429,19 +1946,38 @@
     "Destination" : {
 
     },
+    "Destination · %@ / %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Destination · %1$@ / %2$@"
+          }
+        }
+      }
+    },
     "Detail section" : {
 
     },
     "Details" : {
 
     },
-    "Device Name" : {
+    "Devices inactive for more than %@ will be signed out immediately. They’ll need to sign in again." : {
 
     },
     "Diagnostics" : {
 
     },
+    "Dialogue search only." : {
+
+    },
     "Disable" : {
+
+    },
+    "Disable @%@?" : {
+
+    },
+    "Disable Account" : {
 
     },
     "Disabled" : {
@@ -1456,10 +1992,25 @@
     "Discard credential changes?" : {
 
     },
+    "Discard unsaved changes?" : {
+
+    },
+    "Discover" : {
+
+    },
     "Dismiss" : {
 
     },
+    "Dismiss from Continue" : {
+
+    },
     "Dismiss Now Playing" : {
+
+    },
+    "Dismissed" : {
+
+    },
+    "Dismissing a title keeps your progress. Use its menu to restore it." : {
 
     },
     "Display name" : {
@@ -1486,6 +2037,12 @@
     "Download" : {
 
     },
+    "Download Anyway" : {
+
+    },
+    "Download despite the warning?" : {
+
+    },
     "Download Folder" : {
 
     },
@@ -1501,13 +2058,28 @@
     "Downloaded Files" : {
 
     },
+    "Downloaded Files (%lld)" : {
+
+    },
+    "Downloads" : {
+
+    },
+    "Downloads in Web Manager" : {
+
+    },
     "Drag to move it to the other side" : {
+
+    },
+    "Duplicate groups" : {
 
     },
     "Duplicates" : {
 
     },
     "Each audio chapter is paired with the next readable chapter. Check every pair: saved pairs link reading and listening exactly as listed." : {
+
+    },
+    "Each track needs a different file. Check the highlighted choices." : {
 
     },
     "Ebook" : {
@@ -1519,13 +2091,19 @@
     "Edit" : {
 
     },
+    "Edit %@" : {
+
+    },
     "Edit %lld Photos" : {
 
     },
-    "Edit Credentials" : {
+    "Edit account and permissions" : {
 
     },
-    "Edit Entity" : {
+    "Edit Changes" : {
+
+    },
+    "Edit Credentials" : {
 
     },
     "Edit Library" : {
@@ -1534,16 +2112,37 @@
     "Edit Photo" : {
 
     },
+    "Edit Picture" : {
+
+    },
+    "Edit Playlist" : {
+
+    },
+    "Edit Profile" : {
+
+    },
+    "Edit Rating" : {
+
+    },
     "Edit Rules" : {
 
     },
     "Edit section" : {
 
     },
+    "Edit Selected" : {
+
+    },
     "Edit Smart Album" : {
 
     },
+    "Edit Summary" : {
+
+    },
     "Edit User" : {
+
+    },
+    "Elapsed" : {
 
     },
     "Empty Folder" : {
@@ -1552,13 +2151,13 @@
     "Enable" : {
 
     },
-    "Enable an authenticated metadata provider to browse supported media kinds." : {
+    "Enable a metadata provider to add items." : {
 
     },
     "Enable Provider" : {
 
     },
-    "Ending date" : {
+    "Ending Date" : {
 
     },
     "Enter a replacement" : {
@@ -1582,13 +2181,10 @@
     "Entity Grids" : {
 
     },
-    "Entity Kinds" : {
-
-    },
-    "Entity Type" : {
-
-    },
     "EPUB reader" : {
+
+    },
+    "Estimated API cost" : {
 
     },
     "Estimates the matching page from the current audiobook position" : {
@@ -1600,6 +2196,9 @@
     "Events" : {
 
     },
+    "Every session for this account will be signed out." : {
+
+    },
     "Exact title: %@" : {
 
     },
@@ -1607,9 +2206,6 @@
 
     },
     "Exclude child" : {
-
-    },
-    "Exclude from library scans?" : {
 
     },
     "Exclude from Scans" : {
@@ -1642,10 +2238,19 @@
     "Exposure" : {
 
     },
+    "Extended investigation" : {
+
+    },
     "Fade Strength" : {
 
     },
     "Failed" : {
+
+    },
+    "Failed downloads" : {
+
+    },
+    "Failed identifications" : {
 
     },
     "Failed items remain selected. Review the details and retry the action." : {
@@ -1657,10 +2262,19 @@
     "Favorite" : {
 
     },
+    "Favorite or rate more titles to find connections in your library." : {
+
+    },
     "Favorites" : {
 
     },
     "Favorites only" : {
+
+    },
+    "Favorites Only" : {
+
+    },
+    "Favorites Options" : {
 
     },
     "Featured %lld of %lld" : {
@@ -1682,10 +2296,16 @@
     "File Actions" : {
 
     },
+    "File already mapped to another track" : {
+
+    },
     "File Date" : {
 
     },
     "File Details" : {
+
+    },
+    "File details only" : {
 
     },
     "File Size" : {
@@ -1700,10 +2320,46 @@
     "Filled in order" : {
 
     },
+    "Filter" : {
+
+    },
+    "Filter by name or path" : {
+
+    },
     "Filter Capabilities" : {
 
     },
     "Filter collections" : {
+
+    },
+    "Filter files" : {
+
+    },
+    "Filter files and folders" : {
+
+    },
+    "Filter folder" : {
+
+    },
+    "Filter jobs" : {
+
+    },
+    "Filter libraries" : {
+
+    },
+    "Filter releases" : {
+
+    },
+    "Filter releases or indexers" : {
+
+    },
+    "Filter settings" : {
+
+    },
+    "Filter this section" : {
+
+    },
+    "Filter workflows" : {
 
     },
     "Filters" : {
@@ -1715,16 +2371,40 @@
     "Filters, %lld active" : {
 
     },
+    "Find a job, target or message" : {
+
+    },
+    "Find a movie I added recently but haven’t watched." : {
+
+    },
     "Find a Tag" : {
 
     },
-    "Find Items to Identify" : {
+    "Find a workflow or step" : {
+
+    },
+    "Find albums, trips or phones" : {
+
+    },
+    "Find an Album" : {
+
+    },
+    "Find Items" : {
 
     },
     "Find movies, series, music, books, people, and collections." : {
 
     },
     "Find Page" : {
+
+    },
+    "Find settings" : {
+
+    },
+    "Find settings and tools" : {
+
+    },
+    "Finding suggestions…" : {
 
     },
     "Finish Unmonitoring" : {
@@ -1757,16 +2437,31 @@
     "Folder Details" : {
 
     },
+    "Folder Name" : {
+
+    },
     "Folders" : {
 
     },
+    "Folders First" : {
+
+    },
     "For regional variants or codes supplied by your media provider. Existing codes are kept unchanged." : {
+
+    },
+    "Forget Edit" : {
+
+    },
+    "Forget this edit?" : {
 
     },
     "Format" : {
 
     },
     "Formats" : {
+
+    },
+    "Forward 10 Seconds" : {
 
     },
     "Forward 30 Seconds" : {
@@ -1781,7 +2476,7 @@
     "From %@" : {
 
     },
-    "From a photo %lld min apart" : {
+    "Full Rescan removes missing entries. An empty folder can clear the entire library." : {
 
     },
     "Gentle" : {
@@ -1811,6 +2506,9 @@
     "Group" : {
 
     },
+    "Has a more specific setting" : {
+
+    },
     "Has Any" : {
 
     },
@@ -1826,10 +2524,16 @@
     "Health" : {
 
     },
+    "Heartbeat threshold" : {
+
+    },
     "Height" : {
 
     },
     "Hero artwork for %@" : {
+
+    },
+    "Hide details" : {
 
     },
     "Hide Password" : {
@@ -1842,6 +2546,9 @@
 
     },
     "History" : {
+
+    },
+    "Home" : {
 
     },
     "How your name appears" : {
@@ -1866,9 +2573,6 @@
 
     },
     "Identify Provider" : {
-
-    },
-    "Identify Queue" : {
 
     },
     "Identify Unavailable" : {
@@ -1907,13 +2611,25 @@
     "Import progress" : {
 
     },
+    "Import these files?" : {
+
+    },
     "Imported Files" : {
+
+    },
+    "In Library" : {
 
     },
     "In progress" : {
 
     },
+    "In Progress" : {
+
+    },
     "In Trash" : {
+
+    },
+    "Inactivity limit" : {
 
     },
     "Include child" : {
@@ -1922,16 +2638,22 @@
     "Include in Scans" : {
 
     },
+    "Include Live Photo Motion" : {
+
+    },
     "Include proposal" : {
 
     },
     "Include subfolders" : {
 
     },
+    "Include Videos" : {
+
+    },
     "Included" : {
 
     },
-    "Includes every entity kind and clears rating and date filters" : {
+    "Includes ChatGPT plan usage. Plan calls are excluded from API cost." : {
 
     },
     "Increase" : {
@@ -1941,6 +2663,15 @@
 
     },
     "Info" : {
+
+    },
+    "Input tokens" : {
+
+    },
+    "Inspect" : {
+
+    },
+    "Inspect %@" : {
 
     },
     "Install" : {
@@ -1964,7 +2695,7 @@
     "Item Size" : {
 
     },
-    "Items needing metadata review will appear here." : {
+    "Items that changed or became unavailable were left alone." : {
 
     },
     "Its file is deleted from the server. This cannot be undone." : {
@@ -1976,16 +2707,34 @@
     "Job Control" : {
 
     },
+    "Job Details" : {
+
+    },
+    "Job notifications" : {
+
+    },
+    "Job Notifications" : {
+
+    },
     "Jobs" : {
 
     },
+    "Jump to Month" : {
+
+    },
     "Jump to Toggle bookmark" : {
+
+    },
+    "Jumps to this cue in the video" : {
 
     },
     "Justified" : {
 
     },
     "Keep" : {
+
+    },
+    "Keep Acquisition" : {
 
     },
     "Keep All" : {
@@ -2033,6 +2782,9 @@
     "Last %@" : {
 
     },
+    "Last checked %@" : {
+
+    },
     "Last heartbeat" : {
 
     },
@@ -2069,13 +2821,35 @@
     "Letter Spacing" : {
 
     },
+    "Libraries" : {
+
+    },
     "Library" : {
+
+    },
+    "Library & Access" : {
 
     },
     "Library Access" : {
 
     },
+    "Library Access · %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Library Access · %1$lld of %2$lld"
+          }
+        }
+      }
+    },
     "Library Access Not Saved" : {
+
+    },
+    "Library access unavailable" : {
+
+    },
+    "Library Actions" : {
 
     },
     "Library controls" : {
@@ -2084,10 +2858,28 @@
     "Library Controls" : {
 
     },
+    "Library creation and requests are included with the administrator role." : {
+
+    },
+    "Library Status" : {
+
+    },
+    "Light" : {
+
+    },
+    "Likely" : {
+
+    },
     "Line Spacing" : {
 
     },
     "Linked Items" : {
+
+    },
+    "Listed episodes" : {
+
+    },
+    "Listen" : {
 
     },
     "Listen Again" : {
@@ -2099,10 +2891,10 @@
     "Listening estimated from where you stopped reading." : {
 
     },
-    "Live Photo Videos" : {
+    "Live transfer data may be out of date. Prismedia is still retrying." : {
 
     },
-    "Live transfer data may be out of date. Prismedia is still retrying." : {
+    "Load More" : {
 
     },
     "Loading %@…" : {
@@ -2121,6 +2913,9 @@
 
     },
     "Loading book progress" : {
+
+    },
+    "Loading chapters…" : {
 
     },
     "Loading child activity…" : {
@@ -2171,12 +2966,6 @@
     "Loading history…" : {
 
     },
-    "Loading identify queue…" : {
-
-    },
-    "Loading identify workspace…" : {
-
-    },
     "Loading item preview…" : {
 
     },
@@ -2222,16 +3011,19 @@
     "Loading progress" : {
 
     },
+    "Loading queue…" : {
+
+    },
     "Loading reading progress…" : {
 
     },
     "Loading recent additions…" : {
 
     },
-    "Loading release calendar…" : {
+    "Loading release candidates…" : {
 
     },
-    "Loading release candidates…" : {
+    "Loading releases…" : {
 
     },
     "Loading request details…" : {
@@ -2243,10 +3035,22 @@
     "Loading server settings…" : {
 
     },
+    "Loading shelf…" : {
+
+    },
+    "Loading steps…" : {
+
+    },
     "Loading supporting information…" : {
 
     },
     "Loading Tags" : {
+
+    },
+    "Loading titles…" : {
+
+    },
+    "Loading track…" : {
 
     },
     "Loading transcript…" : {
@@ -2273,13 +3077,37 @@
     "Location" : {
 
     },
+    "Looked up titles" : {
+
+    },
     "Maintenance" : {
+
+    },
+    "Maintenance runs on the server. Checks older than a minute are refreshed before queueing work." : {
+
+    },
+    "Make a collection from these items." : {
 
     },
     "Make Album" : {
 
     },
+    "Manage %@" : {
+
+    },
     "Manage all %lld items" : {
+
+    },
+    "Manage Download" : {
+
+    },
+    "Manage Favorites by Type" : {
+
+    },
+    "Manage paused task" : {
+
+    },
+    "Manage this download" : {
 
     },
     "Manual Acquisition" : {
@@ -2291,10 +3119,16 @@
     "Manual backup" : {
 
     },
+    "Manual imports" : {
+
+    },
     "Map" : {
 
     },
     "Map audio chapters to readable chapters" : {
+
+    },
+    "Mapping" : {
 
     },
     "Mappings are up to date" : {
@@ -2303,7 +3137,13 @@
     "Margins" : {
 
     },
+    "Mark “%@” complete?" : {
+
+    },
     "Mark as NSFW" : {
+
+    },
+    "Mark as Organized" : {
 
     },
     "Mark Complete" : {
@@ -2318,10 +3158,10 @@
     "Mark SFW" : {
 
     },
-    "Match" : {
+    "Markers" : {
 
     },
-    "Match details" : {
+    "Match" : {
 
     },
     "Match existing tag" : {
@@ -2345,10 +3185,7 @@
     "Media Breakdown" : {
 
     },
-    "Media kind" : {
-
-    },
-    "Media Kind" : {
+    "Media Type" : {
 
     },
     "Media Types" : {
@@ -2363,16 +3200,31 @@
     "Metadata" : {
 
     },
-    "Milestone" : {
+    "Metadata matches" : {
 
     },
-    "Minimum rating" : {
+    "Milestone" : {
 
     },
     "Minimum Rating" : {
 
     },
+    "Missing Files" : {
+
+    },
     "Mixed" : {
+
+    },
+    "Model" : {
+
+    },
+    "Model calls" : {
+
+    },
+    "Model or connection" : {
+
+    },
+    "Models and Tasks" : {
 
     },
     "Modified" : {
@@ -2382,6 +3234,12 @@
 
     },
     "Monitor All" : {
+
+    },
+    "Monitored" : {
+
+    },
+    "Monitoring" : {
 
     },
     "Monitoring and acquisition controls are managed by server administrators." : {
@@ -2403,6 +3261,9 @@
 
     },
     "Monitoring stays on while files are being deleted." : {
+
+    },
+    "Monitoring unavailable" : {
 
     },
     "Monitoring Updated" : {
@@ -2435,7 +3296,13 @@
     "Move" : {
 
     },
+    "Move Down" : {
+
+    },
     "Move to Other Side" : {
+
+    },
+    "Move Up" : {
 
     },
     "Movies, series, and the collections you love—ready for the biggest screen in the house." : {
@@ -2453,6 +3320,9 @@
     "Name" : {
 
     },
+    "Name, username or library" : {
+
+    },
     "Navigate" : {
 
     },
@@ -2460,6 +3330,9 @@
 
     },
     "Need help signing in?" : {
+
+    },
+    "Needs a provider (%lld)" : {
 
     },
     "Needs Attention" : {
@@ -2471,6 +3344,9 @@
     "Never scanned" : {
 
     },
+    "Never signed in" : {
+
+    },
     "New" : {
 
     },
@@ -2478,6 +3354,9 @@
 
     },
     "New Collection" : {
+
+    },
+    "New Conversation" : {
 
     },
     "New Folder" : {
@@ -2496,9 +3375,6 @@
 
     },
     "New Smart Album" : {
-
-    },
-    "New Trips" : {
 
     },
     "New value" : {
@@ -2520,6 +3396,9 @@
 
     },
     "Next Image" : {
+
+    },
+    "Next message" : {
 
     },
     "Next page" : {
@@ -2564,6 +3443,9 @@
     "No Candidates Found" : {
 
     },
+    "No changes to apply." : {
+
+    },
     "No chapters are matched yet. Map them in Chapter Mapping to switch between reading and listening." : {
 
     },
@@ -2582,7 +3464,13 @@
     "No Compatible Providers" : {
 
     },
+    "No conversations" : {
+
+    },
     "No Date" : {
+
+    },
+    "No Dismissed Titles" : {
 
     },
     "No enabled library supports %@. Add one in Settings first." : {
@@ -2597,13 +3485,22 @@
     "No Favorites Yet" : {
 
     },
+    "No File" : {
+
+    },
+    "No file selected" : {
+
+    },
+    "No files available for mapping." : {
+
+    },
     "No folders" : {
 
     },
     "No Gallery Content" : {
 
     },
-    "No Identify Providers" : {
+    "No History Yet" : {
 
     },
     "No Image Libraries" : {
@@ -2612,13 +3509,16 @@
     "No Items" : {
 
     },
+    "No items selected" : {
+
+    },
+    "No Libraries" : {
+
+    },
     "No libraries available." : {
 
     },
     "No library items match “%@”." : {
-
-    },
-    "No Library Roots" : {
 
     },
     "No linked items." : {
@@ -2627,19 +3527,61 @@
     "No match found" : {
 
     },
+    "No Matches" : {
+
+    },
+    "No matches right now" : {
+
+    },
+    "No matching albums" : {
+
+    },
+    "No matching files." : {
+
+    },
+    "No Matching Jobs" : {
+
+    },
+    "No matching libraries." : {
+
+    },
+    "No matching models" : {
+
+    },
     "No Matching Photos" : {
 
     },
     "No Matching Plugins" : {
 
     },
+    "No matching previews" : {
+
+    },
+    "No Matching Releases" : {
+
+    },
+    "No Matching Users" : {
+
+    },
     "No metadata is available yet." : {
 
     },
-    "No monitored milestones match these filters." : {
+    "No monitored series" : {
 
     },
-    "No more tracks in the queue" : {
+    "No more chapters" : {
+
+    },
+    "No more songs in the queue" : {
+
+    },
+    "No Music Available" : {
+
+    },
+    "No new alerts" : {
+
+    },
+    "No new scan queued. Check Jobs for an active scan." : {
 
     },
     "NO NEXT CHAPTER" : {
@@ -2660,22 +3602,31 @@
     "No Playable Audio" : {
 
     },
+    "No Playable Tracks" : {
+
+    },
     "No Plugins" : {
 
     },
     "No plugins are available in this source." : {
 
     },
-    "No Provider" : {
+    "No previews available" : {
 
     },
-    "No provider description available." : {
+    "No Provider" : {
 
     },
     "No Rating" : {
 
     },
+    "No Ratings Yet" : {
+
+    },
     "No Recent Additions" : {
+
+    },
+    "No recent tasks" : {
 
     },
     "No references" : {
@@ -2687,6 +3638,15 @@
     "No Releases" : {
 
     },
+    "No releases on this day." : {
+
+    },
+    "No requested items." : {
+
+    },
+    "No requested or monitored titles have dates in this period." : {
+
+    },
     "No Results" : {
 
     },
@@ -2696,10 +3656,19 @@
     "No Search Providers" : {
 
     },
+    "No search providers are ready." : {
+
+    },
+    "No storage issues or pending reviews." : {
+
+    },
     "No subfolders" : {
 
     },
     "No Subtitles Available" : {
+
+    },
+    "No Suggestions Yet" : {
 
     },
     "No Table of Contents" : {
@@ -2712,6 +3681,9 @@
 
     },
     "No Watched Libraries" : {
+
+    },
+    "No Workflows" : {
 
     },
     "None" : {
@@ -2735,6 +3707,12 @@
     "Not Finished" : {
 
     },
+    "Not in your library" : {
+
+    },
+    "Not in your library · %@" : {
+
+    },
     "Not monitored" : {
 
     },
@@ -2747,10 +3725,16 @@
     "Not selected" : {
 
     },
+    "Nothing in Progress" : {
+
+    },
     "Nothing Playing" : {
 
     },
     "Nothing to Review" : {
+
+    },
+    "Now playing" : {
 
     },
     "Now Playing" : {
@@ -2763,6 +3747,9 @@
 
     },
     "NSFW" : {
+
+    },
+    "NSFW content" : {
 
     },
     "NSFW content visible" : {
@@ -2783,6 +3770,12 @@
     "On" : {
 
     },
+    "On · No items to back up" : {
+
+    },
+    "On Disk" : {
+
+    },
     "On This Day" : {
 
     },
@@ -2793,6 +3786,9 @@
 
     },
     "Only the photos you selected are backed up" : {
+
+    },
+    "Only you can see this shelf. Results update as your library changes." : {
 
     },
     "Open" : {
@@ -2811,13 +3807,37 @@
         }
       }
     },
+    "Open Details" : {
+
+    },
+    "Open in Identify" : {
+
+    },
+    "Open in Library" : {
+
+    },
+    "Open Jobs" : {
+
+    },
     "Open Link" : {
 
     },
     "Open page %lld" : {
 
     },
+    "Open this day in History" : {
+
+    },
+    "Open Title" : {
+
+    },
+    "Open to refresh server health" : {
+
+    },
     "Open Trash" : {
+
+    },
+    "Open Web Manager" : {
 
     },
     "Opening administration" : {
@@ -2856,7 +3876,7 @@
     "Opens details for %@" : {
 
     },
-    "Opens entity details" : {
+    "Opens episode details" : {
 
     },
     "Opens folder" : {
@@ -2889,7 +3909,13 @@
     "Opens this image’s metadata and management details" : {
 
     },
+    "Opens title details" : {
+
+    },
     "Optional" : {
+
+    },
+    "Optional cleanup" : {
 
     },
     "Optional library name" : {
@@ -2904,13 +3930,28 @@
     "Organized" : {
 
     },
+    "Original" : {
+
+    },
     "Original −%@" : {
+
+    },
+    "Original Name" : {
 
     },
     "Other Tags" : {
 
     },
+    "Other tags and personal progress stay unchanged." : {
+
+    },
+    "Output tokens" : {
+
+    },
     "Overall" : {
+
+    },
+    "Overview" : {
 
     },
     "Page %lld of %lld" : {
@@ -2933,6 +3974,9 @@
 
     },
     "Page Size" : {
+
+    },
+    "Page Size · %lld" : {
 
     },
     "Page Unavailable" : {
@@ -2998,6 +4042,9 @@
     "Peers" : {
 
     },
+    "Pending reviews" : {
+
+    },
     "People" : {
 
     },
@@ -3007,16 +4054,25 @@
     "Permissions" : {
 
     },
+    "Phone Backup" : {
+
+    },
     "Phones" : {
 
     },
     "Photo" : {
 
     },
+    "Photo access required" : {
+
+    },
     "Photo Backup" : {
 
     },
     "Photo Backup needs a newer version of Prismedia." : {
+
+    },
+    "Photos" : {
 
     },
     "Photos already backed up stay on the server." : {
@@ -3028,7 +4084,16 @@
     "Picked by hand" : {
 
     },
+    "Picture" : {
+
+    },
+    "Picture Settings" : {
+
+    },
     "Piece availability" : {
+
+    },
+    "Pinned Search" : {
 
     },
     "Pixels" : {
@@ -3046,7 +4111,13 @@
     "Play animation" : {
 
     },
+    "Play from %@" : {
+
+    },
     "Play looping image" : {
+
+    },
+    "Play Next" : {
 
     },
     "Playback" : {
@@ -3064,6 +4135,9 @@
     "Playback Position" : {
 
     },
+    "Playback progress" : {
+
+    },
     "Playback Speed" : {
 
     },
@@ -3073,13 +4147,28 @@
     "Playing" : {
 
     },
+    "Playlist Actions" : {
+
+    },
+    "Playlist name" : {
+
+    },
+    "Plays from this marker" : {
+
+    },
     "Plays this song" : {
+
+    },
+    "Plays this song again" : {
 
     },
     "Plugin Action Failed" : {
 
     },
     "Plugins" : {
+
+    },
+    "Possible" : {
 
     },
     "Preference Terms" : {
@@ -3121,6 +4210,18 @@
     "Preview artwork for %@" : {
 
     },
+    "Preview of %@" : {
+
+    },
+    "Preview position" : {
+
+    },
+    "Preview Source" : {
+
+    },
+    "Preview unavailable" : {
+
+    },
     "Previous" : {
 
     },
@@ -3145,22 +4246,31 @@
     "PRISMEDIA" : {
 
     },
-    "Prismedia can't access your photos" : {
+    "Prismedia %@ · View diagnostics" : {
 
     },
-    "Prismedia can't read your photos" : {
+    "Prismedia can't access your photos" : {
 
     },
     "Prismedia pairs chapters automatically only when their titles match exactly. Pick pairs yourself, or fill in order from a chapter and review every pair before saving." : {
 
     },
+    "Prismedia recreates cleared streams when needed." : {
+
+    },
     "Prismedia removes this root and its indexed database entities. Media files and folders on disk are not deleted." : {
+
+    },
+    "Prismedia will save a new copy of the database in the server’s backup folder." : {
 
     },
     "Prismedia, NSFW content visible" : {
 
     },
     "prismedia.example.com" : {
+
+    },
+    "Private collection of the current song and Up Next. Repeated songs are saved once." : {
 
     },
     "Processed %lld of %lld" : {
@@ -3182,9 +4292,6 @@
     "Progress" : {
 
     },
-    "Progress · %@" : {
-
-    },
     "Progress Options" : {
 
     },
@@ -3192,6 +4299,9 @@
 
     },
     "Proposed" : {
+
+    },
+    "Protected after saving · %@" : {
 
     },
     "Provider" : {
@@ -3206,7 +4316,16 @@
     "Quality Profile" : {
 
     },
+    "Queue %@" : {
+
+    },
+    "Queue actions for %@" : {
+
+    },
     "Queue Is Clear" : {
+
+    },
+    "Queue status" : {
 
     },
     "Queue Work" : {
@@ -3215,7 +4334,16 @@
     "Queued" : {
 
     },
+    "Queueing maintenance…" : {
+
+    },
+    "Rate" : {
+
+    },
     "Rate %lld" : {
+
+    },
+    "Rate a title to find it here." : {
 
     },
     "Rating" : {
@@ -3243,7 +4371,16 @@
     "Read Again" : {
 
     },
+    "Read details" : {
+
+    },
+    "Read dialogue" : {
+
+    },
     "Read more" : {
+
+    },
+    "Read Only" : {
 
     },
     "Readable chapter for %@" : {
@@ -3298,16 +4435,19 @@
     "Reading Speed" : {
 
     },
-    "Reading the EPUB contents…" : {
+    "Ready" : {
 
     },
-    "Ready" : {
+    "Reasoning" : {
+
+    },
+    "Recent Active Days" : {
 
     },
     "Recent Additions Unavailable" : {
 
     },
-    "Recent Events" : {
+    "Recent jobs · %lld" : {
 
     },
     "Recently Completed" : {
@@ -3320,6 +4460,9 @@
 
     },
     "Refresh Backups" : {
+
+    },
+    "Refresh checks" : {
 
     },
     "Refresh Devices" : {
@@ -3337,6 +4480,9 @@
     "Refresh Settings" : {
 
     },
+    "Refresh to try again." : {
+
+    },
     "Refreshing settings…" : {
 
     },
@@ -3349,7 +4495,7 @@
     "Reject & Next" : {
 
     },
-    "Reject Selected" : {
+    "Reject this release?" : {
 
     },
     "Release Blocklist" : {
@@ -3368,6 +4514,9 @@
 
     },
     "Release Dates" : {
+
+    },
+    "Release Days" : {
 
     },
     "Release milestone" : {
@@ -3391,10 +4540,19 @@
     "Reload server settings from Settings before editing." : {
 
     },
+    "Reload users before changing library access. Other edits leave existing grants unchanged." : {
+
+    },
+    "Remaining" : {
+
+    },
     "Remove" : {
 
     },
     "Remove %@" : {
+
+    },
+    "Remove %@ from context" : {
 
     },
     "Remove %@ role" : {
@@ -3404,6 +4562,9 @@
 
     },
     "Remove %@?" : {
+
+    },
+    "Remove %lld selected items from Identify?" : {
 
     },
     "Remove Configuration" : {
@@ -3418,10 +4579,25 @@
     "Remove existing value" : {
 
     },
+    "Remove file" : {
+
+    },
     "Remove from Album" : {
 
     },
+    "Remove from context" : {
+
+    },
     "Remove from Favorites" : {
+
+    },
+    "Remove from Playlist" : {
+
+    },
+    "Remove from Playlist?" : {
+
+    },
+    "Remove from Queue" : {
 
     },
     "Remove Library" : {
@@ -3433,10 +4609,13 @@
     "Remove Provider" : {
 
     },
-    "Remove scan exclusion?" : {
+    "Remove Selected" : {
 
     },
-    "Remove Selected" : {
+    "Remove Settings" : {
+
+    },
+    "Remove Tags" : {
 
     },
     "Remove Wanted" : {
@@ -3454,6 +4633,12 @@
     "Rename Album" : {
 
     },
+    "Rename Place" : {
+
+    },
+    "Rename Trip" : {
+
+    },
     "Replace %lld Existing" : {
 
     },
@@ -3466,6 +4651,9 @@
     "Replaces the current database. You will review and confirm before anything changes." : {
 
     },
+    "Request" : {
+
+    },
     "Request content" : {
 
     },
@@ -3475,7 +4663,19 @@
     "Request Options" : {
 
     },
-    "Request View" : {
+    "Request Season" : {
+
+    },
+    "Requested" : {
+
+    },
+    "Requesting a protected scan…" : {
+
+    },
+    "Requests" : {
+
+    },
+    "Requests in Web Manager" : {
 
     },
     "Required" : {
@@ -3487,7 +4687,22 @@
     "Rescan" : {
 
     },
+    "Rescan Folder" : {
+
+    },
+    "Rescan Library" : {
+
+    },
+    "Rescan Provider" : {
+
+    },
+    "Rescan this location?" : {
+
+    },
     "Reset" : {
+
+    },
+    "Reset %@" : {
 
     },
     "Reset All Filters" : {
@@ -3500,6 +4715,9 @@
 
     },
     "Reset Password" : {
+
+    },
+    "Reset password for @%@?" : {
 
     },
     "Reset Sort and Filters" : {
@@ -3541,10 +4759,43 @@
     "Restore This Backup" : {
 
     },
+    "Restore to Continue" : {
+
+    },
+    "Restored" : {
+
+    },
     "Restoring database…" : {
 
     },
+    "Results must match every selected person and tag." : {
+
+    },
+    "Resume" : {
+
+    },
     "Resume %@" : {
+
+    },
+    "Resume Both" : {
+
+    },
+    "Resume Both ≈" : {
+
+    },
+    "Resume Listening" : {
+
+    },
+    "Resume Listening ≈" : {
+
+    },
+    "Resume Monitoring" : {
+
+    },
+    "Resume Reading" : {
+
+    },
+    "Resume Reading ≈" : {
 
     },
     "Resumes automatically after the countdown" : {
@@ -3559,10 +4810,31 @@
     "Retry" : {
 
     },
+    "Retry checks unconfirmed items without repeating confirmed changes." : {
+
+    },
     "Retry Cleanup" : {
 
     },
+    "Retry Loading Libraries" : {
+
+    },
+    "Retry Pinned Searches" : {
+
+    },
     "Retry Save" : {
+
+    },
+    "Retry Scan" : {
+
+    },
+    "Retry Scan checks the folder again and keeps missing items in the catalog." : {
+
+    },
+    "Retry search" : {
+
+    },
+    "Retry Shelf" : {
 
     },
     "Return from Toggle bookmark" : {
@@ -3592,22 +4864,46 @@
     "Review All" : {
 
     },
+    "Review and retry unfinished changes" : {
+
+    },
+    "Review Changes" : {
+
+    },
+    "Review details" : {
+
+    },
+    "Review Files" : {
+
+    },
+    "Review Interrupted Edit" : {
+
+    },
+    "Review Last Edit" : {
+
+    },
     "Review Match" : {
 
     },
-    "Review Queue" : {
+    "Review or undo changes" : {
+
+    },
+    "Review queue" : {
 
     },
     "Review Request" : {
 
     },
-    "Review suggested matches before changing your library." : {
+    "Review the provider and search" : {
 
     },
     "Review this proposal" : {
 
     },
     "Review Unavailable" : {
+
+    },
+    "Reviews" : {
 
     },
     "Reviews this child proposal" : {
@@ -3646,16 +4942,31 @@
     "Runtime details" : {
 
     },
+    "Runtime Details" : {
+
+    },
     "Same as Last" : {
 
     },
     "Save" : {
 
     },
+    "Save as Playlist" : {
+
+    },
     "Save as Smart Album" : {
 
     },
+    "Save Changes" : {
+
+    },
+    "Save changes for @%@?" : {
+
+    },
     "Save changes to %@" : {
+
+    },
+    "Save copies to your Prismedia server without changing your photo library." : {
 
     },
     "Save Current as Preset" : {
@@ -3664,10 +4975,16 @@
     "Save Date" : {
 
     },
+    "Save for %@" : {
+
+    },
     "Save Grid Preset" : {
 
     },
     "Save Place" : {
+
+    },
+    "Save Playlist" : {
 
     },
     "Save Profile" : {
@@ -3676,13 +4993,22 @@
     "Save the current sort, filters, layout, density, card style, and page size." : {
 
     },
+    "Save to remove these settings" : {
+
+    },
     "Saved file information may be out of date." : {
 
     },
     "Saved Locations" : {
 
     },
+    "Saved model unavailable. Choose another to continue." : {
+
+    },
     "Saved values aren't shown. Leave blank to keep the existing value." : {
+
+    },
+    "Saving removes all NSFW library grants, including hidden ones." : {
 
     },
     "Saving securely…" : {
@@ -3697,7 +5023,19 @@
     "Saving…" : {
 
     },
+    "Scan %@ for changes." : {
+
+    },
     "Scan Libraries" : {
+
+    },
+    "Scan paused · %@ files missing" : {
+
+    },
+    "Scan paused · 1 file missing" : {
+
+    },
+    "Scan queued. Refresh after it finishes." : {
 
     },
     "Scan Status" : {
@@ -3709,7 +5047,13 @@
     "Scanning" : {
 
     },
+    "Scanning Off" : {
+
+    },
     "Schedule and Storage" : {
+
+    },
+    "Scheduled" : {
 
     },
     "Scheduling restore…" : {
@@ -3739,6 +5083,9 @@
     "Search Book" : {
 
     },
+    "Search favorites" : {
+
+    },
     "Search Filters" : {
 
     },
@@ -3748,16 +5095,31 @@
     "Search for a title to request" : {
 
     },
-    "Search In" : {
+    "Search for media, people, studios or collections." : {
+
+    },
+    "Search history" : {
+
+    },
+    "Search library" : {
 
     },
     "Search Messages" : {
+
+    },
+    "Search only this type" : {
 
     },
     "Search PDF" : {
 
     },
     "Search plugins" : {
+
+    },
+    "Search rated titles" : {
+
+    },
+    "Search releases" : {
 
     },
     "Search Selected" : {
@@ -3772,6 +5134,12 @@
     "Search Timing" : {
 
     },
+    "Search titles" : {
+
+    },
+    "Search titles, matches or providers" : {
+
+    },
     "Search Transcript" : {
 
     },
@@ -3781,7 +5149,16 @@
     "Search users" : {
 
     },
+    "Search users and libraries" : {
+
+    },
+    "Search Within" : {
+
+    },
     "Search your library" : {
+
+    },
+    "Searched dialogue, overviews and titles" : {
 
     },
     "Searching" : {
@@ -3808,9 +5185,6 @@
     "Seeders —" : {
 
     },
-    "Seeks the active video to this cue" : {
-
-    },
     "Seeks the active video to this marker" : {
 
     },
@@ -3835,19 +5209,35 @@
     "Select Items" : {
 
     },
-    "Select Photos" : {
+    "Select items to include with your next message." : {
 
     },
-    "Select the libraries this member can use." : {
+    "Select Photos" : {
 
     },
     "Select this candidate for review." : {
 
     },
+    "Select this item" : {
+
+    },
     "Selected" : {
 
     },
+    "Selected · %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Selected · %1$lld of %2$lld"
+          }
+        }
+      }
+    },
     "Selected · Tried in Order" : {
+
+    },
+    "Selected (%lld)" : {
 
     },
     "Selected Backup" : {
@@ -3868,19 +5258,34 @@
     "Selected Item Actions" : {
 
     },
+    "Selected photos backed up" : {
+
+    },
     "Selection Actions" : {
 
     },
     "Selects this artwork" : {
 
     },
+    "Send" : {
+
+    },
     "Server" : {
+
+    },
+    "Server default" : {
 
     },
     "Server folder" : {
 
     },
+    "Server Health" : {
+
+    },
     "Server path" : {
+
+    },
+    "Server Settings" : {
 
     },
     "Server settings are unavailable" : {
@@ -3892,7 +5297,16 @@
     "Set Date" : {
 
     },
+    "Set up backup for this device" : {
+
+    },
     "Settings" : {
+
+    },
+    "Settings Actions" : {
+
+    },
+    "Settings Unavailable" : {
 
     },
     "Setup required" : {
@@ -3904,7 +5318,20 @@
     "Share" : {
 
     },
+    "Share contents with %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Share contents with %1$@ · %2$@"
+          }
+        }
+      }
+    },
     "Share Original" : {
+
+    },
+    "Share Summary" : {
 
     },
     "Share With Household" : {
@@ -3913,10 +5340,19 @@
     "Shared" : {
 
     },
+    "Shared %@ settings" : {
+
+    },
     "Shares a local copy without exposing your Prismedia session" : {
 
     },
     "Sharpness" : {
+
+    },
+    "Shelf name" : {
+
+    },
+    "Shelf Name" : {
 
     },
     "Shift" : {
@@ -3943,6 +5379,9 @@
     "Show Less" : {
 
     },
+    "Show more" : {
+
+    },
     "Show Now Playing" : {
 
     },
@@ -3953,6 +5392,9 @@
 
     },
     "Show Only Relevant" : {
+
+    },
+    "Show password" : {
 
     },
     "Show Password" : {
@@ -3967,6 +5409,9 @@
     "Show Sidebar" : {
 
     },
+    "Show Suggestions on Home" : {
+
+    },
     "Show Text Below Thumbnails" : {
 
     },
@@ -3976,25 +5421,22 @@
     "Showing the last received activity." : {
 
     },
+    "Showing the last recorded state of this job." : {
+
+    },
     "Showing the latest %lld acquisition events." : {
 
     },
     "Shows actions above the compact player" : {
 
     },
-    "Shows collection and library navigation actions" : {
+    "Shows available playback and library actions" : {
 
     },
     "Shows each entity’s title, subtitle, and metadata below its artwork." : {
 
     },
     "Shows file details" : {
-
-    },
-    "Shows playback and navigation actions" : {
-
-    },
-    "Shows rating, date, and entity-kind filters" : {
 
     },
     "Shows the full description" : {
@@ -4006,10 +5448,28 @@
     "Shows the full Now Playing view" : {
 
     },
+    "Shuffle from Here" : {
+
+    },
     "Sign in again to continue" : {
 
     },
+    "Sign in with an account that can create libraries." : {
+
+    },
     "Sign Out" : {
+
+    },
+    "Sign out @%@ on this device, then enter the next account’s username and password on this server." : {
+
+    },
+    "Sign Out and Switch" : {
+
+    },
+    "Sign out inactive devices on this account." : {
+
+    },
+    "Sign out of this device?" : {
 
     },
     "Sign out this device?" : {
@@ -4030,10 +5490,31 @@
     "Skip" : {
 
     },
+    "Skipped" : {
+
+    },
+    "Skipped (%lld)" : {
+
+    },
+    "Skipped items are unavailable or don’t support this edit." : {
+
+    },
     "Smaller" : {
 
     },
+    "Smart Album" : {
+
+    },
     "Smart Albums" : {
+
+    },
+    "Some assigned libraries are hidden. Turning off NSFW access also removes restricted grants." : {
+
+    },
+    "Some calls have no price or token count." : {
+
+    },
+    "Some checks didn’t finish" : {
 
     },
     "Some Items Couldn’t Be Updated" : {
@@ -4051,6 +5532,9 @@
     "Sort" : {
 
     },
+    "Sort by" : {
+
+    },
     "Sort by %@" : {
 
     },
@@ -4058,6 +5542,9 @@
 
     },
     "Source" : {
+
+    },
+    "Sources" : {
 
     },
     "Spacing" : {
@@ -4072,19 +5559,10 @@
     "Start Again" : {
 
     },
-    "Start Both" : {
-
-    },
-    "Start Listening" : {
-
-    },
     "Start over" : {
 
     },
     "Start Over" : {
-
-    },
-    "Start Reading" : {
 
     },
     "Start this acquisition over?" : {
@@ -4099,7 +5577,7 @@
     "Started" : {
 
     },
-    "Starting date" : {
+    "Starting Date" : {
 
     },
     "Starting playback…" : {
@@ -4114,10 +5592,16 @@
     "Starts the video from the beginning" : {
 
     },
+    "Starts with the first image in this gallery" : {
+
+    },
     "State" : {
 
     },
     "Status" : {
+
+    },
+    "Steps" : {
 
     },
     "Stop" : {
@@ -4127,6 +5611,15 @@
 
     },
     "Stop All Jobs" : {
+
+    },
+    "Stop this workflow?" : {
+
+    },
+    "Stop Workflow" : {
+
+    },
+    "Stopped" : {
 
     },
     "Stopping and cleaning up files…" : {
@@ -4141,6 +5634,9 @@
     "Strong" : {
 
     },
+    "Strong match" : {
+
+    },
     "Sub Galleries" : {
 
     },
@@ -4153,10 +5649,31 @@
     "Subtitles" : {
 
     },
+    "Suggested" : {
+
+    },
+    "Suggested Albums" : {
+
+    },
+    "Suggested, %lld min apart" : {
+
+    },
+    "Suggested, same as the last one" : {
+
+    },
+    "Suggestion" : {
+
+    },
     "Support" : {
 
     },
     "Swarm" : {
+
+    },
+    "Switch Account" : {
+
+    },
+    "Switch accounts?" : {
 
     },
     "Switches between Keep and Trash" : {
@@ -4169,6 +5686,15 @@
 
     },
     "Taken" : {
+
+    },
+    "Tap the heart on a title to save it here." : {
+
+    },
+    "Tasks" : {
+
+    },
+    "Tasks and approvals" : {
 
     },
     "Technical Details" : {
@@ -4186,13 +5712,28 @@
     "That saved location is no longer available in this edition of the book." : {
 
     },
+    "The account was already saved. Its pending library access changes will be discarded." : {
+
+    },
     "The account was saved. Retry to finish saving its library access. %@" : {
+
+    },
+    "The assistant could not be reached." : {
+
+    },
+    "The assistant stopped." : {
 
     },
     "The backup folder is missing on the server" : {
 
     },
     "The configured metadata provider did not return the required release milestone. You can keep waiting for future metadata or enter a keyed date now." : {
+
+    },
+    "The current song and Up Next will be saved as a private collection." : {
+
+    },
+    "The current song and your listening history will stay in place." : {
 
     },
     "The dates had already changed" : {
@@ -4207,7 +5748,7 @@
     "The photos in it stay in your library." : {
 
     },
-    "The selected device will need the account password to sign in again." : {
+    "The summary includes version, check status and backup count. Paths, identifiers and error details stay private." : {
 
     },
     "Their files are deleted from the server. This cannot be undone." : {
@@ -4220,6 +5761,9 @@
 
     },
     "These actions queue background work. Review the confirmation before proceeding." : {
+
+    },
+    "These names already exist in the destination or appear more than once in the selection." : {
 
     },
     "These releases can be selected for download again." : {
@@ -4240,13 +5784,19 @@
     "This Book has no playable audiobook, so reading and listening are tracked separately." : {
 
     },
+    "This cancels all active steps and open waits in %@, including any linked acquisition." : {
+
+    },
     "This cannot be undone." : {
 
     },
-    "This changes library scan configuration only. It does not move or delete the server file." : {
+    "This changes how library scans treat %@. The file stays on the server." : {
 
     },
     "This chapter" : {
+
+    },
+    "This chat" : {
 
     },
     "This collection is empty." : {
@@ -4255,7 +5805,19 @@
     "This collection no longer contains playable audio." : {
 
     },
+    "This deletes %@ and everything inside it from the server. It cannot be undone." : {
+
+    },
+    "This deletes %@ from the server. It cannot be undone." : {
+
+    },
+    "This deletes the download and its data, blocks this exact release and starts a new search for the requested item." : {
+
+    },
     "This device" : {
+
+    },
+    "This discards their proposed changes. Your library items and files stay in place." : {
 
     },
     "This ebook has no chapter list to line up with the audiobook, so reading and listening are tracked separately." : {
@@ -4267,7 +5829,19 @@
     "This Folder Already Exists" : {
 
     },
-    "This item is already in this folder." : {
+    "This folder is read only." : {
+
+    },
+    "This item" : {
+
+    },
+    "This item is no longer in the Identify queue." : {
+
+    },
+    "This member has no assigned libraries." : {
+
+    },
+    "This month · UTC" : {
 
     },
     "This only changes what is shown for the active account on this Apple TV." : {
@@ -4279,13 +5853,25 @@
     "This permanently deletes every file owned by the interrupted import, removes any remaining download data it can reach, clears the partial state, and starts a clean search for the still-Wanted item. Existing library files from before an upgrade are restored when a recovery copy exists." : {
 
     },
+    "This preview shows your draft. A more specific setting takes priority outside the editor." : {
+
+    },
     "This publication does not include a readable contents list." : {
 
     },
     "This removes installed configuration and immediately removes the provider from Request and Identify choices. Plugin files remain on the server." : {
 
     },
+    "This removes prepared streams from the server. Prismedia recreates them on demand. Source files stay in place." : {
+
+    },
     "This removes the selected acquisition records, deletes associated transfer data when reachable, and clears interrupted import state and partial files. Monitored items stay Wanted and start again with a clean search; use Unmonitor or Remove Wanted when you mean to stop tracking them." : {
+
+    },
+    "This removes the shelf from your Home screen on all devices. Your library stays unchanged." : {
+
+    },
+    "This user will lose access until an administrator enables their account again." : {
 
     },
     "This value will be removed when you save." : {
@@ -4300,10 +5886,16 @@
     "Time" : {
 
     },
+    "Time Spent" : {
+
+    },
     "Timeframe" : {
 
     },
     "Timeline" : {
+
+    },
+    "Timing" : {
 
     },
     "Title" : {
@@ -4315,6 +5907,9 @@
     "Today" : {
 
     },
+    "Today · UTC" : {
+
+    },
     "Toggle animation" : {
 
     },
@@ -4322,9 +5917,6 @@
 
     },
     "Toggle Playback" : {
-
-    },
-    "Toggles this entity kind in search results" : {
 
     },
     "Top result. Opens details" : {
@@ -4336,7 +5928,16 @@
     "Town" : {
 
     },
+    "Track Details" : {
+
+    },
+    "Tracks" : {
+
+    },
     "Transfer" : {
+
+    },
+    "Transfer failed. Remove and attach again." : {
 
     },
     "Transfer progress" : {
@@ -4364,13 +5965,28 @@
     "Trips" : {
 
     },
+    "Try a different filter or reset to browse your library." : {
+
+    },
     "Try a different search or content type." : {
 
     },
     "Try Again" : {
 
     },
+    "Try All Providers" : {
+
+    },
+    "Try another name, library or access filter." : {
+
+    },
     "Try another provider or refine the search fields." : {
+
+    },
+    "Try another title or clear the filters." : {
+
+    },
+    "Try another title or remove the filters." : {
 
     },
     "Try Loading Collections Again" : {
@@ -4380,6 +5996,9 @@
 
     },
     "Turn Off Photo Backup?" : {
+
+    },
+    "Turn off to compare with the original." : {
 
     },
     "Turning on monitoring…" : {
@@ -4392,6 +6011,9 @@
 
     },
     "Turns on monitoring for this item" : {
+
+    },
+    "Turns the picture clockwise by 90 degrees" : {
 
     },
     "Two Pages" : {
@@ -4409,6 +6031,9 @@
     "Typography" : {
 
     },
+    "Unable to Load" : {
+
+    },
     "Unable to Load %@" : {
 
     },
@@ -4418,10 +6043,16 @@
     "Unable to Load History" : {
 
     },
+    "Unable to Monitor" : {
+
+    },
     "Unable to Save" : {
 
     },
     "Unable to Save User" : {
+
+    },
+    "Unassigned only" : {
 
     },
     "Unavailable" : {
@@ -4433,10 +6064,22 @@
     "Unavailable until this item is matched to a supported provider." : {
 
     },
+    "Unchanged" : {
+
+    },
+    "Unconfirmed" : {
+
+    },
     "Undo" : {
 
     },
     "Undo Shift" : {
+
+    },
+    "Undo skips items edited since this batch. It’s available for the latest edit during this session." : {
+
+    },
+    "Undoing changes…" : {
 
     },
     "Unknown Place" : {
@@ -4460,16 +6103,34 @@
     "Unmute" : {
 
     },
+    "Unorganized" : {
+
+    },
+    "Unorganized items" : {
+
+    },
+    "Unpin" : {
+
+    },
+    "Unpin “%@”?" : {
+
+    },
     "Unrated" : {
 
     },
     "Unread" : {
 
     },
+    "Unsaved changes, %@" : {
+
+    },
     "Unsaved mapping changes" : {
 
     },
     "Untagged" : {
+
+    },
+    "Untagged photos" : {
 
     },
     "Unwatched" : {
@@ -4479,6 +6140,15 @@
 
     },
     "Up Next" : {
+
+    },
+    "Up to %@" : {
+
+    },
+    "Up to 20 minutes and 32 model calls. Additional charges may apply." : {
+
+    },
+    "Up to 50 failures and key completions observed while Jobs is open in this session. No push notifications." : {
 
     },
     "Update" : {
@@ -4493,19 +6163,13 @@
     "Update Your Server" : {
 
     },
-    "Updated" : {
-
-    },
     "Updated %@" : {
 
     },
     "Updates the available search providers and fields" : {
 
     },
-    "Updates the selected episode" : {
-
-    },
-    "Updating identify queue…" : {
+    "Updating import…" : {
 
     },
     "Updating jobs…" : {
@@ -4529,6 +6193,9 @@
     "Upload Folder" : {
 
     },
+    "Usage unavailable" : {
+
+    },
     "Use %@" : {
 
     },
@@ -4541,6 +6208,9 @@
           }
         }
       }
+    },
+    "Use 1 to 128 characters." : {
+
     },
     "Use a downloaded .torrent when a release page cannot hand the release to Prismedia directly." : {
 
@@ -4573,6 +6243,9 @@
 
     },
     "Use paragraph spacing for a modern layout, indentation for a traditional book layout, or combine them to taste." : {
+
+    },
+    "Use Parent" : {
 
     },
     "Use Place in File" : {
@@ -4632,10 +6305,13 @@
     "View" : {
 
     },
-    "View Options" : {
+    "View Collection" : {
 
     },
-    "Visibility" : {
+    "View new alerts (%lld)" : {
+
+    },
+    "View Options" : {
 
     },
     "Visible only to you." : {
@@ -4647,6 +6323,9 @@
     "VLC Network Cache" : {
 
     },
+    "Waiting" : {
+
+    },
     "Waiting for Wi-Fi" : {
 
     },
@@ -4654,6 +6333,9 @@
 
     },
     "Watched Libraries" : {
+
+    },
+    "Web Manager" : {
 
     },
     "Webtoon" : {
@@ -4665,16 +6347,31 @@
     "Weight" : {
 
     },
+    "What can I finish in 30 minutes?" : {
+
+    },
+    "What else in my library is like this?" : {
+
+    },
+    "What happens when I rescan?" : {
+
+    },
     "What would you like to add?" : {
+
+    },
+    "Where did I leave off?" : {
+
+    },
+    "Which of these haven’t I finished?" : {
+
+    },
+    "Which shows am I one episode away from finishing?" : {
 
     },
     "Width" : {
 
     },
     "Word Spacing" : {
-
-    },
-    "Work" : {
 
     },
     "Worker" : {
@@ -4686,16 +6383,31 @@
     "Worker ID" : {
 
     },
+    "Workflow" : {
+
+    },
+    "Workflow progress" : {
+
+    },
+    "Working" : {
+
+    },
     "Yes" : {
 
     },
     "Yesterday" : {
 
     },
-    "You" : {
+    "You are offline." : {
+
+    },
+    "You can undo the latest batch during this session. Later edits are protected." : {
 
     },
     "You cannot disable your own account or change your own role." : {
+
+    },
+    "You’ll need your password to sign back in as @%@. Other devices stay signed in." : {
 
     },
     "You’ll return to the Prismedia sign-in screen on this Apple TV." : {
@@ -4707,16 +6419,25 @@
     "Your Activity" : {
 
     },
+    "Your catalog is intact. Reconnect the storage before retrying." : {
+
+    },
     "Your Library Is Ready" : {
 
     },
     "Your library,\nmade cinematic." : {
 
     },
+    "Your photos go to your Prismedia server. You’ll choose photo access when you turn on backup." : {
+
+    },
     "Your position is outside the chapters that line up." : {
 
     },
     "Your progress" : {
+
+    },
+    "Your Rating" : {
 
     },
     "YYYY-MM-DD" : {

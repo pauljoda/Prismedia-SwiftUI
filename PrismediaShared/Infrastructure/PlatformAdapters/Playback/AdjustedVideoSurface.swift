@@ -1,5 +1,4 @@
 import AVFoundation
-import MetalKit
 import SwiftUI
 
 /// Layer a filtered presentation over AVPlayerLayer only while correction is enabled.
@@ -17,25 +16,25 @@ struct AdjustedVideoSurface {
 
 #if canImport(UIKit)
     extension AdjustedVideoSurface: UIViewRepresentable {
-        func makeUIView(context: Context) -> MTKView { context.coordinator.makeView() }
+        func makeUIView(context: Context) -> AdjustedVideoLayerView { context.coordinator.view }
 
-        func updateUIView(_ view: MTKView, context: Context) {
+        func updateUIView(_ view: AdjustedVideoLayerView, context: Context) {
             context.coordinator.update(values: values, scaling: scaling)
         }
 
-        static func dismantleUIView(_ view: MTKView, coordinator: AdjustedVideoRenderer) {
+        static func dismantleUIView(_ view: AdjustedVideoLayerView, coordinator: AdjustedVideoRenderer) {
             coordinator.disconnect()
         }
     }
 #elseif os(macOS)
     extension AdjustedVideoSurface: NSViewRepresentable {
-        func makeNSView(context: Context) -> MTKView { context.coordinator.makeView() }
+        func makeNSView(context: Context) -> AdjustedVideoLayerView { context.coordinator.view }
 
-        func updateNSView(_ view: MTKView, context: Context) {
+        func updateNSView(_ view: AdjustedVideoLayerView, context: Context) {
             context.coordinator.update(values: values, scaling: scaling)
         }
 
-        static func dismantleNSView(_ view: MTKView, coordinator: AdjustedVideoRenderer) {
+        static func dismantleNSView(_ view: AdjustedVideoLayerView, coordinator: AdjustedVideoRenderer) {
             coordinator.disconnect()
         }
     }

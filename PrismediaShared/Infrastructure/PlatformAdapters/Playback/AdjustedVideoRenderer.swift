@@ -1,150 +1,133 @@
-@preconcurrency import AVFoundation
-import CoreImage
-import MetalKit
+import AVFoundation
+import Combine
+import OSLog
 
-/// Samples AVFoundation's actual playback clock, including after a seek, without
-/// replacing the item, changing its composition, or interrupting the audio stream.
+#if canImport(UIKit)
+    import UIKit
+#endif
+
+/// Connects the player's current item to the corrected picture without replacing the item,
+/// changing its composition, or interrupting the audio stream. `AdjustedVideoFramePump`
+/// does the per-frame work away from the main thread.
 @MainActor
-final class AdjustedVideoRenderer: NSObject, MTKViewDelegate {
+final class AdjustedVideoRenderer {
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "Prismedia",
+        category: "VideoPlayback"
+    )
+
+    let view = AdjustedVideoLayerView(frame: .zero)
     private let player: AVPlayer
-    private let device = MTLCreateSystemDefaultDevice()
-    private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
-    private var commands: MTLCommandQueue?
-    private var context: CIContext?
+    private let pump: AdjustedVideoFramePump
     private var values = VisualAdjustments.neutral
-    private var scaling = VideoScalingMode.fit
     private var item: AVPlayerItem?
     private var output: AVPlayerItemVideoOutput?
-    private var frame: CIImage?
-    private var correction = VisualFrameTransform(.neutral)
-    private var frameTime = CMTime.invalid
-    private var displayTransform = CGAffineTransform.identity
-    private var transformTask: Task<Void, Never>?
-    private var visible: Bool?
-    private var needsRender = true
-    private weak var surface: MTKView?
+    private var orientationTask: Task<Void, Never>?
+    private var metricsTask: Task<Void, Never>?
+    private var presentationSizeObservation: AnyCancellable?
+    private var observations: Set<AnyCancellable> = []
 
     init(player: AVPlayer) {
         self.player = player
-    }
-
-    func makeView() -> MTKView {
-        let view = MTKView(frame: .zero, device: device)
-        surface = view
-        setVisible(false)
-        guard let device, let queue = device.makeCommandQueue() else { return view }
-        commands = queue
-        context = CIContext(mtlCommandQueue: queue, options: [.workingColorSpace: colorSpace, .cacheIntermediates: false])
-        view.framebufferOnly = false
-        view.colorPixelFormat = .bgra8Unorm
-        view.delegate = self
-        return view
+        let layer = view.displayLayer
+        layer.preventsDisplaySleepDuringVideoPlayback = false
+        pump = AdjustedVideoFramePump(destination: layer.sampleBufferRenderer) { [weak layer] clock in
+            var presentation: CMTimebase?
+            CMTimebaseCreateWithSourceTimebase(
+                allocator: nil, sourceTimebase: clock, timebaseOut: &presentation
+            )
+            guard let presentation else { return }
+            // Follow the player exactly, including pauses, seeks and speed changes.
+            CMTimebaseSetRateAndAnchorTime(
+                presentation, rate: 1, anchorTime: .zero, immediateSourceTime: .zero
+            )
+            layer?.controlTimebase = presentation
+        }
+        player.publisher(for: \.currentItem)
+            .sink { [weak self] item in
+                MainActor.assumeIsolated { self?.attach(item) }
+            }
+            .store(in: &observations)
+        #if canImport(UIKit)
+            observe(UIApplication.didEnterBackgroundNotification, suspends: true)
+            observe(UIApplication.willEnterForegroundNotification, suspends: false)
+        #endif
+        metricsTask = Task { [weak self] in await self?.logDroppedFrames() }
     }
 
     func update(values: VisualAdjustments, scaling: VideoScalingMode) {
-        guard self.values != values || self.scaling != scaling else { return }
-        if self.values != values { correction = VisualFrameTransform(values) }
+        view.displayLayer.videoGravity = scaling == .fill ? .resizeAspectFill : .resizeAspect
+        guard self.values != values else { return }
         self.values = values
-        self.scaling = scaling
-        needsRender = true
+        // Hide at once so a comparison with the original never shows a corrected frame.
+        view.displayLayer.isHidden = values == .neutral
+        pump.setCorrection(values == .neutral ? nil : values)
     }
 
     func disconnect() {
-        surface?.isPaused = true
-        surface?.delegate = nil
+        observations.removeAll()
+        metricsTask?.cancel()
         attach(nil)
     }
 
     private func attach(_ current: AVPlayerItem?) {
+        guard item !== current else { return }
         if let output { item?.remove(output) }
-        output = nil
+        orientationTask?.cancel()
+        presentationSizeObservation = nil
         item = current
-        frame = nil
-        frameTime = .invalid
-        transformTask?.cancel()
-        displayTransform = .identity
-        setVisible(false)
-        guard let current else { return }
-        // Let AVFoundation supply native YUV, avoiding an extra CPU-side BGRA conversion.
-        let attributes = CVPixelBufferAttributes(compatibility: .metalTexture)
-        let next = AVPlayerItemVideoOutput(pixelBufferAttributes: attributes)
+        output = nil
+        guard let current else {
+            pump.attach(nil, output: nil)
+            return
+        }
+        // Let AVFoundation supply its native YUV format, avoiding an extra conversion. The original
+        // keeps rendering underneath for PiP, AirPlay and sources that cannot export frames.
+        let next = AVPlayerItemVideoOutput(
+            outputSettings: [kCVPixelBufferMetalCompatibilityKey as String: true]
+        )
         next.suppressesPlayerRendering = false
         current.add(next)
         output = next
+        pump.attach(current, output: next)
+        presentationSizeObservation = current.publisher(for: \.presentationSize)
+            .sink { [pump] size in pump.setGeometry(presentationSize: size) }
         // Direct camera files may store a landscape raster and a portrait
         // display transform. HLS can omit a loadable asset track entirely.
-        transformTask = Task { [weak self] in
+        orientationTask = Task { [pump] in
             guard let track = try? await current.asset.loadTracks(withMediaType: .video).first,
                 let transform = try? await track.load(.preferredTransform),
-                !Task.isCancelled, let self, self.item === current
+                !Task.isCancelled
             else { return }
-            // Core Image has a bottom-left origin. We centre the result below.
-            displayTransform = CGAffineTransform(
+            // Core Image has a bottom-left origin. The renderer moves the result back into place.
+            pump.setGeometry(orientation: CGAffineTransform(
                 a: transform.a, b: -transform.b, c: -transform.c, d: transform.d, tx: 0, ty: 0
-            )
-            needsRender = true
+            ))
         }
     }
 
-    private func setVisible(_ visible: Bool) {
-        guard self.visible != visible else { return }
-        self.visible = visible
-        #if os(macOS)
-            surface?.alphaValue = visible ? 1 : 0
-        #else
-            surface?.alpha = visible ? 1 : 0
-        #endif
-    }
-
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
-        needsRender = true
-    }
-
-    func draw(in view: MTKView) {
-        if player.currentItem !== item { attach(player.currentItem) }
-        guard let output, let item, let context else { return }
-        let time = item.currentTime()
-        guard time.isNumeric else { setVisible(false); return }
-        let paused = player.rate == 0
-        let jumped = frameTime.isNumeric && abs((time - frameTime).seconds) > (paused ? 0.04 : 0.3)
-        if output.hasNewPixelBuffer(forItemTime: time) || jumped || (frame == nil && needsRender) {
-            let sample = output.pixelBufferAndDisplayTime(forItemTime: time)
-            frame = sample.pixelBuffer?.withUnsafeBuffer { CIImage(cvPixelBuffer: $0) }
-            frameTime = time
-            needsRender = frame != nil
+    #if canImport(UIKit)
+        private func observe(_ name: Notification.Name, suspends: Bool) {
+            NotificationCenter.default.publisher(for: name)
+                .sink { [pump] _ in pump.setSuspended(suspends) }
+                .store(in: &observations)
         }
-        // Keep the last decoded sample across paused slider changes, including
-        // Original comparison. No seeks or player changes are required.
-        guard let frame, values != .neutral else { setVisible(false); return }
-        guard needsRender, let drawable = view.currentDrawable, let command = commands?.makeCommandBuffer() else { return }
+    #endif
 
-        let bounds = CGRect(origin: .zero, size: view.drawableSize)
-        let upright = frame.transformed(by: displayTransform)
-        let size = item.presentationSize
-        let display = size.width > 0 && size.height > 0 ? size : upright.extent.size
-        let sx = bounds.width / display.width
-        let sy = bounds.height / display.height
-        let scale = scaling == .fill ? max(sx, sy) : min(sx, sy)
-        let scaleX = display.width * scale / upright.extent.width
-        let scaleY = display.height * scale / upright.extent.height
-        let transform = CGAffineTransform(
-            a: scaleX, b: 0, c: 0, d: scaleY,
-            tx: bounds.midX - upright.extent.midX * scaleX,
-            ty: bounds.midY - upright.extent.midY * scaleY
-        )
-        let picture = correction.apply(to: upright.transformed(by: transform))
-            .composited(over: CIImage(color: .black))
-            .cropped(to: bounds)
-        let destination = CIRenderDestination(mtlTexture: drawable.texture, commandBuffer: command)
-        destination.colorSpace = colorSpace
-        destination.isFlipped = true
-        guard (try? context.startTask(toRender: picture, to: destination)) != nil else {
-            setVisible(false)
-            return
+    private func logDroppedFrames() async {
+        var reported = 0
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(10))
+            guard values != .neutral,
+                let metrics = await view.displayLayer.sampleBufferRenderer.videoPerformanceMetrics
+            else { continue }
+            let dropped = metrics.numberOfDroppedFrames
+            if dropped > reported {
+                Self.logger.notice(
+                    "Filtered picture dropped \(dropped - reported) frames (\(dropped) of \(metrics.totalNumberOfFrames) in total)"
+                )
+            }
+            reported = dropped
         }
-        command.present(drawable)
-        command.commit()
-        needsRender = false
-        setVisible(true)
     }
 }
