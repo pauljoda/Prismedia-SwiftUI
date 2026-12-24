@@ -103,6 +103,7 @@
                     chrome.isVisible ? .visible : .hidden,
                     for: .navigationBar, .bottomBar
                 )
+                .tint(preferences.theme.chromeScheme == .light ? Color.black : nil)
                 // The pages fill the display, so the status bar and home indicator leave
                 // with the chrome and come back when a tap brings it up.
                 .statusBarHidden(!chrome.isVisible)
@@ -110,7 +111,10 @@
             }
             .sheet(item: $presentedSheet) { sheet in
                 readerSheet(sheet)
+                    .preferredColorScheme(.dark)
             }
+            // The app is dark, but most pages are light: the bars and the clock follow the page.
+            .preferredColorScheme(preferences.theme.chromeScheme)
             .task {
                 bookmarksState = bookmarkStore.load(bookID: bookID)
                 session.onChapterProgressChange = { chapterProgress = $0 }
